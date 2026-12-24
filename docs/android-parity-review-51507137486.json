@@ -1,0 +1,1325 @@
+{
+  "schemaVersion": 1,
+  "sourceRun": "https://github.com/mrsad2615-creator/vodiwalker_panel/actions/runs/51507137486",
+  "sourceCommit": "c38258c278c90efd13d26b108eb68a1ba3f61c16",
+  "sourceCheckRunId": 159181556382,
+  "classificationMethod": "Read-only export of 46 paired-parity check annotations. Metrics are descriptive only; no visual acceptance is inferred.",
+  "summary": {
+    "pairCount": 46,
+    "equalDimensions": 26,
+    "differentDimensions": 20,
+    "reportedInsetsMismatch": 46,
+    "sameStateFingerprint": 46,
+    "visualAccepted": 0
+  },
+  "pairs": [
+    {
+      "capture": "panels-standard/CHARGING.png",
+      "webPx": {
+        "width": 674,
+        "height": 778
+      },
+      "nativePx": {
+        "width": 677,
+        "height": 496
+      },
+      "stateFingerprintEqual": true,
+      "nativeReportedSystemInsetsPx": {
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0
+      },
+      "reportedInsetAssessment": {
+        "compatible": false,
+        "note": "native insets 0/0dp differ from fixture 24/32dp"
+      },
+      "classification": "capture-methodology error: app/panel crop does not contain system bars",
+      "visualAcceptance": "BLOCKED; reviewer acceptance not recorded",
+      "geometryClassification": "UNRESOLVED: intrinsic web/native panel bounds differ; no scaling was applied in the original comparison"
+    },
+    {
+      "capture": "panels-standard/FLASHLIGHT.png",
+      "webPx": {
+        "width": 594,
+        "height": 712
+      },
+      "nativePx": {
+        "width": 677,
+        "height": 584
+      },
+      "stateFingerprintEqual": true,
+      "nativeReportedSystemInsetsPx": {
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0
+      },
+      "reportedInsetAssessment": {
+        "compatible": false,
+        "note": "native insets 0/0dp differ from fixture 24/32dp"
+      },
+      "classification": "capture-methodology error: app/panel crop does not contain system bars",
+      "visualAcceptance": "BLOCKED; reviewer acceptance not recorded",
+      "geometryClassification": "UNRESOLVED: intrinsic web/native panel bounds differ; no scaling was applied in the original comparison"
+    },
+    {
+      "capture": "panels-standard/FOCUS_DND.png",
+      "webPx": {
+        "width": 594,
+        "height": 538
+      },
+      "nativePx": {
+        "width": 677,
+        "height": 526
+      },
+      "stateFingerprintEqual": true,
+      "nativeReportedSystemInsetsPx": {
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0
+      },
+      "reportedInsetAssessment": {
+        "compatible": false,
+        "note": "native insets 0/0dp differ from fixture 24/32dp"
+      },
+      "classification": "capture-methodology error: app/panel crop does not contain system bars",
+      "visualAcceptance": "BLOCKED; reviewer acceptance not recorded",
+      "geometryClassification": "UNRESOLVED: intrinsic web/native panel bounds differ; no scaling was applied in the original comparison"
+    },
+    {
+      "capture": "panels-standard/HEADPHONES.png",
+      "webPx": {
+        "width": 676,
+        "height": 418
+      },
+      "nativePx": {
+        "width": 677,
+        "height": 394
+      },
+      "stateFingerprintEqual": true,
+      "nativeReportedSystemInsetsPx": {
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0
+      },
+      "reportedInsetAssessment": {
+        "compatible": false,
+        "note": "native insets 0/0dp differ from fixture 24/32dp"
+      },
+      "classification": "capture-methodology error: app/panel crop does not contain system bars",
+      "visualAcceptance": "BLOCKED; reviewer acceptance not recorded",
+      "geometryClassification": "UNRESOLVED: intrinsic web/native panel bounds differ; no scaling was applied in the original comparison"
+    },
+    {
+      "capture": "panels-standard/INCOMING_CALL.png",
+      "webPx": {
+        "width": 690,
+        "height": 394
+      },
+      "nativePx": {
+        "width": 677,
+        "height": 424
+      },
+      "stateFingerprintEqual": true,
+      "nativeReportedSystemInsetsPx": {
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0
+      },
+      "reportedInsetAssessment": {
+        "compatible": false,
+        "note": "native insets 0/0dp differ from fixture 24/32dp"
+      },
+      "classification": "capture-methodology error: app/panel crop does not contain system bars",
+      "visualAcceptance": "BLOCKED; reviewer acceptance not recorded",
+      "geometryClassification": "UNRESOLVED: intrinsic web/native panel bounds differ; no scaling was applied in the original comparison"
+    },
+    {
+      "capture": "panels-standard/MUSIC.png",
+      "webPx": {
+        "width": 740,
+        "height": 944
+      },
+      "nativePx": {
+        "width": 677,
+        "height": 792
+      },
+      "stateFingerprintEqual": true,
+      "nativeReportedSystemInsetsPx": {
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0
+      },
+      "reportedInsetAssessment": {
+        "compatible": false,
+        "note": "native insets 0/0dp differ from fixture 24/32dp"
+      },
+      "classification": "capture-methodology error: app/panel crop does not contain system bars",
+      "visualAcceptance": "BLOCKED; reviewer acceptance not recorded",
+      "geometryClassification": "UNRESOLVED: intrinsic web/native panel bounds differ; no scaling was applied in the original comparison"
+    },
+    {
+      "capture": "panels-standard/NOTIFICATION.png",
+      "webPx": {
+        "width": 722,
+        "height": 544
+      },
+      "nativePx": {
+        "width": 677,
+        "height": 546
+      },
+      "stateFingerprintEqual": true,
+      "nativeReportedSystemInsetsPx": {
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0
+      },
+      "reportedInsetAssessment": {
+        "compatible": false,
+        "note": "native insets 0/0dp differ from fixture 24/32dp"
+      },
+      "classification": "capture-methodology error: app/panel crop does not contain system bars",
+      "visualAcceptance": "BLOCKED; reviewer acceptance not recorded",
+      "geometryClassification": "UNRESOLVED: intrinsic web/native panel bounds differ; no scaling was applied in the original comparison"
+    },
+    {
+      "capture": "panels-standard/RINGER_SILENT.png",
+      "webPx": {
+        "width": 626,
+        "height": 456
+      },
+      "nativePx": {
+        "width": 677,
+        "height": 578
+      },
+      "stateFingerprintEqual": true,
+      "nativeReportedSystemInsetsPx": {
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0
+      },
+      "reportedInsetAssessment": {
+        "compatible": false,
+        "note": "native insets 0/0dp differ from fixture 24/32dp"
+      },
+      "classification": "capture-methodology error: app/panel crop does not contain system bars",
+      "visualAcceptance": "BLOCKED; reviewer acceptance not recorded",
+      "geometryClassification": "UNRESOLVED: intrinsic web/native panel bounds differ; no scaling was applied in the original comparison"
+    },
+    {
+      "capture": "panels-standard/TIMER.png",
+      "webPx": {
+        "width": 626,
+        "height": 810
+      },
+      "nativePx": {
+        "width": 677,
+        "height": 776
+      },
+      "stateFingerprintEqual": true,
+      "nativeReportedSystemInsetsPx": {
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0
+      },
+      "reportedInsetAssessment": {
+        "compatible": false,
+        "note": "native insets 0/0dp differ from fixture 24/32dp"
+      },
+      "classification": "capture-methodology error: app/panel crop does not contain system bars",
+      "visualAcceptance": "BLOCKED; reviewer acceptance not recorded",
+      "geometryClassification": "UNRESOLVED: intrinsic web/native panel bounds differ; no scaling was applied in the original comparison",
+      "dynamicContentCaution": "Timer countdown/end-time can advance between captures; the fixture records shared state, not a frozen timer clock. Manual interpretation is required."
+    },
+    {
+      "capture": "panels-standard/VOLUME_HUD.png",
+      "webPx": {
+        "width": 618,
+        "height": 712
+      },
+      "nativePx": {
+        "width": 677,
+        "height": 458
+      },
+      "stateFingerprintEqual": true,
+      "nativeReportedSystemInsetsPx": {
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0
+      },
+      "reportedInsetAssessment": {
+        "compatible": false,
+        "note": "native insets 0/0dp differ from fixture 24/32dp"
+      },
+      "classification": "capture-methodology error: app/panel crop does not contain system bars",
+      "visualAcceptance": "BLOCKED; reviewer acceptance not recorded",
+      "geometryClassification": "UNRESOLVED: intrinsic web/native panel bounds differ; no scaling was applied in the original comparison"
+    },
+    {
+      "capture": "panels-titanium/CHARGING.png",
+      "webPx": {
+        "width": 674,
+        "height": 778
+      },
+      "nativePx": {
+        "width": 648,
+        "height": 546
+      },
+      "stateFingerprintEqual": true,
+      "nativeReportedSystemInsetsPx": {
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0
+      },
+      "reportedInsetAssessment": {
+        "compatible": false,
+        "note": "native insets 0/0dp differ from fixture 24/32dp"
+      },
+      "classification": "capture-methodology error: app/panel crop does not contain system bars",
+      "visualAcceptance": "BLOCKED; reviewer acceptance not recorded",
+      "geometryClassification": "UNRESOLVED: intrinsic web/native panel bounds differ; no scaling was applied in the original comparison"
+    },
+    {
+      "capture": "panels-titanium/FLASHLIGHT.png",
+      "webPx": {
+        "width": 594,
+        "height": 712
+      },
+      "nativePx": {
+        "width": 648,
+        "height": 634
+      },
+      "stateFingerprintEqual": true,
+      "nativeReportedSystemInsetsPx": {
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0
+      },
+      "reportedInsetAssessment": {
+        "compatible": false,
+        "note": "native insets 0/0dp differ from fixture 24/32dp"
+      },
+      "classification": "capture-methodology error: app/panel crop does not contain system bars",
+      "visualAcceptance": "BLOCKED; reviewer acceptance not recorded",
+      "geometryClassification": "UNRESOLVED: intrinsic web/native panel bounds differ; no scaling was applied in the original comparison"
+    },
+    {
+      "capture": "panels-titanium/FOCUS_DND.png",
+      "webPx": {
+        "width": 594,
+        "height": 538
+      },
+      "nativePx": {
+        "width": 648,
+        "height": 576
+      },
+      "stateFingerprintEqual": true,
+      "nativeReportedSystemInsetsPx": {
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0
+      },
+      "reportedInsetAssessment": {
+        "compatible": false,
+        "note": "native insets 0/0dp differ from fixture 24/32dp"
+      },
+      "classification": "capture-methodology error: app/panel crop does not contain system bars",
+      "visualAcceptance": "BLOCKED; reviewer acceptance not recorded",
+      "geometryClassification": "UNRESOLVED: intrinsic web/native panel bounds differ; no scaling was applied in the original comparison"
+    },
+    {
+      "capture": "panels-titanium/HEADPHONES.png",
+      "webPx": {
+        "width": 676,
+        "height": 418
+      },
+      "nativePx": {
+        "width": 648,
+        "height": 444
+      },
+      "stateFingerprintEqual": true,
+      "nativeReportedSystemInsetsPx": {
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0
+      },
+      "reportedInsetAssessment": {
+        "compatible": false,
+        "note": "native insets 0/0dp differ from fixture 24/32dp"
+      },
+      "classification": "capture-methodology error: app/panel crop does not contain system bars",
+      "visualAcceptance": "BLOCKED; reviewer acceptance not recorded",
+      "geometryClassification": "UNRESOLVED: intrinsic web/native panel bounds differ; no scaling was applied in the original comparison"
+    },
+    {
+      "capture": "panels-titanium/INCOMING_CALL.png",
+      "webPx": {
+        "width": 690,
+        "height": 394
+      },
+      "nativePx": {
+        "width": 648,
+        "height": 474
+      },
+      "stateFingerprintEqual": true,
+      "nativeReportedSystemInsetsPx": {
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0
+      },
+      "reportedInsetAssessment": {
+        "compatible": false,
+        "note": "native insets 0/0dp differ from fixture 24/32dp"
+      },
+      "classification": "capture-methodology error: app/panel crop does not contain system bars",
+      "visualAcceptance": "BLOCKED; reviewer acceptance not recorded",
+      "geometryClassification": "UNRESOLVED: intrinsic web/native panel bounds differ; no scaling was applied in the original comparison"
+    },
+    {
+      "capture": "panels-titanium/MUSIC.png",
+      "webPx": {
+        "width": 740,
+        "height": 944
+      },
+      "nativePx": {
+        "width": 648,
+        "height": 792
+      },
+      "stateFingerprintEqual": true,
+      "nativeReportedSystemInsetsPx": {
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0
+      },
+      "reportedInsetAssessment": {
+        "compatible": false,
+        "note": "native insets 0/0dp differ from fixture 24/32dp"
+      },
+      "classification": "capture-methodology error: app/panel crop does not contain system bars",
+      "visualAcceptance": "BLOCKED; reviewer acceptance not recorded",
+      "geometryClassification": "UNRESOLVED: intrinsic web/native panel bounds differ; no scaling was applied in the original comparison"
+    },
+    {
+      "capture": "panels-titanium/NOTIFICATION.png",
+      "webPx": {
+        "width": 722,
+        "height": 544
+      },
+      "nativePx": {
+        "width": 648,
+        "height": 596
+      },
+      "stateFingerprintEqual": true,
+      "nativeReportedSystemInsetsPx": {
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0
+      },
+      "reportedInsetAssessment": {
+        "compatible": false,
+        "note": "native insets 0/0dp differ from fixture 24/32dp"
+      },
+      "classification": "capture-methodology error: app/panel crop does not contain system bars",
+      "visualAcceptance": "BLOCKED; reviewer acceptance not recorded",
+      "geometryClassification": "UNRESOLVED: intrinsic web/native panel bounds differ; no scaling was applied in the original comparison"
+    },
+    {
+      "capture": "panels-titanium/RINGER_SILENT.png",
+      "webPx": {
+        "width": 626,
+        "height": 456
+      },
+      "nativePx": {
+        "width": 648,
+        "height": 628
+      },
+      "stateFingerprintEqual": true,
+      "nativeReportedSystemInsetsPx": {
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0
+      },
+      "reportedInsetAssessment": {
+        "compatible": false,
+        "note": "native insets 0/0dp differ from fixture 24/32dp"
+      },
+      "classification": "capture-methodology error: app/panel crop does not contain system bars",
+      "visualAcceptance": "BLOCKED; reviewer acceptance not recorded",
+      "geometryClassification": "UNRESOLVED: intrinsic web/native panel bounds differ; no scaling was applied in the original comparison"
+    },
+    {
+      "capture": "panels-titanium/TIMER.png",
+      "webPx": {
+        "width": 626,
+        "height": 810
+      },
+      "nativePx": {
+        "width": 648,
+        "height": 792
+      },
+      "stateFingerprintEqual": true,
+      "nativeReportedSystemInsetsPx": {
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0
+      },
+      "reportedInsetAssessment": {
+        "compatible": false,
+        "note": "native insets 0/0dp differ from fixture 24/32dp"
+      },
+      "classification": "capture-methodology error: app/panel crop does not contain system bars",
+      "visualAcceptance": "BLOCKED; reviewer acceptance not recorded",
+      "geometryClassification": "UNRESOLVED: intrinsic web/native panel bounds differ; no scaling was applied in the original comparison",
+      "dynamicContentCaution": "Timer countdown/end-time can advance between captures; the fixture records shared state, not a frozen timer clock. Manual interpretation is required."
+    },
+    {
+      "capture": "panels-titanium/VOLUME_HUD.png",
+      "webPx": {
+        "width": 618,
+        "height": 712
+      },
+      "nativePx": {
+        "width": 648,
+        "height": 508
+      },
+      "stateFingerprintEqual": true,
+      "nativeReportedSystemInsetsPx": {
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0
+      },
+      "reportedInsetAssessment": {
+        "compatible": false,
+        "note": "native insets 0/0dp differ from fixture 24/32dp"
+      },
+      "classification": "capture-methodology error: app/panel crop does not contain system bars",
+      "visualAcceptance": "BLOCKED; reviewer acceptance not recorded",
+      "geometryClassification": "UNRESOLVED: intrinsic web/native panel bounds differ; no scaling was applied in the original comparison"
+    },
+    {
+      "capture": "routes-en/ACTIVITIES.png",
+      "webPx": {
+        "width": 786,
+        "height": 1634
+      },
+      "nativePx": {
+        "width": 786,
+        "height": 1634
+      },
+      "stateFingerprintEqual": true,
+      "nativeReportedSystemInsetsPx": {
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0
+      },
+      "reportedInsetAssessment": {
+        "compatible": false,
+        "note": "native insets 0/0dp differ from fixture 24/32dp"
+      },
+      "classification": "capture-methodology error: app/panel crop does not contain system bars",
+      "visualAcceptance": "BLOCKED; reviewer acceptance not recorded",
+      "descriptiveMetrics": {
+        "mae_rgb_0_255": 11.943617,
+        "changed_pixel_fraction_gt16": 0.13514658,
+        "psnr_db": 17.026021,
+        "global_luma_ssim": 0.51330251,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      }
+    },
+    {
+      "capture": "routes-en/ACTIVITY_HUB.png",
+      "webPx": {
+        "width": 786,
+        "height": 1634
+      },
+      "nativePx": {
+        "width": 786,
+        "height": 1634
+      },
+      "stateFingerprintEqual": true,
+      "nativeReportedSystemInsetsPx": {
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0
+      },
+      "reportedInsetAssessment": {
+        "compatible": false,
+        "note": "native insets 0/0dp differ from fixture 24/32dp"
+      },
+      "classification": "capture-methodology error: app/panel crop does not contain system bars",
+      "visualAcceptance": "BLOCKED; reviewer acceptance not recorded",
+      "descriptiveMetrics": {
+        "mae_rgb_0_255": 21.452411,
+        "changed_pixel_fraction_gt16": 0.20946817,
+        "psnr_db": 13.893922,
+        "global_luma_ssim": 0.11558708,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      }
+    },
+    {
+      "capture": "routes-en/APPEARANCE.png",
+      "webPx": {
+        "width": 786,
+        "height": 1634
+      },
+      "nativePx": {
+        "width": 786,
+        "height": 1634
+      },
+      "stateFingerprintEqual": true,
+      "nativeReportedSystemInsetsPx": {
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0
+      },
+      "reportedInsetAssessment": {
+        "compatible": false,
+        "note": "native insets 0/0dp differ from fixture 24/32dp"
+      },
+      "classification": "capture-methodology error: app/panel crop does not contain system bars",
+      "visualAcceptance": "BLOCKED; reviewer acceptance not recorded",
+      "descriptiveMetrics": {
+        "mae_rgb_0_255": 23.783061,
+        "changed_pixel_fraction_gt16": 0.18883553,
+        "psnr_db": 12.403338,
+        "global_luma_ssim": 0.23141319,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      }
+    },
+    {
+      "capture": "routes-en/CUSTOMIZATION.png",
+      "webPx": {
+        "width": 786,
+        "height": 1634
+      },
+      "nativePx": {
+        "width": 786,
+        "height": 1634
+      },
+      "stateFingerprintEqual": true,
+      "nativeReportedSystemInsetsPx": {
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0
+      },
+      "reportedInsetAssessment": {
+        "compatible": false,
+        "note": "native insets 0/0dp differ from fixture 24/32dp"
+      },
+      "classification": "capture-methodology error: app/panel crop does not contain system bars",
+      "visualAcceptance": "BLOCKED; reviewer acceptance not recorded",
+      "descriptiveMetrics": {
+        "mae_rgb_0_255": 21.122509,
+        "changed_pixel_fraction_gt16": 0.1639376,
+        "psnr_db": 12.825646,
+        "global_luma_ssim": 0.44495941,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      }
+    },
+    {
+      "capture": "routes-en/DASHBOARD.png",
+      "webPx": {
+        "width": 786,
+        "height": 1634
+      },
+      "nativePx": {
+        "width": 786,
+        "height": 1634
+      },
+      "stateFingerprintEqual": true,
+      "nativeReportedSystemInsetsPx": {
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0
+      },
+      "reportedInsetAssessment": {
+        "compatible": false,
+        "note": "native insets 0/0dp differ from fixture 24/32dp"
+      },
+      "classification": "capture-methodology error: app/panel crop does not contain system bars",
+      "visualAcceptance": "BLOCKED; reviewer acceptance not recorded",
+      "descriptiveMetrics": {
+        "mae_rgb_0_255": 14.818748,
+        "changed_pixel_fraction_gt16": 0.18521339,
+        "psnr_db": 15.890386,
+        "global_luma_ssim": 0.59861489,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      }
+    },
+    {
+      "capture": "routes-en/DIAGNOSTICS.png",
+      "webPx": {
+        "width": 786,
+        "height": 1634
+      },
+      "nativePx": {
+        "width": 786,
+        "height": 1634
+      },
+      "stateFingerprintEqual": true,
+      "nativeReportedSystemInsetsPx": {
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0
+      },
+      "reportedInsetAssessment": {
+        "compatible": false,
+        "note": "native insets 0/0dp differ from fixture 24/32dp"
+      },
+      "classification": "capture-methodology error: app/panel crop does not contain system bars",
+      "visualAcceptance": "BLOCKED; reviewer acceptance not recorded",
+      "descriptiveMetrics": {
+        "mae_rgb_0_255": 13.039147,
+        "changed_pixel_fraction_gt16": 0.13285277,
+        "psnr_db": 16.377894,
+        "global_luma_ssim": 0.4242114,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      }
+    },
+    {
+      "capture": "routes-en/LEGACY_ADDITIONS.png",
+      "webPx": {
+        "width": 786,
+        "height": 1634
+      },
+      "nativePx": {
+        "width": 786,
+        "height": 1634
+      },
+      "stateFingerprintEqual": true,
+      "nativeReportedSystemInsetsPx": {
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0
+      },
+      "reportedInsetAssessment": {
+        "compatible": false,
+        "note": "native insets 0/0dp differ from fixture 24/32dp"
+      },
+      "classification": "capture-methodology error: app/panel crop does not contain system bars",
+      "visualAcceptance": "BLOCKED; reviewer acceptance not recorded",
+      "descriptiveMetrics": {
+        "mae_rgb_0_255": 11.936323,
+        "changed_pixel_fraction_gt16": 0.08753944,
+        "psnr_db": 16.537207,
+        "global_luma_ssim": 0.54458308,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      }
+    },
+    {
+      "capture": "routes-en/MUSIC.png",
+      "webPx": {
+        "width": 786,
+        "height": 1634
+      },
+      "nativePx": {
+        "width": 786,
+        "height": 1634
+      },
+      "stateFingerprintEqual": true,
+      "nativeReportedSystemInsetsPx": {
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0
+      },
+      "reportedInsetAssessment": {
+        "compatible": false,
+        "note": "native insets 0/0dp differ from fixture 24/32dp"
+      },
+      "classification": "capture-methodology error: app/panel crop does not contain system bars",
+      "visualAcceptance": "BLOCKED; reviewer acceptance not recorded",
+      "descriptiveMetrics": {
+        "mae_rgb_0_255": 31.134142,
+        "changed_pixel_fraction_gt16": 0.34956755,
+        "psnr_db": 11.573006,
+        "global_luma_ssim": 0.17271056,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      }
+    },
+    {
+      "capture": "routes-en/NOTIFICATIONS.png",
+      "webPx": {
+        "width": 786,
+        "height": 1634
+      },
+      "nativePx": {
+        "width": 786,
+        "height": 1634
+      },
+      "stateFingerprintEqual": true,
+      "nativeReportedSystemInsetsPx": {
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0
+      },
+      "reportedInsetAssessment": {
+        "compatible": false,
+        "note": "native insets 0/0dp differ from fixture 24/32dp"
+      },
+      "classification": "capture-methodology error: app/panel crop does not contain system bars",
+      "visualAcceptance": "BLOCKED; reviewer acceptance not recorded",
+      "descriptiveMetrics": {
+        "mae_rgb_0_255": 37.350281,
+        "changed_pixel_fraction_gt16": 0.40883297,
+        "psnr_db": 10.750307,
+        "global_luma_ssim": 0.17666683,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      }
+    },
+    {
+      "capture": "routes-en/PERMISSIONS.png",
+      "webPx": {
+        "width": 786,
+        "height": 1634
+      },
+      "nativePx": {
+        "width": 786,
+        "height": 1634
+      },
+      "stateFingerprintEqual": true,
+      "nativeReportedSystemInsetsPx": {
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0
+      },
+      "reportedInsetAssessment": {
+        "compatible": false,
+        "note": "native insets 0/0dp differ from fixture 24/32dp"
+      },
+      "classification": "capture-methodology error: app/panel crop does not contain system bars",
+      "visualAcceptance": "BLOCKED; reviewer acceptance not recorded",
+      "descriptiveMetrics": {
+        "mae_rgb_0_255": 11.699736,
+        "changed_pixel_fraction_gt16": 0.12796849,
+        "psnr_db": 16.837298,
+        "global_luma_ssim": 0.78267294,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      }
+    },
+    {
+      "capture": "routes-en/PROFILES.png",
+      "webPx": {
+        "width": 786,
+        "height": 1634
+      },
+      "nativePx": {
+        "width": 786,
+        "height": 1634
+      },
+      "stateFingerprintEqual": true,
+      "nativeReportedSystemInsetsPx": {
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0
+      },
+      "reportedInsetAssessment": {
+        "compatible": false,
+        "note": "native insets 0/0dp differ from fixture 24/32dp"
+      },
+      "classification": "capture-methodology error: app/panel crop does not contain system bars",
+      "visualAcceptance": "BLOCKED; reviewer acceptance not recorded",
+      "descriptiveMetrics": {
+        "mae_rgb_0_255": 23.445347,
+        "changed_pixel_fraction_gt16": 0.22368966,
+        "psnr_db": 13.065719,
+        "global_luma_ssim": 0.19120155,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      }
+    },
+    {
+      "capture": "routes-en/SETTINGS.png",
+      "webPx": {
+        "width": 786,
+        "height": 1634
+      },
+      "nativePx": {
+        "width": 786,
+        "height": 1634
+      },
+      "stateFingerprintEqual": true,
+      "nativeReportedSystemInsetsPx": {
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0
+      },
+      "reportedInsetAssessment": {
+        "compatible": false,
+        "note": "native insets 0/0dp differ from fixture 24/32dp"
+      },
+      "classification": "capture-methodology error: app/panel crop does not contain system bars",
+      "visualAcceptance": "BLOCKED; reviewer acceptance not recorded",
+      "descriptiveMetrics": {
+        "mae_rgb_0_255": 11.45338,
+        "changed_pixel_fraction_gt16": 0.12029597,
+        "psnr_db": 16.903392,
+        "global_luma_ssim": 0.46619608,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      }
+    },
+    {
+      "capture": "routes-en/TITANIUM.png",
+      "webPx": {
+        "width": 786,
+        "height": 1634
+      },
+      "nativePx": {
+        "width": 786,
+        "height": 1634
+      },
+      "stateFingerprintEqual": true,
+      "nativeReportedSystemInsetsPx": {
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0
+      },
+      "reportedInsetAssessment": {
+        "compatible": false,
+        "note": "native insets 0/0dp differ from fixture 24/32dp"
+      },
+      "classification": "capture-methodology error: app/panel crop does not contain system bars",
+      "visualAcceptance": "BLOCKED; reviewer acceptance not recorded",
+      "descriptiveMetrics": {
+        "mae_rgb_0_255": 20.830879,
+        "changed_pixel_fraction_gt16": 0.1558057,
+        "psnr_db": 12.780648,
+        "global_luma_ssim": 0.2397393,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      }
+    },
+    {
+      "capture": "routes-fa/ACTIVITIES.png",
+      "webPx": {
+        "width": 786,
+        "height": 1634
+      },
+      "nativePx": {
+        "width": 786,
+        "height": 1634
+      },
+      "stateFingerprintEqual": true,
+      "nativeReportedSystemInsetsPx": {
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0
+      },
+      "reportedInsetAssessment": {
+        "compatible": false,
+        "note": "native insets 0/0dp differ from fixture 24/32dp"
+      },
+      "classification": "capture-methodology error: app/panel crop does not contain system bars",
+      "visualAcceptance": "BLOCKED; reviewer acceptance not recorded",
+      "descriptiveMetrics": {
+        "mae_rgb_0_255": 11.258414,
+        "changed_pixel_fraction_gt16": 0.11535952,
+        "psnr_db": 17.20164,
+        "global_luma_ssim": 0.40007778,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      }
+    },
+    {
+      "capture": "routes-fa/ACTIVITY_HUB.png",
+      "webPx": {
+        "width": 786,
+        "height": 1634
+      },
+      "nativePx": {
+        "width": 786,
+        "height": 1634
+      },
+      "stateFingerprintEqual": true,
+      "nativeReportedSystemInsetsPx": {
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0
+      },
+      "reportedInsetAssessment": {
+        "compatible": false,
+        "note": "native insets 0/0dp differ from fixture 24/32dp"
+      },
+      "classification": "capture-methodology error: app/panel crop does not contain system bars",
+      "visualAcceptance": "BLOCKED; reviewer acceptance not recorded",
+      "descriptiveMetrics": {
+        "mae_rgb_0_255": 18.676949,
+        "changed_pixel_fraction_gt16": 0.16993687,
+        "psnr_db": 14.802409,
+        "global_luma_ssim": 0.12240542,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      }
+    },
+    {
+      "capture": "routes-fa/APPEARANCE.png",
+      "webPx": {
+        "width": 786,
+        "height": 1634
+      },
+      "nativePx": {
+        "width": 786,
+        "height": 1634
+      },
+      "stateFingerprintEqual": true,
+      "nativeReportedSystemInsetsPx": {
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0
+      },
+      "reportedInsetAssessment": {
+        "compatible": false,
+        "note": "native insets 0/0dp differ from fixture 24/32dp"
+      },
+      "classification": "capture-methodology error: app/panel crop does not contain system bars",
+      "visualAcceptance": "BLOCKED; reviewer acceptance not recorded",
+      "descriptiveMetrics": {
+        "mae_rgb_0_255": 21.294516,
+        "changed_pixel_fraction_gt16": 0.18082042,
+        "psnr_db": 13.10608,
+        "global_luma_ssim": 0.25566084,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      }
+    },
+    {
+      "capture": "routes-fa/CUSTOMIZATION.png",
+      "webPx": {
+        "width": 786,
+        "height": 1634
+      },
+      "nativePx": {
+        "width": 786,
+        "height": 1634
+      },
+      "stateFingerprintEqual": true,
+      "nativeReportedSystemInsetsPx": {
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0
+      },
+      "reportedInsetAssessment": {
+        "compatible": false,
+        "note": "native insets 0/0dp differ from fixture 24/32dp"
+      },
+      "classification": "capture-methodology error: app/panel crop does not contain system bars",
+      "visualAcceptance": "BLOCKED; reviewer acceptance not recorded",
+      "descriptiveMetrics": {
+        "mae_rgb_0_255": 22.944388,
+        "changed_pixel_fraction_gt16": 0.18908391,
+        "psnr_db": 12.454561,
+        "global_luma_ssim": 0.34170322,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      }
+    },
+    {
+      "capture": "routes-fa/DASHBOARD.png",
+      "webPx": {
+        "width": 786,
+        "height": 1634
+      },
+      "nativePx": {
+        "width": 786,
+        "height": 1634
+      },
+      "stateFingerprintEqual": true,
+      "nativeReportedSystemInsetsPx": {
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0
+      },
+      "reportedInsetAssessment": {
+        "compatible": false,
+        "note": "native insets 0/0dp differ from fixture 24/32dp"
+      },
+      "classification": "capture-methodology error: app/panel crop does not contain system bars",
+      "visualAcceptance": "BLOCKED; reviewer acceptance not recorded",
+      "descriptiveMetrics": {
+        "mae_rgb_0_255": 20.980032,
+        "changed_pixel_fraction_gt16": 0.25966111,
+        "psnr_db": 14.428108,
+        "global_luma_ssim": 0.30230791,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      }
+    },
+    {
+      "capture": "routes-fa/DIAGNOSTICS.png",
+      "webPx": {
+        "width": 786,
+        "height": 1634
+      },
+      "nativePx": {
+        "width": 786,
+        "height": 1634
+      },
+      "stateFingerprintEqual": true,
+      "nativeReportedSystemInsetsPx": {
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0
+      },
+      "reportedInsetAssessment": {
+        "compatible": false,
+        "note": "native insets 0/0dp differ from fixture 24/32dp"
+      },
+      "classification": "capture-methodology error: app/panel crop does not contain system bars",
+      "visualAcceptance": "BLOCKED; reviewer acceptance not recorded",
+      "descriptiveMetrics": {
+        "mae_rgb_0_255": 15.891724,
+        "changed_pixel_fraction_gt16": 0.21172539,
+        "psnr_db": 16.384153,
+        "global_luma_ssim": 0.2253287,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      }
+    },
+    {
+      "capture": "routes-fa/LEGACY_ADDITIONS.png",
+      "webPx": {
+        "width": 786,
+        "height": 1634
+      },
+      "nativePx": {
+        "width": 786,
+        "height": 1634
+      },
+      "stateFingerprintEqual": true,
+      "nativeReportedSystemInsetsPx": {
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0
+      },
+      "reportedInsetAssessment": {
+        "compatible": false,
+        "note": "native insets 0/0dp differ from fixture 24/32dp"
+      },
+      "classification": "capture-methodology error: app/panel crop does not contain system bars",
+      "visualAcceptance": "BLOCKED; reviewer acceptance not recorded",
+      "descriptiveMetrics": {
+        "mae_rgb_0_255": 13.176936,
+        "changed_pixel_fraction_gt16": 0.10368645,
+        "psnr_db": 16.275261,
+        "global_luma_ssim": 0.37373544,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      }
+    },
+    {
+      "capture": "routes-fa/MUSIC.png",
+      "webPx": {
+        "width": 786,
+        "height": 1634
+      },
+      "nativePx": {
+        "width": 786,
+        "height": 1634
+      },
+      "stateFingerprintEqual": true,
+      "nativeReportedSystemInsetsPx": {
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0
+      },
+      "reportedInsetAssessment": {
+        "compatible": false,
+        "note": "native insets 0/0dp differ from fixture 24/32dp"
+      },
+      "classification": "capture-methodology error: app/panel crop does not contain system bars",
+      "visualAcceptance": "BLOCKED; reviewer acceptance not recorded",
+      "descriptiveMetrics": {
+        "mae_rgb_0_255": 29.423858,
+        "changed_pixel_fraction_gt16": 0.37584052,
+        "psnr_db": 12.108671,
+        "global_luma_ssim": 0.18794461,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      }
+    },
+    {
+      "capture": "routes-fa/NOTIFICATIONS.png",
+      "webPx": {
+        "width": 786,
+        "height": 1634
+      },
+      "nativePx": {
+        "width": 786,
+        "height": 1634
+      },
+      "stateFingerprintEqual": true,
+      "nativeReportedSystemInsetsPx": {
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0
+      },
+      "reportedInsetAssessment": {
+        "compatible": false,
+        "note": "native insets 0/0dp differ from fixture 24/32dp"
+      },
+      "classification": "capture-methodology error: app/panel crop does not contain system bars",
+      "visualAcceptance": "BLOCKED; reviewer acceptance not recorded",
+      "descriptiveMetrics": {
+        "mae_rgb_0_255": 36.041875,
+        "changed_pixel_fraction_gt16": 0.38425351,
+        "psnr_db": 10.872956,
+        "global_luma_ssim": 0.11419577,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      }
+    },
+    {
+      "capture": "routes-fa/PERMISSIONS.png",
+      "webPx": {
+        "width": 786,
+        "height": 1634
+      },
+      "nativePx": {
+        "width": 786,
+        "height": 1634
+      },
+      "stateFingerprintEqual": true,
+      "nativeReportedSystemInsetsPx": {
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0
+      },
+      "reportedInsetAssessment": {
+        "compatible": false,
+        "note": "native insets 0/0dp differ from fixture 24/32dp"
+      },
+      "classification": "capture-methodology error: app/panel crop does not contain system bars",
+      "visualAcceptance": "BLOCKED; reviewer acceptance not recorded",
+      "descriptiveMetrics": {
+        "mae_rgb_0_255": 13.437013,
+        "changed_pixel_fraction_gt16": 0.13102535,
+        "psnr_db": 15.950486,
+        "global_luma_ssim": 0.71166722,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      }
+    },
+    {
+      "capture": "routes-fa/PROFILES.png",
+      "webPx": {
+        "width": 786,
+        "height": 1634
+      },
+      "nativePx": {
+        "width": 786,
+        "height": 1634
+      },
+      "stateFingerprintEqual": true,
+      "nativeReportedSystemInsetsPx": {
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0
+      },
+      "reportedInsetAssessment": {
+        "compatible": false,
+        "note": "native insets 0/0dp differ from fixture 24/32dp"
+      },
+      "classification": "capture-methodology error: app/panel crop does not contain system bars",
+      "visualAcceptance": "BLOCKED; reviewer acceptance not recorded",
+      "descriptiveMetrics": {
+        "mae_rgb_0_255": 24.389921,
+        "changed_pixel_fraction_gt16": 0.23163236,
+        "psnr_db": 12.822905,
+        "global_luma_ssim": 0.07740136,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      }
+    },
+    {
+      "capture": "routes-fa/SETTINGS.png",
+      "webPx": {
+        "width": 786,
+        "height": 1634
+      },
+      "nativePx": {
+        "width": 786,
+        "height": 1634
+      },
+      "stateFingerprintEqual": true,
+      "nativeReportedSystemInsetsPx": {
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0
+      },
+      "reportedInsetAssessment": {
+        "compatible": false,
+        "note": "native insets 0/0dp differ from fixture 24/32dp"
+      },
+      "classification": "capture-methodology error: app/panel crop does not contain system bars",
+      "visualAcceptance": "BLOCKED; reviewer acceptance not recorded",
+      "descriptiveMetrics": {
+        "mae_rgb_0_255": 13.870566,
+        "changed_pixel_fraction_gt16": 0.15127725,
+        "psnr_db": 16.955586,
+        "global_luma_ssim": 0.29547346,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      }
+    },
+    {
+      "capture": "routes-fa/TITANIUM.png",
+      "webPx": {
+        "width": 786,
+        "height": 1634
+      },
+      "nativePx": {
+        "width": 786,
+        "height": 1634
+      },
+      "stateFingerprintEqual": true,
+      "nativeReportedSystemInsetsPx": {
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0
+      },
+      "reportedInsetAssessment": {
+        "compatible": false,
+        "note": "native insets 0/0dp differ from fixture 24/32dp"
+      },
+      "classification": "capture-methodology error: app/panel crop does not contain system bars",
+      "visualAcceptance": "BLOCKED; reviewer acceptance not recorded",
+      "descriptiveMetrics": {
+        "mae_rgb_0_255": 18.65879,
+        "changed_pixel_fraction_gt16": 0.12011221,
+        "psnr_db": 13.044345,
+        "global_luma_ssim": 0.20340852,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      }
+    }
+  ]
+}

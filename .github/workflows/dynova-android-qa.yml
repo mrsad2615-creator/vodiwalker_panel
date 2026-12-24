@@ -92,6 +92,8 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           python3 tools/android-qa/publish-review-images.py 'Review images: native QA captures' DYNOVA/dynova/testing/build/reports/native-parity 0.50
+      - name: Test evidence-quality acceptance gate
+        run: python3 tools/android-qa/test_parity_gate.py
       - name: Require complete web parity before building Android
         if: (github.ref_name == 'arena/fe082a9b-vodiwalker-panel' || github.ref_name == 'arena/c58cca3c-vodiwalker-panel') && !(github.event_name == 'workflow_dispatch' && inputs.device_test_candidate)
         working-directory: ${{ github.workspace }}
@@ -216,6 +218,8 @@ jobs:
         run: python3 -m pip install pillow
       - name: Verify pixel-metric known answers
         run: python3 tools/android-qa/test_parity_metrics.py
+      - name: Verify all-pair geometry, inset scoping, and dynamic timer review
+        run: python3 tools/android-qa/test_pair_parity_review.py
       - name: Pair captures and create unscaled metrics, overlays, and heatmaps
         run: python3 tools/android-qa/pair-parity-review.py qa-output/web-parity qa-output/native-parity qa-output/parity-review
       - uses: actions/upload-artifact@v5

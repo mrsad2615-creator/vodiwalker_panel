@@ -10,8 +10,8 @@ import json
 from pathlib import Path
 import shutil
 
-from PIL import Image, ImageChops, ImageEnhance
-from parity_metrics import pixel_metrics
+from PIL import Image, ImageEnhance
+from parity_metrics import common_canvas, pixel_metrics
 
 p = argparse.ArgumentParser()
 p.add_argument('web', type=Path)
@@ -36,20 +36,6 @@ if any(entry.get('fixtureId') != fixture['fixtureId'] or entry.get('fixtureSha25
 
 
 
-def native_insets_compatible(native):
-    if not native.get('systemInsetsAvailable'):
-        return False, 'native WindowInsets unavailable'
-    details = native.get('systemBarsInsetsPx')
-    if not details:
-        return False, 'native system-bar insets missing from sidecar'
-    density = fixture['screen']['density']
-    expected = fixture['web']['systemInsetsDp']
-    actual_top = details.get('top', 0) / density
-    actual_bottom = details.get('bottom', 0) / density
-    if abs(actual_top - expected['top']) > 0.5 or abs(actual_bottom - expected['bottom']) > 0.5:
-        return False, f'native insets {actual_top:g}/{actual_bottom:g}dp differ from fixture {expected["top"]}/{expected["bottom"]}dp'
-    return True, 'system insets match fixture'
-
 
 report = {
     'schemaVersion': 1,
@@ -58,6 +44,8 @@ report = {
     'status': 'comparison evidence only; human visual review and explicit acceptance evidence required',
     'resizedOrRegistered': False,
     'pairCount': 0,
+    'equalSizeDirectPixelPairCount': 0,
+    'unscaledCommonAreaPairCount': 0,
     'pairs': [],
     'blockers': []
 }
@@ -118,23 +106,51 @@ for name in sorted(web_entries):
     if not pair['stateEqual']:
         pair['blocker'] = 'web/native app state differs'
         report['blockers'].append(f'{name}: {pair["blocker"]}')
-    insets_ok, inset_note = native_insets_compatible(native_entry)
-    pair['systemInsets'] = {'compatible': insets_ok, 'note': inset_note}
-    if not insets_ok:
-        report['blockers'].append(f'{name}: {inset_note}')
+    # These references are captured as app-content/panel crops. System bars are not
+    # present in either crop, so zero Robolectric insets here are not a viewport inset
+    # failure. Live API 31 WindowInsets are verified separately by smoke.sh.
+    pair['systemInsets'] = {
+        'applicableToImageCrop': False,
+        'captureScope': 'cropped app content or floating panel; system bars excluded',
+        'nativeWindowInsetSidecar': native_entry.get('systemBarsInsetsPx'),
+        'note': 'Not inferable from this image crop. See tools/android-qa/verify-window-insets.py and the live API 31 smoke probe.'
+    }
 
-    with Image.open(web_path) as web_image, Image.open(native_path) as native_image:
+    with Image.open(web_path) as web_source, Image.open(native_path) as native_source:
+        web_image = web_source.convert('RGB')
+        native_image = native_source.convert('RGB')
         pair['web']['widthPx'], pair['web']['heightPx'] = web_image.size
         pair['native']['widthPx'], pair['native']['heightPx'] = native_image.size
-        if web_image.size != native_image.size:
-            pair['blocker'] = f'geometry differs ({web_image.width}x{web_image.height} vs {native_image.width}x{native_image.height}); no resize performed'
+        pair['geometryComparison'] = {
+            'webMinusNativePx': {'width': web_image.width - native_image.width,
+                                 'height': web_image.height - native_image.height},
+            'dimensionsEqual': web_image.size == native_image.size,
+        }
+        if web_image.size == native_image.size:
+            diff, pair['metrics'] = pixel_metrics(web_image, native_image)
+            overlay = Image.blend(web_image.convert('RGBA'), native_image.convert('RGBA'), 0.5)
+            heat = ImageEnhance.Contrast(diff.convert('RGB')).enhance(4.0)
+            pair['pixelComparison'] = 'full image, same-size direct pixel coordinates; no resize or registration'
+            report['equalSizeDirectPixelPairCount'] += 1
+        else:
+            web_canvas, native_canvas, alignment = common_canvas(web_image, native_image)
+            pair['geometryComparison'].update(alignment)
+            left, top, right, bottom = (alignment['overlapPx'][key] for key in ('left', 'top', 'right', 'bottom'))
+            diff, pair['metrics'] = pixel_metrics(
+                web_canvas.crop((left, top, right, bottom)),
+                native_canvas.crop((left, top, right, bottom))
+            )
+            overlay = Image.blend(web_canvas, native_canvas, 0.5)
+            heat = Image.new('RGB', web_canvas.size, (0, 0, 0))
+            heat_region = ImageEnhance.Contrast(diff.convert('RGB')).enhance(4.0)
+            heat.paste(heat_region, (left, top))
+            pair['pixelComparison'] = 'common intersection only after top/center canvas placement; no resize; geometry remains a separate blocker'
+            pair['blocker'] = f'geometry differs ({web_image.width}x{web_image.height} vs {native_image.width}x{native_image.height}); unscaled common-area image review emitted'
             report['blockers'].append(f'{name}: {pair["blocker"]}')
-            report['pairs'].append(pair)
-            continue
-        diff, pair['metrics'] = pixel_metrics(web_image, native_image)
-        overlay = Image.blend(web_image.convert('RGBA'), native_image.convert('RGBA'), 0.5)
-        heat = ImageEnhance.Contrast(diff.convert('RGB')).enhance(4.0)
-        heat = ImageChops.offset(heat, 0, 0)
+            report['unscaledCommonAreaPairCount'] += 1
+        if name.endswith('/TIMER.png'):
+            pair['dynamicContentRequiresHumanReview'] = True
+            pair['dynamicContentNote'] = 'Timer labels/countdown and end-time vary between capture instants; no dynamic pixels were masked or treated as a pass.'
         overlay_path = a.out / 'overlays' / name
         heat_path = a.out / 'heatmaps' / name
         overlay_path.parent.mkdir(parents=True, exist_ok=True)
@@ -143,7 +159,6 @@ for name in sorted(web_entries):
         heat.save(heat_path)
         pair['overlay'] = f'overlays/{name}'
         pair['differenceHeatmap'] = f'heatmaps/{name}'
-        pair['pixelComparison'] = 'same-size direct pixel coordinates; no resize or registration'
     report['pairCount'] += 1
     report['pairs'].append(pair)
 

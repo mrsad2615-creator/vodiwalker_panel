@@ -32,8 +32,10 @@ def call(method, url, body):
 
 pairs = report.get('pairs', [])
 summary = (
-    f"{report.get('pairCount', len(pairs))} unscaled pairs; "
-    f"{len(report.get('blockers', []))} state, geometry, or inset blockers. "
+    f"{report.get('pairCount', len(pairs))} original pairs; "
+    f"{report.get('equalSizeDirectPixelPairCount', 0)} full-frame same-size comparisons; "
+    f"{report.get('unscaledCommonAreaPairCount', 0)} unscaled common-area reviews for geometry-mismatched crops; "
+    f"{len(report.get('blockers', []))} state/geometry blockers. Crop insets are marked not applicable and checked separately at runtime. "
     "Metrics are descriptive only; no visual acceptance verdict."
 )
 run = call('POST', api, {

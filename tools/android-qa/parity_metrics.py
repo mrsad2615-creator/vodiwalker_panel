@@ -4,6 +4,37 @@ import math
 from PIL import Image, ImageChops, ImageStat
 
 
+def common_canvas(left, right):
+    """Place unscaled crops on a transparent top-aligned canvas for review.
+
+    Horizontal centering is the only alignment applied. Original dimensions and
+    coordinates are retained in the returned metadata; this is not a resize and
+    must not be read as an automatic visual acceptance result.
+    """
+    width = max(left.width, right.width)
+    height = max(left.height, right.height)
+    left_x = (width - left.width) // 2
+    right_x = (width - right.width) // 2
+    left_canvas = Image.new('RGBA', (width, height), (0, 0, 0, 0))
+    right_canvas = Image.new('RGBA', (width, height), (0, 0, 0, 0))
+    left_canvas.alpha_composite(left.convert('RGBA'), (left_x, 0))
+    right_canvas.alpha_composite(right.convert('RGBA'), (right_x, 0))
+    overlap = (max(left_x, right_x), 0,
+               min(left_x + left.width, right_x + right.width),
+               min(left.height, right.height))
+    if overlap[2] <= overlap[0] or overlap[3] <= overlap[1]:
+        raise ValueError(f'Images have no common comparison area: {left.size} vs {right.size}')
+    return left_canvas, right_canvas, {
+        'alignment': 'top aligned, horizontal centers aligned; no scaling or warping',
+        'canvasPx': {'width': width, 'height': height},
+        'webOriginPx': {'x': left_x, 'y': 0},
+        'nativeOriginPx': {'x': right_x, 'y': 0},
+        'overlapPx': {'left': overlap[0], 'top': overlap[1], 'right': overlap[2], 'bottom': overlap[3]},
+        'webOnlyExtentPx': {'width': left.width - (overlap[2] - overlap[0]), 'height': left.height - (overlap[3] - overlap[1])},
+        'nativeOnlyExtentPx': {'width': right.width - (overlap[2] - overlap[0]), 'height': right.height - (overlap[3] - overlap[1])},
+    }
+
+
 def pixel_metrics(left, right):
     """Compute metrics on direct pixel coordinates without resizing or registration."""
     if left.size != right.size:

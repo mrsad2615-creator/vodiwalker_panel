@@ -163,6 +163,14 @@ class DynovaContextPanelTests {
             val (minutes, seconds) = text.split(":").map(String::toLong)
             return minutes * 60L + seconds
         }
+        fun durationReading(): String = rule.onNodeWithTag("timer_duration_value", useUnmergedTree = true)
+            .fetchSemanticsNode().config[SemanticsProperties.Text].single().text
+        fun advanceSampleClock(milliseconds: Long) {
+            (c.clock as FakeClockProvider).advanceBy(milliseconds)
+            rule.mainClock.advanceTimeBy(milliseconds)
+            rule.waitForIdle()
+        }
+        val configuredDuration = durationReading()
         rule.onNodeWithTag("timer_button_pause", useUnmergedTree = true)
             .assertIsDisplayed().assertHasClickAction().performTouchInput { click(center) }
         rule.waitForIdle()
@@ -172,12 +180,20 @@ class DynovaContextPanelTests {
                 node.children.flatMap(::labels)
         val labelsAfterPause = labels(rule.onRoot(useUnmergedTree = true).fetchSemanticsNode())
         assertTrue("Timer semantics after Pause: $labelsAfterPause", "Resume" in labelsAfterPause)
+        val pausedSeconds = displayedSeconds()
+        advanceSampleClock(3_000L)
+        assertEquals("Paused countdown must hold its displayed remaining time", pausedSeconds, displayedSeconds())
+
         rule.onNodeWithTag("timer_button_resume", useUnmergedTree = true)
             .assertHasClickAction().performTouchInput { click(center) }
         rule.waitForIdle()
         rule.onNodeWithTag("timer_button_pause", useUnmergedTree = true).assertExists()
-
+        advanceSampleClock(2_000L)
         val remainingBeforeAdd = displayedSeconds()
+        assertTrue(
+            "Resumed countdown should continue decreasing (paused=$pausedSeconds, running=$remainingBeforeAdd)",
+            remainingBeforeAdd < pausedSeconds
+        )
         rule.onNodeWithTag("timer_button_add_minute", useUnmergedTree = true)
             .assertHasClickAction().performTouchInput { click(center) }
         rule.waitForIdle()
@@ -187,7 +203,7 @@ class DynovaContextPanelTests {
             "Add minute should increase remaining time (before=$remainingBeforeAdd, after=$remainingAfterAdd)",
             remainingAfterAdd > remainingBeforeAdd
         )
-        rule.onNodeWithTag("timer_duration_value", useUnmergedTree = true).assertExists()
+        assertEquals("Adding time must preserve the configured countdown duration", configuredDuration, durationReading())
     }
 
     @Test fun incomingCallActionsMatchPreviewOrderAndUpdateSimulationState() {

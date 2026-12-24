@@ -163,7 +163,7 @@ class DynovaContextPanelTests {
             return minutes * 60L + seconds
         }
         rule.onNodeWithTag("timer_button_pause", useUnmergedTree = true)
-            .assertHasClickAction().performTouchInput { click(center) }
+            .assertIsDisplayed().assertHasClickAction().performTouchInput { click(center) }
         rule.waitForIdle()
         rule.onNodeWithTag("timer_action_revision_1", useUnmergedTree = true).assertExists()
         // Countdown state is exposed by the Resume control; its metric row keeps elapsed/total/remaining.

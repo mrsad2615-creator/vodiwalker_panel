@@ -75,7 +75,21 @@ try {
           controls: controls.length, under24: controls.filter((c) => c.width < 24 || c.height < 24), under44Count: controls.filter((c) => c.width < 44 || c.height < 44).length,
           under44: controls.filter((c) => c.width < 44 || c.height < 44).slice(0, 100),
           textNodes: texts.length, fontUnder12: texts.filter((n) => n < 12).length,
-          fontUnder12Sizes: texts.filter((n) => n < 12).sort((a, b) => a - b) };
+          fontUnder12Sizes: texts.filter((n) => n < 12).sort((a, b) => a - b),
+          overflowers: overflowers() };
+        // With horizontal overflow, name the innermost elements that stick out of the viewport, so a
+        // failing gate says what to fix without the screenshots.
+        function overflowers() {
+          const width = document.documentElement.clientWidth;
+          if (document.documentElement.scrollWidth <= width) return [];
+          const out = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && (r.right > width + 0.5 || r.left < -0.5); };
+          const describe = (el) => {
+            const r = el.getBoundingClientRect();
+            const name = el.tagName.toLowerCase() + (el.id ? `#${el.id}` : '') + [...el.classList].slice(0, 3).map((c) => `.${c}`).join('');
+            return { element: name, left: Math.round(r.left), right: Math.round(r.right), width: Math.round(r.width), text: (el.textContent || '').trim().slice(0, 40) };
+          };
+          return [...document.querySelectorAll('body *')].filter((el) => out(el) && ![...el.children].some(out)).slice(0, 6).map(describe);
+        }
       });
       await page.addScriptTag({ content: axeSource });
       const axe = await page.evaluate(async () => {

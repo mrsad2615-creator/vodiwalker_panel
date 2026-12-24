@@ -14,8 +14,11 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
 import androidx.test.core.app.ApplicationProvider
 import android.content.Context
 import com.dynova.domain.model.IslandActivity
@@ -153,7 +156,11 @@ class DynovaContextPanelTests {
         rule.onNodeWithText("Pause").performClick()
         rule.waitForIdle()
         // Countdown state is exposed by the Resume control; its metric row keeps elapsed/total/remaining.
-        rule.onNodeWithText("Resume").assertExists()
+        fun labels(node: SemanticsNode): List<String> =
+            node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } +
+                node.children.flatMap(::labels)
+        val labelsAfterPause = labels(rule.onRoot(useUnmergedTree = true).fetchSemanticsNode())
+        assertTrue("Timer semantics after Pause: $labelsAfterPause", "Resume" in labelsAfterPause)
         rule.onNodeWithText("Resume").performClick()
         rule.waitForIdle()
         rule.onNodeWithText("Pause").assertExists()

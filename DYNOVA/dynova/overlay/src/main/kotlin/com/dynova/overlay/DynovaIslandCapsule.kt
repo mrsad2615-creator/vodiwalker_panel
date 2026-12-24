@@ -3368,6 +3368,12 @@ private fun ExpandedNotificationActions(
 }
 
 
+private data class TimerSampleUiState(
+    val isRunning: Boolean,
+    val baseDisplayMs: Long,
+    val anchorElapsedMs: Long
+)
+
 @Composable
 private fun ExpandedTimerContent(
     timer: IslandActivity.Timer,
@@ -3377,23 +3383,26 @@ private fun ExpandedTimerContent(
     sampleMode: Boolean
 ) {
     val colors = DynovaTheme.colors
-    var sampleRunning by remember(timer.timerId) { mutableStateOf(timer.isRunning) }
-    var sampleBaseDisplayMs by remember(timer.timerId) {
-        mutableLongStateOf(computeTimerDisplayMs(timer, coordinator.clock.elapsedRealtime()))
+    var sampleState by remember(timer.timerId) {
+        val elapsedNow = coordinator.clock.elapsedRealtime()
+        mutableStateOf(
+            TimerSampleUiState(
+                isRunning = timer.isRunning,
+                baseDisplayMs = computeTimerDisplayMs(timer, elapsedNow),
+                anchorElapsedMs = elapsedNow
+            )
+        )
     }
-    var sampleAnchorElapsedMs by remember(timer.timerId) {
-        mutableLongStateOf(coordinator.clock.elapsedRealtime())
-    }
-    val isRunning = if (sampleMode) sampleRunning else timer.isRunning
+    val isRunning = if (sampleMode) sampleState.isRunning else timer.isRunning
     val nowMs = rememberOneSecondTicker(
         coordinator = coordinator,
         enabled = screenInteractive && isRunning && !timer.isFinished
     )
-    val sampleDeltaMs = (nowMs - sampleAnchorElapsedMs).coerceAtLeast(0L)
+    val sampleDeltaMs = (nowMs - sampleState.anchorElapsedMs).coerceAtLeast(0L)
     val displayMs = if (sampleMode) {
-        if (!isRunning) sampleBaseDisplayMs.coerceAtLeast(0L)
-        else if (timer.mode == TimerMode.COUNTDOWN) (sampleBaseDisplayMs - sampleDeltaMs).coerceAtLeast(0L)
-        else sampleBaseDisplayMs + sampleDeltaMs
+        if (!isRunning) sampleState.baseDisplayMs.coerceAtLeast(0L)
+        else if (timer.mode == TimerMode.COUNTDOWN) (sampleState.baseDisplayMs - sampleDeltaMs).coerceAtLeast(0L)
+        else sampleState.baseDisplayMs + sampleDeltaMs
     } else {
         computeTimerDisplayMs(timer, nowMs)
     }
@@ -3541,9 +3550,11 @@ private fun ExpandedTimerContent(
                     modifier = Modifier.weight(1f),
                     onClick = {
                         if (sampleMode) {
-                            sampleBaseDisplayMs = displayMs
-                            sampleAnchorElapsedMs = coordinator.clock.elapsedRealtime()
-                            sampleRunning = !sampleRunning
+                            sampleState = sampleState.copy(
+                                isRunning = !sampleState.isRunning,
+                                baseDisplayMs = displayMs,
+                                anchorElapsedMs = coordinator.clock.elapsedRealtime()
+                            )
                         } else coordinator.timerEngine.pauseOrResume()
                     })
             }
@@ -3556,8 +3567,10 @@ private fun ExpandedTimerContent(
                     horizontalPadding = 8.dp,
                     onClick = {
                         if (sampleMode) {
-                            sampleBaseDisplayMs = (sampleBaseDisplayMs + 60_000L).coerceAtMost(timer.totalDurationMs)
-                            sampleAnchorElapsedMs = coordinator.clock.elapsedRealtime()
+                            sampleState = sampleState.copy(
+                                baseDisplayMs = (displayMs + 60_000L).coerceAtMost(timer.totalDurationMs),
+                                anchorElapsedMs = coordinator.clock.elapsedRealtime()
+                            )
                         } else coordinator.timerEngine.addOneMinute()
                     })
             }

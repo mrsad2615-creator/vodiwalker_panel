@@ -212,6 +212,36 @@ const stable = value => Array.isArray(value)
       const rect = await target.boundingBox();
       if (!rect || rect.width < 100 || rect.height < 100) throw new Error(`Invalid panel bounds: ${mode}/${scenario}`);
       const captureDetails = await target.evaluate((element, settled) => {
+        const styleOf = node => {
+          const style = getComputedStyle(node);
+          const rect = node.getBoundingClientRect();
+          return {
+            tag: node.tagName.toLowerCase(),
+            id: node.id || null,
+            className: typeof node.className === 'string' ? node.className : null,
+            component: node.getAttribute('data-comp'),
+            studioEngine: node.getAttribute('data-studio-engine'),
+            boundsCssPx: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
+            offsetWidthCssPx: node.offsetWidth,
+            offsetHeightCssPx: node.offsetHeight,
+            display: style.display,
+            position: style.position,
+            boxSizing: style.boxSizing,
+            width: style.width,
+            minWidth: style.minWidth,
+            maxWidth: style.maxWidth,
+            flex: style.flex,
+            alignSelf: style.alignSelf,
+            transform: style.transform
+          };
+        };
+        const ancestors = [];
+        let ancestor = element.parentElement;
+        while (ancestor && ancestors.length < 8) {
+          ancestors.push(styleOf(ancestor));
+          if (ancestor.classList.contains('phone-screen')) break;
+          ancestor = ancestor.parentElement;
+        }
         const style = getComputedStyle(element);
         return {
           offsetWidthCssPx: element.offsetWidth,
@@ -222,6 +252,9 @@ const stable = value => Array.isArray(value)
           maxHeight: style.maxHeight,
           overflowY: style.overflowY,
           settledBoundsCssPx: { x: settled.x, y: settled.y, width: settled.width, height: settled.height },
+          parentBoundsCssPx: ancestors[0]?.boundsCssPx ?? null,
+          phoneScreenAncestor: ancestors.find(node => node.className?.split(' ').includes('phone-screen')) ?? null,
+          ancestors,
           stableFrames: settled.stableFrames,
           sampledFrames: settled.sampledFrames
         };

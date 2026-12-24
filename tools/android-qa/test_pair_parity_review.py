@@ -78,7 +78,10 @@ def main():
                 web_images.append({'file': name, 'widthPx': web_size[0], 'heightPx': web_size[1],
                     'sha256': 'test-web', 'fixtureId': fixture['fixtureId'],
                     'fixtureSha256': fixture_sha, 'stateId': state_id, 'state': state,
-                    'geometry': {'dpr': fixture['web']['deviceScaleFactor']}})
+                    'geometry': {'dpr': fixture['web']['deviceScaleFactor'],
+                        'captureDetails': {'settledBoundsCssPx': {'x': 0, 'y': 0, 'width': web_size[0], 'height': web_size[1]},
+                                           'parentBoundsCssPx': {'x': 0, 'y': 0, 'width': 12, 'height': 14},
+                                           'ancestors': [{'component': 'test-parent'}]}}})
                 native_images.append({'file': name, 'width': native_size[0], 'height': native_size[1],
                     'fixtureId': fixture['fixtureId'], 'fixtureSha256': fixture_sha,
                     'state': state, 'source': 'synthetic test image', 'apiLevel': 31,
@@ -106,6 +109,9 @@ def main():
         assert not any('inset' in item.lower() for item in report['blockers'])
         timer = next(pair for pair in report['pairs'] if pair['file'] == 'panels-standard/TIMER.png')
         assert timer['dynamicContentRequiresHumanReview'] is True
+        units = timer['geometryComparison']['webCssVsNativeDp']
+        assert units['webMinusNativeDp']['width'] == 3
+        assert units['webParentBoundsCssPx']['width'] == 12
         assert (output / timer['overlay']).is_file()
         assert (output / timer['differenceHeatmap']).is_file()
         assert (output / 'web/panels-standard/TIMER.png').is_file()

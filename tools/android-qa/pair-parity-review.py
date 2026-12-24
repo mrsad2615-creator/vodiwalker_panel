@@ -75,6 +75,11 @@ for name in sorted(web_entries):
             raise SystemExit(f'Web route capture dimensions for {name} do not match the shared display fixture.')
     if web_entry.get('geometry', {}).get('dpr') != fixture['web']['deviceScaleFactor']:
         raise SystemExit(f'Web DPR differs from fixture for {name}')
+    if web_entry.get('state', {}).get('kind') == 'panel':
+        details = web_entry.get('geometry', {}).get('captureDetails') or {}
+        if (not details.get('settledBoundsCssPx') or not details.get('parentBoundsCssPx') or
+                not details.get('ancestors')):
+            raise SystemExit(f'Panel capture {name} lacks target/parent/ancestor measurements for geometry diagnosis.')
     pair = {
         'file': name,
         'web': {'sha256': web_entry.get('sha256'), 'widthPx': web_entry.get('widthPx'), 'heightPx': web_entry.get('heightPx'), 'stateId': web_entry.get('stateId')},
@@ -126,6 +131,29 @@ for name in sorted(web_entries):
                                  'height': web_image.height - native_image.height},
             'dimensionsEqual': web_image.size == native_image.size,
         }
+        if pair.get('stateEqual') and pair.get('captureGeometry', {}).get('native', {}).get('density'):
+            web_details = pair['captureGeometry']['web'].get('captureDetails') or {}
+            web_target = web_details.get('settledBoundsCssPx')
+            native_capture = pair['captureGeometry']['native']
+            native_bounds = native_capture.get('captureBoundsPx')
+            density = native_capture['density']
+            if web_target and native_bounds:
+                native_target_dp = {
+                    'left': native_bounds['left'] / density,
+                    'top': native_bounds['top'] / density,
+                    'width': (native_bounds['right'] - native_bounds['left']) / density,
+                    'height': (native_bounds['bottom'] - native_bounds['top']) / density,
+                }
+                pair['geometryComparison']['webCssVsNativeDp'] = {
+                    'webTargetCssPx': web_target,
+                    'webParentBoundsCssPx': web_details.get('parentBoundsCssPx'),
+                    'nativeTargetDp': native_target_dp,
+                    'webMinusNativeDp': {
+                        'width': web_target['width'] - native_target_dp['width'],
+                        'height': web_target['height'] - native_target_dp['height'],
+                    },
+                    'method': 'Web CSS px and native physical px converted by measured density; no image resize or inferred inset correction.',
+                }
         if web_image.size == native_image.size:
             diff, pair['metrics'] = pixel_metrics(web_image, native_image)
             overlay = Image.blend(web_image.convert('RGBA'), native_image.convert('RGBA'), 0.5)

@@ -307,7 +307,7 @@ export function KnowledgePage() {
           <div className="vault-resurface__foot">
             <span className="vault-resurface__date">آخرین ویرایش · {noteDate(resurfaced.updatedAt)}</span>
             <div className="vault-resurface__actions">
-              <button type="button" className="btn-ghost-luxury flagship-btn flagship-btn--tight" aria-label="یادداشت دیگری از خزانه" onClick={() => setShuffle((value) => value + 1)}><Shuffle size={15} weight="bold" aria-hidden="true" />یکی دیگر</button>
+              <button type="button" className="btn-ghost-luxury flagship-btn flagship-btn--tight" aria-label="یکی دیگر از خزانه" onClick={() => setShuffle((value) => value + 1)}><Shuffle size={15} weight="bold" aria-hidden="true" />یکی دیگر</button>
               <button type="button" className="btn-royal flagship-btn flagship-btn--tight" onClick={() => open(resurfaced)}>مرور یادداشت</button>
             </div>
           </div>

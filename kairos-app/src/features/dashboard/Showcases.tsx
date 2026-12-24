@@ -756,7 +756,7 @@ export function PlanShowcase({
           <span className="grid h-9 w-9 place-items-center rounded-xl border border-[color-mix(in_srgb,var(--accent-fg)_22%,var(--border))] bg-[color-mix(in_srgb,var(--accent)_12%,transparent)] text-[var(--accent-fg)]"><Timer className="h-4 w-4" /></span>
           <div><span className="eyebrow block leading-none">ظرفیت روز</span><h2 className="mt-1 text-[15px] font-bold text-[var(--text)]">برنامهٔ امروز</h2></div>
         </div>
-        <button type="button" onClick={onOpenTasks} aria-label="همهٔ وظایف" className="min-h-11 min-w-11 rounded-xl px-2 text-[11px] font-semibold text-[var(--accent-fg)] transition-colors hover:bg-[color-mix(in_srgb,var(--accent)_10%,transparent)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent-fg)]">همهٔ کارها</button>
+        <button type="button" onClick={onOpenTasks} className="min-h-11 min-w-11 rounded-xl px-2 text-[11px] font-semibold text-[var(--accent-fg)] transition-colors hover:bg-[color-mix(in_srgb,var(--accent)_10%,transparent)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent-fg)]">همهٔ کارها</button>
       </header>
 
       <div className="mt-4 flex items-end justify-between gap-3">

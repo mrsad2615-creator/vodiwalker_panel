@@ -161,7 +161,8 @@ class DynovaContextPanelTests {
             val (minutes, seconds) = text.split(":").map(String::toLong)
             return minutes * 60L + seconds
         }
-        rule.onNodeWithTag("timer_button_pause").assertHasClickAction().performClick()
+        rule.onNodeWithTag("timer_button_pause", useUnmergedTree = true)
+            .assertHasClickAction().performClick()
         rule.waitForIdle()
         // Countdown state is exposed by the Resume control; its metric row keeps elapsed/total/remaining.
         fun labels(node: SemanticsNode): List<String> =

@@ -37,9 +37,12 @@ jobs:
         working-directory: kairos-app
         run: |
           # Failures are also posted as annotations, for reviewers who cannot open the logs.
+          # (failing task, compiler or npm errors, then Gradle's "What went wrong" block; at most 10 lines)
           fail() {
-            grep -E "error:|What went wrong|Could not|FAILURE|ERR!|Error:" "$1" | head -8 | while IFS= read -r line; do echo "::error title=$2::$line"; done
-            tail -n 2 "$1" | while IFS= read -r line; do echo "::error title=$2 (last lines)::$line"; done
+            {
+              grep -E "^> Task .* FAILED|error:|ERR!|Error:|Could not" "$1" | head -4
+              awk '/What went wrong/ { f = 1; next } /^\* Try:/ { f = 0 } f && NF' "$1" | head -6
+            } | head -10 | sed 's/%/%25/g' | while IFS= read -r line; do echo "::error title=$2::$line"; done
             exit 1
           }
           npm ci --no-audit --no-fund > /tmp/npm-ci.log 2>&1 || fail /tmp/npm-ci.log "npm ci"
@@ -47,7 +50,7 @@ jobs:
           npx cap sync android > /tmp/cap-sync.log 2>&1 || fail /tmp/cap-sync.log "cap sync"
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug assembleDebugAndroidTest --no-daemon > /tmp/gradle-build.log 2>&1 || fail /tmp/gradle-build.log "gradle"
+          ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon > /tmp/gradle-build.log 2>&1 || fail /tmp/gradle-build.log "gradle"
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -65,7 +68,7 @@ jobs:
           # The APKs stay installed after the run; uninstalling would delete the renders before the pull.
           working-directory: kairos-app/android
           script: |
-            ./gradlew connectedDebugAndroidTest --no-daemon -Pandroid.testInstrumentationRunnerArguments.class=app.kairos.productivity.WidgetSizeRenderTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true > ../connected-test.log 2>&1 || touch ../render-test-failed
+            ./gradlew :app:connectedDebugAndroidTest --no-daemon -Pandroid.testInstrumentationRunnerArguments.class=app.kairos.productivity.WidgetSizeRenderTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true > ../connected-test.log 2>&1 || touch ../render-test-failed
             mkdir -p ../widget-captures
             adb pull /sdcard/Android/data/app.kairos.productivity/files/Pictures/kairos-widget-review ../widget-captures || true
       - name: Upload actual layout renders
@@ -86,7 +89,9 @@ jobs:
             grep -o '<failure message="[^"]*' "$xml" | head -3 | sed 's/<failure message="//' | while IFS= read -r line; do echo "::error title=render test::$line"; done
           done
           if [ -f kairos-app/render-test-failed ] && [ -f kairos-app/connected-test.log ]; then
-            grep -E "FAILED|Exception|What went wrong|AssertionError|Error:" kairos-app/connected-test.log | head -6 | while IFS= read -r line; do echo "::error title=connected test::$line"; done
+            { grep -E "FAILED|Exception|AssertionError|Error:" kairos-app/connected-test.log | head -4
+              awk '/What went wrong/ { f = 1; next } /^\* Try:/ { f = 0 } f && NF' kairos-app/connected-test.log | head -5
+            } | sed 's/%/%25/g' | while IFS= read -r line; do echo "::error title=connected test::$line"; done
           fi
           report=$(find kairos-app/widget-captures kairos-app/android/app/build/outputs/connected_android_test_additional_output -name layout-report.txt 2>/dev/null | head -1)
           if [ -z "$report" ] || [ ! -s "$report" ]; then

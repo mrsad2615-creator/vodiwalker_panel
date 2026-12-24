@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Schema and fail-closed acceptance tests for the evidence matrix gate."""
+import base64
 import importlib.util
 from pathlib import Path
 import unittest
@@ -24,7 +25,9 @@ def field(status='PASS', category='implementation'):
         evidence['reproduction'] = 'Launch the app in English and open every registered web route from its native entry.'
     if category == 'visual':
         evidence['captures'] = [{
-            'runId': '51507137486', 'file': 'routes-en/DASHBOARD.png', 'sha256': 'a' * 64,
+            'runId': '51507137486', 'checkRunId': '159181497065',
+            'commitSha': 'c38258c278c90efd13d26b108eb68a1ba3f61c16',
+            'file': 'paired-web-reference/routes-en/DASHBOARD.webp', 'sha256': 'a' * 64,
             'geometry': {'widthPx': 786, 'heightPx': 1634, 'density': 2.0,
                          'fontScale': 1.0, 'theme': 'NOIR_GLASS', 'stateId': 'fixture-state-id'},
         }]
@@ -97,6 +100,26 @@ class ParityGateTests(unittest.TestCase):
         issues, unaccepted = gate.validate_matrix(matrix, expected, ROOT)
         self.assertTrue(any('image path and SHA-256' in item for item in issues))
         self.assertIn('routes/DASHBOARD/visual', unaccepted)
+
+    def test_visual_capture_requires_a_real_source_commit_reference(self):
+        matrix, expected = sample_matrix()
+        del matrix['routes']['DASHBOARD']['visual']['evidence']['captures'][0]['commitSha']
+        issues, unaccepted = gate.validate_matrix(matrix, expected, ROOT)
+        self.assertTrue(any('exact 40-character source commit SHA' in item for item in issues))
+        self.assertIn('routes/DASHBOARD/visual', unaccepted)
+
+    def test_check_image_chunks_reassemble_to_exact_attachment_bytes(self):
+        data = b'actual-webp-review-image-bytes'
+        cut = 12
+        chunks = (data[:cut], data[cut:])
+        annotations = [
+            {'title': 'routes-en/DASHBOARD', 'message': f'routes-en/DASHBOARD {i}/2',
+             'raw_details': base64.b64encode(chunk).decode()}
+            for i, chunk in enumerate(chunks, start=1)
+        ]
+        self.assertEqual(gate.decode_check_image(annotations, 'routes-en/DASHBOARD'), data)
+        with self.assertRaises(ValueError):
+            gate.decode_check_image(annotations[:1], 'routes-en/DASHBOARD')
 
 
 if __name__ == '__main__':

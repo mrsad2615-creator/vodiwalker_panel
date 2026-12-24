@@ -1,8 +1,13 @@
 #!/usr/bin/env python3
 """Require evidence-backed acceptance for every route, panel, and policy record."""
+import base64
+import hashlib
 import json
+import os
 import re
 from pathlib import Path
+import urllib.error
+import urllib.request
 
 ROOT = Path(__file__).resolve().parents[2]
 WEB = ROOT / 'dynova-preview-legacy.html'
@@ -17,6 +22,74 @@ POLICIES = set('home_movie_independence titanium_movie_two_second_hold live_vs_s
 
 def _nonempty_string(value):
     return isinstance(value, str) and bool(value.strip())
+
+
+def decode_check_image(annotations, image_name):
+    """Reassemble the exact image bytes attached by publish-review-images.py."""
+    chunks = {}
+    total_expected = None
+    for annotation in annotations:
+        if annotation.get('title') != image_name:
+            continue
+        message = annotation.get('message', '')
+        if not message.startswith(image_name + ' '):
+            continue
+        try:
+            index, total = map(int, message.rsplit(' ', 1)[1].split('/'))
+            payload = base64.b64decode(annotation['raw_details'], validate=True)
+        except (KeyError, ValueError, TypeError) as error:
+            raise ValueError(f'Malformed review-image annotation for {image_name}: {error}') from error
+        if total_expected not in (None, total) or index in chunks or not 1 <= index <= total:
+            raise ValueError(f'Inconsistent image chunk inventory for {image_name}')
+        total_expected = total
+        chunks[index] = payload
+    if total_expected is None or set(chunks) != set(range(1, total_expected + 1)):
+        raise ValueError(f'Image attachment is incomplete for {image_name}')
+    return b''.join(chunks[index] for index in range(1, total_expected + 1))
+
+
+def _github_json(url, token):
+    request = urllib.request.Request(url, headers={
+        'Authorization': f'Bearer {token}',
+        'Accept': 'application/vnd.github+json',
+        'X-GitHub-Api-Version': '2022-11-28',
+    })
+    with urllib.request.urlopen(request, timeout=20) as response:
+        return json.load(response)
+
+
+def verify_remote_visual_capture(capture, repository, api_url, token, cache):
+    """Verify run/check-run provenance and the image SHA against GitHub's annotation bytes."""
+    run_id = str(capture['runId'])
+    check_id = str(capture['checkRunId'])
+    commit = capture['commitSha']
+    for kind, identifier in (('run', run_id), ('check', check_id)):
+        key = (kind, identifier)
+        if key not in cache:
+            endpoint = f'{api_url}/repos/{repository}/actions/runs/{identifier}' if kind == 'run' else f'{api_url}/repos/{repository}/check-runs/{identifier}'
+            cache[key] = _github_json(endpoint, token)
+        if cache[key].get('head_sha') != commit:
+            raise ValueError(f'{kind} {identifier} head SHA does not match capture commit {commit}')
+    annotation_key = ('annotations', check_id)
+    if annotation_key not in cache:
+        entries = []
+        page = 1
+        while True:
+            batch = _github_json(f'{api_url}/repos/{repository}/check-runs/{check_id}/annotations?per_page=100&page={page}', token)
+            entries.extend(batch)
+            if len(batch) < 100:
+                break
+            page += 1
+        cache[annotation_key] = entries
+    parts = Path(capture['file']).parts
+    if len(parts) < 2:
+        raise ValueError(f'Invalid visual artifact path: {capture["file"]}')
+    image_name = '/'.join(parts[1:])
+    image_name = str(Path(image_name).with_suffix(''))
+    image_bytes = decode_check_image(cache[annotation_key], image_name)
+    actual_sha = hashlib.sha256(image_bytes).hexdigest()
+    if actual_sha != capture['sha256']:
+        raise ValueError(f'Attached image SHA-256 mismatch for {capture["file"]}')
 
 
 def _validate_source_refs(refs, prefix, root):
@@ -82,6 +155,10 @@ def _validate_field(group, record, field, value, root):
                 if not isinstance(capture, dict) or not re.fullmatch(r'[0-9]{8,}', str(capture.get('runId', ''))):
                     issues.append(f'{prefix}: each capture needs a real GitHub Actions runId')
                     continue
+                if not re.fullmatch(r'[0-9]{8,}', str(capture.get('checkRunId', ''))):
+                    issues.append(f'{prefix}: each capture needs the GitHub check-run ID that holds its image bytes')
+                if not re.fullmatch(r'[0-9a-f]{40}', str(capture.get('commitSha', ''))):
+                    issues.append(f'{prefix}: each capture needs the exact 40-character source commit SHA')
                 if not _nonempty_string(capture.get('file')) or not re.fullmatch(r'[0-9a-f]{64}', str(capture.get('sha256', ''))):
                     issues.append(f'{prefix}: each capture needs its image path and SHA-256')
                 geometry = capture.get('geometry')
@@ -162,6 +239,25 @@ def main():
     status = json.loads(MATRIX.read_text(encoding='utf-8'))
     expected = expected_inventory()
     issues, unaccepted = validate_matrix(status, expected)
+    token = os.environ.get('GITHUB_TOKEN')
+    repository = os.environ.get('GITHUB_REPOSITORY')
+    api_url = os.environ.get('GITHUB_API_URL', 'https://api.github.com').rstrip('/')
+    remote_cache = {}
+    for group in ('routes', 'panels', 'cross_cutting'):
+        for record, fields in status.get(group, {}).items():
+            visual = fields.get('visual', {}) if isinstance(fields, dict) else {}
+            if not isinstance(visual, dict) or visual.get('status') not in ACCEPTED:
+                continue
+            if not token or not repository:
+                issues.append(f'{group}/{record}/visual: accepted visual evidence requires GitHub API credentials in CI for byte/provenance verification')
+                unaccepted.append(f'{group}/{record}/visual')
+                continue
+            for capture in visual.get('evidence', {}).get('captures', []):
+                try:
+                    verify_remote_visual_capture(capture, repository, api_url, token, remote_cache)
+                except (KeyError, ValueError, urllib.error.URLError, TimeoutError) as error:
+                    issues.append(f'{group}/{record}/visual: remote screenshot verification failed: {error}')
+                    unaccepted.append(f'{group}/{record}/visual')
     for issue in issues:
         print(f'::error::{issue}')
     if unaccepted:

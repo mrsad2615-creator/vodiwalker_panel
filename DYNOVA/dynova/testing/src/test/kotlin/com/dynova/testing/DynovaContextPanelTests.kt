@@ -157,7 +157,7 @@ class DynovaContextPanelTests {
         rule.waitForIdle()
         // Countdown state is exposed by the Resume control; its metric row keeps elapsed/total/remaining.
         fun labels(node: SemanticsNode): List<String> =
-            node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } +
+            (if (SemanticsProperties.Text in node.config) node.config[SemanticsProperties.Text].map { it.text } else emptyList()) +
                 node.children.flatMap(::labels)
         val labelsAfterPause = labels(rule.onRoot(useUnmergedTree = true).fetchSemanticsNode())
         assertTrue("Timer semantics after Pause: $labelsAfterPause", "Resume" in labelsAfterPause)

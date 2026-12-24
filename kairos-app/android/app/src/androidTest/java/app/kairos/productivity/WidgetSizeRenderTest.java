@@ -19,6 +19,7 @@ import android.widget.TextView;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.OutputStreamWriter;
 import java.io.Writer;
@@ -88,7 +89,29 @@ public final class WidgetSizeRenderTest {
         try (Writer writer = new OutputStreamWriter(new FileOutputStream(new File(output, "layout-report.txt")), StandardCharsets.UTF_8)) {
             for (String line : report) writer.write(line + "\n");
         }
+        copyToAdditionalOutput(output);
         assertEquals("one screenshot for each widget and size", 20, output.listFiles((dir, name) -> name.endsWith(".png")).length);
+    }
+
+    /**
+     * AGP pulls the instrumentation's additional output directory before it
+     * uninstalls the app, so a copy there survives the run.
+     */
+    private static void copyToAdditionalOutput(File output) {
+        String extra = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir");
+        File[] files = output.listFiles();
+        if (extra == null || files == null) return;
+        File target = new File(extra, "kairos-widget-review");
+        if (!target.exists() && !target.mkdirs()) return;
+        byte[] buffer = new byte[16384];
+        for (File file : files) {
+            try (FileInputStream in = new FileInputStream(file); FileOutputStream out = new FileOutputStream(new File(target, file.getName()))) {
+                int read;
+                while ((read = in.read(buffer)) > 0) out.write(buffer, 0, read);
+            } catch (Exception ignored) {
+                // The adb pull in the workflow is the other route.
+            }
+        }
     }
 
     /** Test fixture only: a snapshot shaped like the one WidgetSync writes, with long titles to test ellipsis. */

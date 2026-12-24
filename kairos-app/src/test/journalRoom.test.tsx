@@ -6,7 +6,7 @@ import { db, ensureSettings, exportBackup, importBackup, upsertJournalEntry } fr
 import { validateBackup } from '@/lib/backupValidation';
 import { getTodayKey } from '@/lib/date';
 import { addMoment, deleteMoment, toggleMomentImportant, updateMoment } from '@/lib/journalMoments';
-import { foldPersian, reflectionPrompt, searchJournal, summarizeDay } from '@/lib/journalModel';
+import { foldPersian, momentClock, momentDateKey, reflectionPrompt, searchJournal, summarizeDay } from '@/lib/journalModel';
 import { JournalPage } from '@/features/journal/JournalPage';
 
 beforeEach(async () => {
@@ -82,6 +82,21 @@ describe('journal model', () => {
     expect(reflectionPrompt({ ...base, mood: 1 })).toContain('سخت بود');
     expect(reflectionPrompt(base)).toContain('«گزارش»');
     expect(reflectionPrompt({ ...base, postponed: [] })).toContain('«فصل سه»');
+  });
+
+  it('dates an earlier wording by the local day, the same clock as its time', () => {
+    const saved = process.env.TZ;
+    process.env.TZ = 'Asia/Tehran';
+    try {
+      // 21:30 UTC on 22 Dec 2026 is 01:00 on 23 Dec (2 Dey) in Tehran.
+      const revision = { at: '2026-12-22T21:30:00.000Z', text: 'نسخهٔ قبلی' };
+      expect(momentClock(revision)).toBe('01:00');
+      expect(momentDateKey(revision)).toBe('2026-12-23');
+      expect(momentDateKey({ at: 'not a date' })).toBeNull();
+    } finally {
+      if (saved === undefined) delete process.env.TZ;
+      else process.env.TZ = saved;
+    }
   });
 
   it('searches moments and day notes with Persian folding and filters', () => {

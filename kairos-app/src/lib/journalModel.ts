@@ -1,5 +1,6 @@
 import type { FocusSession, Habit, HabitLog, JournalEntry, JournalMoment, JournalMomentKind, Task } from '@/types/domain';
 import { isHabitScheduledOnDate } from './analytics';
+import { toDateKey } from './date';
 import { fa } from './persianDigits';
 
 /**
@@ -140,6 +141,17 @@ export function searchJournal(query: string, entries: JournalEntry[], moments: J
     }
   }
   return hits.sort((a, b) => b.dateKey.localeCompare(a.dateKey) || (b.at ?? '').localeCompare(a.at ?? ''));
+}
+
+/**
+ * The local day of a moment or an earlier wording, the same clock that
+ * momentClock reads. `at` is stored in UTC, so its first ten characters
+ * name the wrong day for edits made soon after local midnight (in Tehran,
+ * until 03:30). Null when `at` is unreadable.
+ */
+export function momentDateKey(moment: Pick<JournalMoment, 'at'>): string | null {
+  const date = new Date(moment.at);
+  return Number.isFinite(date.getTime()) ? toDateKey(date) : null;
 }
 
 /** Local HH:MM of a moment, for the timeline. */

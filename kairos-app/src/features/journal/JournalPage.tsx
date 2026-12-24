@@ -9,7 +9,7 @@ import { useApp } from '@/context/AppContext';
 import { upsertJournalEntry } from '@/lib/db';
 import { addDays, formatJalaaliFull, formatJalaaliShort, getPersianWeekdayIndex, getTodayKey, PERSIAN_WEEKDAYS_SHORT } from '@/lib/date';
 import { computeJournalStats, MOODS } from '@/lib/journal';
-import { ENERGY_LEVELS, MOMENT_KIND_ORDER, MOMENT_KINDS, momentClock, reflectionPrompt, searchJournal, summarizeDay } from '@/lib/journalModel';
+import { ENERGY_LEVELS, MOMENT_KIND_ORDER, MOMENT_KINDS, momentClock, momentDateKey, reflectionPrompt, searchJournal, summarizeDay } from '@/lib/journalModel';
 import { addMoment, deleteMoment, toggleMomentImportant, updateMoment } from '@/lib/journalMoments';
 import { clearJournalDay, JOURNAL_DAY_EVENT, peekJournalDay } from '@/lib/journalFocus';
 import { fa } from '@/lib/persianDigits';
@@ -431,12 +431,15 @@ function MomentCard({ moment, tasks, habits }: { moment: JournalMoment; tasks: R
         )}
         {showHistory && revisions.length > 0 && (
           <ol className="jr-history" aria-label="نسخه‌های قبلی">
-            {[...revisions].reverse().map((revision) => (
-              <li key={revision.at}>
-                <time dateTime={revision.at}>{fa(momentClock(revision))}، {faDate(formatJalaaliShort(revision.at.slice(0, 10)))}</time>
-                <p>{revision.text}</p>
-              </li>
-            ))}
+            {[...revisions].reverse().map((revision) => {
+              const day = momentDateKey(revision);
+              return (
+                <li key={revision.at}>
+                  <time dateTime={revision.at}>{fa(momentClock(revision))}{day ? `، ${faDate(formatJalaaliShort(day))}` : ''}</time>
+                  <p>{revision.text}</p>
+                </li>
+              );
+            })}
           </ol>
         )}
       </div>

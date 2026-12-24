@@ -156,7 +156,7 @@ class DynovaContextPanelTests {
             return minutes * 60L + seconds
         }
         val remainingBeforeAdd = displayedSeconds()
-        rule.onNodeWithTag("timer_button_add_minute").performClick()
+        rule.onNodeWithTag("timer_button_add_minute", useUnmergedTree = true).performClick()
         rule.waitForIdle()
         // The sample action adds time to the live remaining reading without changing its configured total.
         val remainingAfterAdd = displayedSeconds()
@@ -165,7 +165,7 @@ class DynovaContextPanelTests {
             remainingAfterAdd > remainingBeforeAdd
         )
         rule.onNodeWithTag("timer_duration_value", useUnmergedTree = true).assertExists()
-        rule.onNodeWithTag("timer_button_pause").performClick()
+        rule.onNodeWithTag("timer_button_pause", useUnmergedTree = true).performClick()
         rule.waitForIdle()
         // Countdown state is exposed by the Resume control; its metric row keeps elapsed/total/remaining.
         fun labels(node: SemanticsNode): List<String> =
@@ -173,7 +173,7 @@ class DynovaContextPanelTests {
                 node.children.flatMap(::labels)
         val labelsAfterPause = labels(rule.onRoot(useUnmergedTree = true).fetchSemanticsNode())
         assertTrue("Timer semantics after Pause: $labelsAfterPause", "Resume" in labelsAfterPause)
-        rule.onNodeWithTag("timer_button_resume").performTouchInput { click() }
+        rule.onNodeWithTag("timer_button_resume", useUnmergedTree = true).performClick()
         rule.waitForIdle()
         rule.onNodeWithTag("timer_button_pause", useUnmergedTree = true).assertExists()
     }

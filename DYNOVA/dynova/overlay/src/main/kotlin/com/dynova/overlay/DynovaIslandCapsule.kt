@@ -3588,8 +3588,8 @@ private fun TimerToggleButton(
             .background(if (filled) accent.copy(alpha = 0.90f) else accent.copy(alpha = 0.14f))
             .then(if (!filled) Modifier.border(1.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(999.dp)) else Modifier)
             .padding(horizontal = horizontalPadding)
-            .testTag(testTag)
-            .dynovaPressable(onClick = onClick),
+            .dynovaPressable(onClick = onClick)
+            .testTag(testTag),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {

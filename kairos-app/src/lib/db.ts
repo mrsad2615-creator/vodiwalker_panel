@@ -665,6 +665,15 @@ export async function deleteHabit(id: string, expected?: Habit): Promise<void> {
  * Sets a habit log for a specific dateKey.
  * Uses deterministic composite key `${habitId}::${dateKey}` so duplicate records are impossible.
  */
+/**
+ * The log stored right now for one habit and day (null when nothing is
+ * recorded). Relative steps start from this, not from what a screen last
+ * drew, so a quick second tap adds again instead of hitting a conflict.
+ */
+export async function getStoredHabitLog(habitId: string, dateKey: string): Promise<HabitLog | null> {
+  return (await db.habitLogs.get(makeHabitLogId(habitId, dateKey))) ?? null;
+}
+
 export async function upsertHabitLog(
   habitId: string,
   dateKey: string,

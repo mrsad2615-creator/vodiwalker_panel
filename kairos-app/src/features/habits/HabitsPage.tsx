@@ -24,7 +24,7 @@ import {
   Dna,
 } from '@/components/ui/icons';
 import type { Habit, HabitLog } from '@/types/domain';
-import { clearHabitLog, deleteHabit, updateHabit, upsertHabitLog } from '@/lib/db';
+import { clearHabitLog, deleteHabit, getStoredHabitLog, updateHabit, upsertHabitLog } from '@/lib/db';
 import { useFocusSessions, useGoals, useHabitLogs, useHabits, useTasks } from '@/lib/queries';
 import {
   computeAnnualHeatmap,
@@ -293,19 +293,23 @@ export function HabitsPage() {
       return;
     }
     if ((action === 'step_up' || action === 'step_down') && habit.trackingMode === 'quantitative') {
+      // Steps are relative: they apply to what is stored now, not to what was
+      // last drawn, so quick repeated taps all count.
+      const stored = await getStoredHabitLog(habit.id, dateKey);
+      const stepExpected = { habit, log: stored };
       const step = habit.targetValue >= 20 ? Math.max(5, Math.round(habit.targetValue / 4)) : 1;
-      const curVal = current?.value ?? 0;
+      const curVal = stored?.value ?? 0;
       const nextVal =
         action === 'step_up'
           ? Math.min(habit.targetValue, curVal + step)
           : Math.max(0, curVal - step);
       if (nextVal <= 0) {
-        await clearHabitLog(habit.id, dateKey, expected);
+        await clearHabitLog(habit.id, dateKey, stepExpected);
         void triggerHaptic('light', settings.hapticsEnabled);
         return;
       }
       const done = nextVal >= habit.targetValue;
-      await upsertHabitLog(habit.id, dateKey, done ? 'completed' : 'partial', nextVal, undefined, expected);
+      await upsertHabitLog(habit.id, dateKey, done ? 'completed' : 'partial', nextVal, undefined, stepExpected);
       void triggerHaptic(done ? 'success' : 'light', settings.hapticsEnabled);
       return;
     }

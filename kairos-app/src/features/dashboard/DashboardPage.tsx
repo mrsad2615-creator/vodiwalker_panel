@@ -5,6 +5,7 @@ import { AlertCircle, ArrowUpLeft, Check, ChevronLeft, Planet, Plus, Timer } fro
 import type { Goal, Habit, HabitLog, Task } from '@/types/domain';
 import {
   clearHabitLog,
+  getStoredHabitLog,
   setTaskStatus,
   updateGoal,
   updateSettings,
@@ -286,10 +287,14 @@ export function DashboardPage() {
         await upsertHabitLog(habit.id, todayKey, 'completed', habit.targetValue, undefined, expected);
         void triggerHaptic('success', settings.hapticsEnabled);
       } else {
+        // A step adds to what is stored now, not to what was last drawn: a quick
+        // second tap must count instead of being refused as a conflict.
+        const stored = await getStoredHabitLog(habit.id, todayKey);
+        if (stored?.status === 'completed') return;
         const step = habit.targetValue >= 20 ? Math.max(5, Math.round(habit.targetValue / 4)) : 1;
-        const next = Math.min(habit.targetValue, (log?.value ?? 0) + step);
+        const next = Math.min(habit.targetValue, (stored?.value ?? 0) + step);
         const done = next >= habit.targetValue;
-        await upsertHabitLog(habit.id, todayKey, done ? 'completed' : 'partial', next, undefined, expected);
+        await upsertHabitLog(habit.id, todayKey, done ? 'completed' : 'partial', next, undefined, { habit, log: stored });
         void triggerHaptic(done ? 'success' : 'light', settings.hapticsEnabled);
       }
     } catch {

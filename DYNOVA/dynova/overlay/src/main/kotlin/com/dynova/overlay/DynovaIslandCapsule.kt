@@ -977,7 +977,8 @@ private fun ExpandedActivityBody(
                 timer = expAct,
                 coordinator = coordinator,
                 screenInteractive = screenInteractive && isExpanded,
-                isFa = isFa
+                isFa = isFa,
+                sampleMode = expSnap.isTestModeActive
             )
         }
         expAct is IslandActivity.Battery -> {
@@ -3372,7 +3373,8 @@ private fun ExpandedTimerContent(
     timer: IslandActivity.Timer,
     coordinator: IslandCoordinator,
     screenInteractive: Boolean,
-    isFa: Boolean
+    isFa: Boolean,
+    sampleMode: Boolean
 ) {
     val colors = DynovaTheme.colors
     var sampleRunning by remember(timer.timerId) { mutableStateOf(timer.isRunning) }
@@ -3382,20 +3384,20 @@ private fun ExpandedTimerContent(
     var sampleAnchorElapsedMs by remember(timer.timerId) {
         mutableLongStateOf(coordinator.clock.elapsedRealtime())
     }
-    val isRunning = if (timer.isTestSimulation) sampleRunning else timer.isRunning
+    val isRunning = if (sampleMode) sampleRunning else timer.isRunning
     val nowMs = rememberOneSecondTicker(
         coordinator = coordinator,
         enabled = screenInteractive && isRunning && !timer.isFinished
     )
     val sampleDeltaMs = (nowMs - sampleAnchorElapsedMs).coerceAtLeast(0L)
-    val displayMs = if (timer.isTestSimulation) {
+    val displayMs = if (sampleMode) {
         if (!isRunning) sampleBaseDisplayMs.coerceAtLeast(0L)
         else if (timer.mode == TimerMode.COUNTDOWN) (sampleBaseDisplayMs - sampleDeltaMs).coerceAtLeast(0L)
         else sampleBaseDisplayMs + sampleDeltaMs
     } else {
         computeTimerDisplayMs(timer, nowMs)
     }
-    val isFinished = timer.isFinished || (timer.isTestSimulation && timer.mode == TimerMode.COUNTDOWN && isRunning && displayMs <= 0L)
+    val isFinished = timer.isFinished || (sampleMode && timer.mode == TimerMode.COUNTDOWN && isRunning && displayMs <= 0L)
     val subtitle = when {
         isFinished -> if (isFa) "زمان به پایان رسید" else "Timer Complete"
         timer.mode == TimerMode.STOPWATCH -> timer.label ?: (if (isFa) "کرنومتر" else "Stopwatch")
@@ -3538,7 +3540,7 @@ private fun ExpandedTimerContent(
                     testTag = if (isRunning) "timer_button_pause" else "timer_button_resume",
                     modifier = Modifier.weight(1f),
                     onClick = {
-                        if (timer.isTestSimulation) {
+                        if (sampleMode) {
                             sampleBaseDisplayMs = displayMs
                             sampleAnchorElapsedMs = coordinator.clock.elapsedRealtime()
                             sampleRunning = !sampleRunning
@@ -3553,17 +3555,17 @@ private fun ExpandedTimerContent(
                     modifier = Modifier.width(85.dp),
                     horizontalPadding = 8.dp,
                     onClick = {
-                        if (timer.isTestSimulation) {
+                        if (sampleMode) {
                             sampleBaseDisplayMs = (sampleBaseDisplayMs + 60_000L).coerceAtMost(timer.totalDurationMs)
                             sampleAnchorElapsedMs = coordinator.clock.elapsedRealtime()
                         } else coordinator.timerEngine.addOneMinute()
                     })
             }
             IslandCircleControl(
-                icon = if (timer.isTestSimulation) DynovaIcons.Close else DynovaIcons.Close,
+                icon = DynovaIcons.Close,
                 size = 44.dp, iconSize = 17.dp, enabled = true, prominent = false,
                 description = if (isFa) "توقف" else "Stop",
-                onClick = { if (timer.isTestSimulation) coordinator.stopTestMode() else coordinator.timerEngine.stopAndClear() })
+                onClick = { if (sampleMode) coordinator.stopTestMode() else coordinator.timerEngine.stopAndClear() })
         }
     }
 }

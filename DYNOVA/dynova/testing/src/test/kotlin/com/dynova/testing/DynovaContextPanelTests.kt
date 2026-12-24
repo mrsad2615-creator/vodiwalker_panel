@@ -148,7 +148,10 @@ class DynovaContextPanelTests {
         }
         rule.waitForIdle()
         val activeTimer = c.presentation.value.primaryActivity as? IslandActivity.Timer
-        assertTrue("Timer fixture must remain a simulated sample", activeTimer?.isTestSimulation == true)
+        assertTrue(
+            "Timer fixture must remain a simulated sample",
+            activeTimer?.isTestSimulation == true && c.presentation.value.isTestModeActive
+        )
         rule.onNodeWithTag("timer_gauge", useUnmergedTree = true).assertIsDisplayed()
         rule.onNodeWithTag("timer_progress_spine", useUnmergedTree = true).assertExists()
         fun displayedSeconds(): Long {

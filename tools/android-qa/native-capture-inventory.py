@@ -44,6 +44,8 @@ def main():
             raise SystemExit(f'Capture dimensions/path mismatch in {sidecar_path}')
         if sidecar.get('densityDpi') != FIXTURE_JSON['native']['expectedDensityDpi']:
             raise SystemExit(f'Native density mismatch in {sidecar_path}: {sidecar.get("densityDpi")}')
+        if abs(sidecar.get('maxIslandWidthDp', -1) - FIXTURE_JSON['native']['maxIslandWidthDp']) > 0.01:
+            raise SystemExit(f'Native safe panel width mismatch in {sidecar_path}: {sidecar.get("maxIslandWidthDp")}dp')
         if abs(sidecar.get('fontScale', -99) - FIXTURE_JSON['app']['fontScale']) > 0.001:
             raise SystemExit(f'Native font scale mismatch in {sidecar_path}: {sidecar.get("fontScale")}')
         root_bounds = sidecar.get('contentRootPx', {})
@@ -78,6 +80,7 @@ def main():
             'density': sidecar.get('density'),
             'densityDpi': sidecar.get('densityDpi'),
             'fontScale': sidecar.get('fontScale'),
+            'maxIslandWidthDp': sidecar.get('maxIslandWidthDp'),
             'systemInsetsAvailable': sidecar.get('systemInsetsAvailable', False),
             'systemBarsInsetsPx': sidecar.get('systemBarsInsetsPx'),
             'statusBarsInsetsPx': sidecar.get('statusBarsInsetsPx'),
@@ -86,6 +89,7 @@ def main():
             'contentRootDp': sidecar.get('contentRootDp'),
             'capturePx': sidecar.get('capturePx'),
             'captureBoundsPx': sidecar.get('captureBoundsPx'),
+            'componentGeometry': sidecar.get('componentGeometry'),
             'viewportSidecar': sidecar_path.name
         })
     (CAPTURES / 'inventory.json').write_text(json.dumps(entries, indent=2) + '\n')

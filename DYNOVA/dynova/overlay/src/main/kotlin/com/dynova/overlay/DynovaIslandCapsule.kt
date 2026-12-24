@@ -108,6 +108,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -144,6 +145,7 @@ import com.dynova.designsystem.dynovaEdgeLightShow
 import com.dynova.designsystem.dynovaMetaballBackdrop
 import com.dynova.designsystem.dynovaPressable
 import com.dynova.domain.engine.PlaybackPositionCalculator
+import com.dynova.domain.engine.resolveExpandedPanelWidthDp
 import com.dynova.domain.model.usableMediaArtist
 import com.dynova.domain.model.CallStatus
 import com.dynova.domain.model.ActivityAccent
@@ -356,8 +358,19 @@ fun DynovaIslandCapsule(
         label = "compactPillWidth"
     )
 
-    val expandedTargetWidth = (maxAvailableWidth * settings.expandedWidthFraction.coerceIn(0.80f, 0.98f))
-        .coerceIn(272.dp.coerceAtMost(maxAvailableWidth), 460.dp.coerceAtMost(maxAvailableWidth))
+    val configuration = LocalConfiguration.current
+    val notificationHasQuickOtp = (primary as? IslandActivity.Notification)?.let { notification ->
+        notification.otpCode != null && !notification.isContentRedacted && settings.otpQuickCopyEnabled
+    } == true
+    val expandedTargetWidth = resolveExpandedPanelWidthDp(
+        category = category,
+        settings = settings,
+        maxAvailableWidthDp = maxAvailableWidth.value,
+        screenWidthDp = configuration.screenWidthDp.toFloat(),
+        callStatus = (primary as? IslandActivity.Call)?.callStatus,
+        notificationHasQuickOtp = notificationHasQuickOtp,
+        connectivityKind = (primary as? IslandActivity.Connectivity)?.kind
+    ).dp
 
     val compactHeightPx = with(density) { compactHeight.roundToPx().coerceAtLeast(1) }
     val compactWidthPx = with(density) { animatedCompactWidth.roundToPx().coerceAtLeast(1) }
@@ -777,6 +790,7 @@ private fun ExpandedPanelSlot(
                     top = topPad,
                     bottom = 14.dp
                 )
+                .testTag("expanded_panel_scroll_viewport")
         ) {
             if (movieChooserOpen) {
                 MovieModeChooser(settings.activeMovieDurationMinutes(), isFa,
@@ -792,7 +806,7 @@ private fun ExpandedPanelSlot(
                         if (t.mode == TimerMode.COUNTDOWN && t.totalDurationMs > 0L) {
                             val remaining = computeTimerDisplayMs(t, coordinator.clock.elapsedRealtime())
                             val end = java.text.SimpleDateFormat("HH:mm", java.util.Locale.US)
-                                .format(java.util.Date(System.currentTimeMillis() + remaining))
+                                .format(java.util.Date(coordinator.clock.currentTimeMillis() + remaining))
                             if (isFa) "پایان $end" else "Ends $end"
                         } else null
                     }
@@ -3382,10 +3396,13 @@ private fun ExpandedTimerContent(
         if (isFinished) 0f
         else (displayMs.toFloat() / timer.totalDurationMs.toFloat()).coerceIn(0f, 1f)
     } else ((displayMs % 60_000L).toFloat() / 60_000f).coerceIn(0.08f, 1f)
-    Column(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+    Column(
+        Modifier.fillMaxWidth().padding(vertical = 2.dp).testTag("timer_console"),
+        verticalArrangement = Arrangement.spacedBy(11.dp)
+    ) {
         // Match the web ChronoConsole hierarchy: activity title/status, a wide time stage,
         // three compact readings, a linear remaining-time spine, then the action row.
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+        Row(Modifier.fillMaxWidth().testTag("timer_header"), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween) {
             DynovaText(subtitle, style = DynovaTheme.typography.title.copy(fontSize = 17.sp),
                 color = colors.textHeadline, maxLines = 1)
@@ -3446,7 +3463,7 @@ private fun ExpandedTimerContent(
                 (if (isFa) "حالت" else "MODE") to (if (isFa) "کرنومتر" else "Stopwatch")
             )
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fillMaxWidth().testTag("timer_telemetry"), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             metrics.forEachIndexed { index, (label, value) ->
                 Column(
                     Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
@@ -3487,7 +3504,7 @@ private fun ExpandedTimerContent(
         }
 
         // Button row.
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+        Row(Modifier.fillMaxWidth().testTag("timer_actions"), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             if (!isFinished) {
                 TimerToggleButton(

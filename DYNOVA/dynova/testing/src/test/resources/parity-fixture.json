@@ -27,10 +27,16 @@
   },
   "native": {
     "apiLevel": 31,
+    "maxIslandWidthDp": 369,
+    "maxIslandWidthSource": "393dp display minus IslandPlacementEngine's 12dp side margins on each side",
     "qualifiers": "w393dp-h873dp-xhdpi",
     "expectedDensityDpi": 320,
     "expectedCapturePx": { "width": 786, "height": 1634 },
     "insetsSource": "captured from Android WindowInsets; expected top 48px and bottom 64px at xhdpi"
+  },
+  "captureClock": {
+    "wallTimeEpochMs": 1763400000000,
+    "elapsedRealtimeMs": 10000
   },
   "app": {
     "theme": "NOIR_GLASS",

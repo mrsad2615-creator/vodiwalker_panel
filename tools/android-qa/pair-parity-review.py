@@ -35,6 +35,61 @@ if any(entry.get('fixtureId') != fixture['fixtureId'] or entry.get('fixtureSha25
     raise SystemExit('Native capture fixture fingerprint does not match the checked-in fixture.')
 
 
+def timer_component_geometry(web_details, native_entry):
+    """Compare measured Timer child bounds in CSS px vs native dp; never produces a verdict."""
+    native_geometry = native_entry.get('componentGeometry') or {}
+    web_components = web_details.get('components') or []
+    web_matches = {
+        'timer_console': lambda node: 'chrono-console' in (node.get('className') or '').split(),
+        'timer_header': lambda node: 'chrono-header' in (node.get('className') or '').split(),
+        'timer_gauge': lambda node: 'chrono-hero' in (node.get('className') or '').split(),
+        'timer_time_readout': lambda node: 'chrono-digits' in (node.get('className') or '').split(),
+        'timer_telemetry': lambda node: 'chrono-telemetry' in (node.get('className') or '').split(),
+        'timer_progress_spine': lambda node: node.get('component') == 'TimerProgressSpine',
+        'timer_actions': lambda node: 'chrono-actions' in (node.get('className') or '').split(),
+    }
+    comparisons = {}
+    for native_tag, predicate in web_matches.items():
+        native_bounds = native_geometry.get(native_tag)
+        web_node = next((node for node in web_components if predicate(node)), None)
+        if native_bounds is None or web_node is None:
+            comparisons[native_tag] = {
+                'available': False,
+                'webMeasured': web_node is not None,
+                'nativeMeasured': native_bounds is not None,
+            }
+            continue
+        web_bounds = web_node.get('boundsCssPx') or {}
+        native_dp = {
+            key: native_bounds.get(source, 0) / native_entry['density']
+            for key, source in (('x', 'xPx'), ('y', 'yPx'), ('width', 'widthPx'), ('height', 'heightPx'))
+        }
+        web_values = {key: web_bounds.get(key) for key in ('x', 'y', 'width', 'height')}
+        comparisons[native_tag] = {
+            'available': True,
+            'webCssPx': web_values,
+            'nativeDp': native_dp,
+            'webMinusNativeDp': {
+                key: web_values[key] - native_dp[key] if web_values[key] is not None else None
+                for key in ('x', 'y', 'width', 'height')
+            },
+            'nativeViewportVisibility': {
+                'insidePanel': native_bounds.get('visibleInsidePanel'),
+                'insideScrollViewport': native_bounds.get('fullyInsideScrollViewport'),
+                'intersectsScrollViewport': native_bounds.get('intersectsScrollViewport'),
+            },
+        }
+    return {
+        'source': 'measured Web DOM and Compose semantics bounds; CSS px compared to native px / measured density',
+        'acceptance': 'descriptive only; no automatic tolerance or parity PASS',
+        'nativeScroll': {
+            key: native_geometry.get(key) for key in (
+                'scrollViewportHeightPx', 'scrollViewportHeightDp', 'scrollContentHeightPx',
+                'scrollContentHeightDp', 'scrollOffsetPx', 'scrollMaxPx', 'scrollRangeAvailable'
+            )
+        },
+        'components': comparisons,
+    }
 
 
 report = {
@@ -99,8 +154,8 @@ for name in sorted(web_entries):
             'native': {
                 key: native_entry.get(key) for key in (
                     'source', 'apiLevel', 'density', 'densityDpi', 'fontScale',
-                    'contentRootPx', 'contentRootDp', 'capturePx', 'captureBoundsPx',
-                    'systemInsetsAvailable', 'systemBarsInsetsPx',
+                    'maxIslandWidthDp', 'contentRootPx', 'contentRootDp', 'capturePx', 'captureBoundsPx',
+                    'componentGeometry', 'systemInsetsAvailable', 'systemBarsInsetsPx',
                     'statusBarsInsetsPx', 'navigationBarsInsetsPx',
                 )
             },
@@ -108,6 +163,10 @@ for name in sorted(web_entries):
         'systemInsets': None,
         'visualVerdict': 'not accepted; review required'
     }
+    if name.endswith('/TIMER.png'):
+        pair['timerComponentGeometry'] = timer_component_geometry(
+            web_entry.get('geometry', {}).get('captureDetails') or {}, native_entry
+        )
     if not pair['stateEqual']:
         pair['blocker'] = 'web/native app state differs'
         report['blockers'].append(f'{name}: {pair["blocker"]}')
@@ -120,6 +179,19 @@ for name in sorted(web_entries):
         'nativeWindowInsetSidecar': native_entry.get('systemBarsInsetsPx'),
         'note': 'Not inferable from this image crop. See tools/android-qa/verify-window-insets.py and the live API 31 smoke probe.'
     }
+    if web_entry.get('state', {}).get('kind') == 'panel':
+        expected_safe_width = fixture['native']['maxIslandWidthDp']
+        actual_safe_width = native_entry.get('maxIslandWidthDp')
+        pair['safeWidthFixtureCheck'] = {
+            'expectedDp': expected_safe_width,
+            'actualDp': actual_safe_width,
+            'matches': actual_safe_width is not None and abs(actual_safe_width - expected_safe_width) < 0.01,
+            'source': fixture['native']['maxIslandWidthSource']
+        }
+        if not pair['safeWidthFixtureCheck']['matches']:
+            report['blockers'].append(
+                f'{name}: native max island width {actual_safe_width!r}dp does not match fixture {expected_safe_width}dp'
+            )
 
     with Image.open(web_path) as web_source, Image.open(native_path) as native_source:
         web_image = web_source.convert('RGB')

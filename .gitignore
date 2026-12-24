@@ -20,3 +20,6 @@ capsule/next/out/sweep.png
 # Parity gate: the reference is regenerated in CI, and jsdom is installed there only.
 tools/parity/node_modules/
 tools/parity/package-lock.json
+
+# Generated parity screenshots and reports are evidence artifacts, not source files.
+qa-output/

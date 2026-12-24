@@ -589,11 +589,11 @@ class DynovaV3MultiEngineAndPixelTests {
             superEngineActive: Boolean,
             useRealTimer: Boolean = false,
             sdkInt: Int = 34,
-            attachOverlayWindow: Boolean = false
+            attachOverlayWindow: Boolean = false,
+            clock: FakeClockProvider = FakeClockProvider()
         ): AppHarness {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
-        val clock = FakeClockProvider()
         val diag = InMemoryDiagnosticsLogger(clock).also { logger ->
             logger.updateHealth {
                 it.copy(

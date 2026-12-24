@@ -57,7 +57,8 @@ def main():
                     'fixtureId': fixture['fixtureId'], 'fixtureSha256': fixture_sha,
                     'state': state, 'source': 'synthetic test image', 'apiLevel': 31,
                     'density': fixture['screen']['density'], 'densityDpi': 320,
-                    'fontScale': fixture['app']['fontScale'], 'contentRootPx': size,
+                    'fontScale': fixture['app']['fontScale'],
+                    'maxIslandWidthDp': fixture['native']['maxIslandWidthDp'], 'contentRootPx': size,
                     'contentRootDp': {'width': 393, 'height': 817},
                     'capturePx': {'width': size[0], 'height': size[1]},
                     'captureBoundsPx': {'left': 0, 'top': 0, 'right': size[0], 'bottom': size[1]},
@@ -81,15 +82,40 @@ def main():
                     'geometry': {'dpr': fixture['web']['deviceScaleFactor'],
                         'captureDetails': {'settledBoundsCssPx': {'x': 0, 'y': 0, 'width': web_size[0], 'height': web_size[1]},
                                            'parentBoundsCssPx': {'x': 0, 'y': 0, 'width': 12, 'height': 14},
-                                           'ancestors': [{'component': 'test-parent'}]}}})
+                                           'ancestors': [{'component': 'test-parent'}],
+                                           'components': ([
+                                               {'className': 'chrono-console', 'boundsCssPx': {'x': 1, 'y': 2, 'width': 6, 'height': 7}},
+                                               {'className': 'chrono-header', 'boundsCssPx': {'x': 1, 'y': 2, 'width': 6, 'height': 1}},
+                                               {'className': 'chrono-hero chrono-fold-stage', 'boundsCssPx': {'x': 1, 'y': 3, 'width': 6, 'height': 2}},
+                                               {'className': 'chrono-reading', 'boundsCssPx': {'x': 2, 'y': 3, 'width': 4, 'height': 1}},
+                                               {'className': 'chrono-telemetry', 'boundsCssPx': {'x': 1, 'y': 5, 'width': 6, 'height': 1}},
+                                               {'component': 'TimerProgressSpine', 'boundsCssPx': {'x': 1, 'y': 6, 'width': 6, 'height': 1}},
+                                               {'className': 'chrono-actions', 'boundsCssPx': {'x': 1, 'y': 7, 'width': 6, 'height': 1}},
+                                           ] if scene == 'TIMER' else [])}}})
                 native_images.append({'file': name, 'width': native_size[0], 'height': native_size[1],
                     'fixtureId': fixture['fixtureId'], 'fixtureSha256': fixture_sha,
                     'state': state, 'source': 'synthetic test image', 'apiLevel': 31,
                     'density': fixture['screen']['density'], 'densityDpi': 320,
-                    'fontScale': fixture['app']['fontScale'], 'contentRootPx': {'width': 786, 'height': 1634},
+                    'fontScale': fixture['app']['fontScale'],
+                    'maxIslandWidthDp': fixture['native']['maxIslandWidthDp'],
+                    'contentRootPx': {'width': 786, 'height': 1634},
                     'contentRootDp': {'width': 393, 'height': 817},
                     'capturePx': {'width': native_size[0], 'height': native_size[1]},
                     'captureBoundsPx': {'left': 0, 'top': 0, 'right': native_size[0], 'bottom': native_size[1]},
+                    'componentGeometry': ({
+                        'timer_console': {'xPx': 1, 'yPx': 2, 'widthPx': 12, 'heightPx': 14},
+                        'timer_header': {'xPx': 1, 'yPx': 2, 'widthPx': 12, 'heightPx': 2},
+                        'timer_gauge': {'xPx': 1, 'yPx': 3, 'widthPx': 12, 'heightPx': 4},
+                        'timer_time_readout': {'xPx': 2, 'yPx': 3, 'widthPx': 8, 'heightPx': 2},
+                        'timer_telemetry': {'xPx': 1, 'yPx': 5, 'widthPx': 12, 'heightPx': 2},
+                        'timer_progress_spine': {'xPx': 1, 'yPx': 6, 'widthPx': 12, 'heightPx': 2},
+                        'timer_actions': {'xPx': 1, 'yPx': 7, 'widthPx': 12, 'heightPx': 2,
+                            'visibleInsidePanel': True, 'fullyInsideScrollViewport': False,
+                            'intersectsScrollViewport': True},
+                        'scrollViewportHeightPx': 8, 'scrollViewportHeightDp': 4,
+                        'scrollContentHeightPx': 10, 'scrollContentHeightDp': 5,
+                        'scrollOffsetPx': 0, 'scrollMaxPx': 2, 'scrollRangeAvailable': True
+                    } if scene == 'TIMER' else None),
                     'systemInsetsAvailable': True,
                     'systemBarsInsetsPx': {'left': 0, 'top': 0, 'right': 0, 'bottom': 0}})
         (web / 'inventory.json').write_text(json.dumps({
@@ -107,8 +133,16 @@ def main():
         assert len(report['blockers']) == 2, report['blockers']
         assert all(not pair['systemInsets']['applicableToImageCrop'] for pair in report['pairs'])
         assert not any('inset' in item.lower() for item in report['blockers'])
+        panel_pairs = [pair for pair in report['pairs'] if pair['file'].startswith('panels-')]
+        assert all(pair['safeWidthFixtureCheck']['matches'] for pair in panel_pairs)
         timer = next(pair for pair in report['pairs'] if pair['file'] == 'panels-standard/TIMER.png')
         assert timer['dynamicContentRequiresHumanReview'] is True
+        timer_geometry = timer['timerComponentGeometry']
+        assert timer_geometry['components']['timer_gauge']['available'] is True
+        assert timer_geometry['components']['timer_gauge']['webMinusNativeDp']['height'] == 0
+        assert timer_geometry['components']['timer_actions']['nativeViewportVisibility'] == {
+            'insidePanel': True, 'insideScrollViewport': False, 'intersectsScrollViewport': True}
+        assert timer_geometry['nativeScroll']['scrollMaxPx'] == 2
         units = timer['geometryComparison']['webCssVsNativeDp']
         assert units['webMinusNativeDp']['width'] == 3
         assert units['webParentBoundsCssPx']['width'] == 12
@@ -116,7 +150,20 @@ def main():
         assert (output / timer['differenceHeatmap']).is_file()
         assert (output / 'web/panels-standard/TIMER.png').is_file()
         assert (output / 'native/panels-standard/TIMER.png').is_file()
-        print('PASS: 46 pairs retained; crop insets are N/A; mismatched Timer dimensions remain a blocker and all outputs are emitted.')
+
+        # A stale/fixed 360dp capture cap must not silently masquerade as the 369dp fixture.
+        bad_native = json.loads((native / 'inventory.json').read_text())
+        bad_timer = next(entry for entry in bad_native if entry['file'] == 'panels-standard/TIMER.png')
+        bad_timer['maxIslandWidthDp'] -= 9
+        (native / 'inventory.json').write_text(json.dumps(bad_native, indent=2))
+        bad_output = work / 'bad-safe-width'
+        bad_result = subprocess.run([sys.executable, str(SCRIPT), str(web), str(native), str(bad_output)],
+                                    cwd=ROOT, capture_output=True, text=True)
+        if bad_result.returncode:
+            raise AssertionError(f'pair review rejected diagnostic input unexpectedly:\n{bad_result.stdout}\n{bad_result.stderr}')
+        bad_report = json.loads((bad_output / 'comparison.json').read_text())
+        assert any('max island width 360dp does not match fixture 369dp' in item for item in bad_report['blockers'])
+        print('PASS: 46 pairs retained; crop insets are N/A; safe-width drift is detected; Timer geometry remains blocked.')
 
 
 if __name__ == '__main__':

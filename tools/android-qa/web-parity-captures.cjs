@@ -16,23 +16,52 @@ const stable = value => Array.isArray(value)
     : JSON.stringify(value);
 
 (async () => {
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({
+    ...(process.env.CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.CHROMIUM_EXECUTABLE_PATH } : {})
+  });
   const output = 'qa-output/web-parity';
   const images = [];
   try {
-    const page = await browser.newPage({
+    const context = await browser.newContext({
       // The preview frame uses a fit-to-stage transform. A deliberately roomy workbench
       // prevents that presentation-only transform from shrinking the simulated device.
       viewport: fixture.web.viewportCssPx,
       deviceScaleFactor: fixture.web.deviceScaleFactor,
       hasTouch: true,
-      reducedMotion: 'reduce'
+      reducedMotion: 'reduce',
+      timezoneId: 'UTC'
     });
+    const page = await context.newPage();
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
+    // Keep Date aligned to the fixture without stopping real elapsed-time behavior. Product
+    // actions (for example Movie-mode expiry) continue to advance from the fixture epoch; only
+    // the instant of each screenshot is frozen so dynamic clock text is deterministic.
+    await page.addInitScript(epochMs => {
+      const NativeDate = Date;
+      const startedAt = performance.now();
+      const fixtureNow = () => epochMs + (globalThis.__dynovaCaptureClockFrozen
+        ? 0
+        : performance.now() - startedAt);
+      class FixtureDate extends NativeDate {
+        constructor(...args) { super(...(args.length ? args : [fixtureNow()])); }
+        static now() { return fixtureNow(); }
+      }
+      Object.setPrototypeOf(FixtureDate, NativeDate);
+      Object.defineProperty(globalThis, '__dynovaCaptureClockFrozen', { value: false, writable: true });
+      globalThis.Date = FixtureDate;
+    }, fixture.captureClock.wallTimeEpochMs);
     await page.goto('http://127.0.0.1:8000/', { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => Boolean(window.__dynovaStore));
     const dispatch = action => page.evaluate(event => window.__dynovaStore.dispatch(event), action);
+    const captureAtFixtureTime = async capture => {
+      await page.evaluate(() => { window.__dynovaCaptureClockFrozen = true; });
+      try {
+        return await capture();
+      } finally {
+        await page.evaluate(() => { window.__dynovaCaptureClockFrozen = false; });
+      }
+    };
 
     // Use the API-31 screen/content geometry from the shared fixture, not the preview's
     // default Pixel 420 device or the workbench's scale-to-fit screenshot dimensions.
@@ -172,7 +201,7 @@ const stable = value => Array.isArray(value)
         const file = `routes-${locale}/${webRoute}.png`;
         const fullPath = path.join(output, file);
         mkdirSync(path.dirname(fullPath), { recursive: true });
-        await page.screenshot({ path: fullPath, clip: routeClip, animations: 'disabled' });
+        await captureAtFixtureTime(() => page.screenshot({ path: fullPath, clip: routeClip, animations: 'disabled' }));
         await record(file, {
           kind: 'route', locale, route: webRoute, theme: fixture.app.theme,
           panelMode: null, scenario: null, size: null
@@ -242,6 +271,35 @@ const stable = value => Array.isArray(value)
           if (ancestor.classList.contains('phone-screen')) break;
           ancestor = ancestor.parentElement;
         }
+        const rootBounds = element.getBoundingClientRect();
+        const componentSelector = [
+          '[data-comp]', '.chrono-console', '.chrono-console > *', '.chrono-console .chrono-reading',
+          '.chrono-digits', '.chrono-track', '.chrono-ruler', '.chrono-hero', '.chrono-actions > *'
+        ].join(',');
+        const components = [...new Set(element.querySelectorAll(componentSelector))].map((node, index) => {
+          const rect = node.getBoundingClientRect();
+          const style = getComputedStyle(node);
+          return {
+            index,
+            tag: node.tagName.toLowerCase(),
+            component: node.getAttribute('data-comp'),
+            testTag: node.getAttribute('data-testtag'),
+            className: typeof node.className === 'string' ? node.className : null,
+            boundsCssPx: {
+              x: rect.x - rootBounds.x, y: rect.y - rootBounds.y,
+              width: rect.width, height: rect.height
+            },
+            minHeight: style.minHeight,
+            maxHeight: style.maxHeight,
+            padding: style.padding,
+            margin: style.margin,
+            gap: style.gap,
+            overflowY: style.overflowY,
+            clientHeight: node.clientHeight,
+            scrollHeight: node.scrollHeight,
+            scrollTop: node.scrollTop
+          };
+        });
         const style = getComputedStyle(element);
         return {
           offsetWidthCssPx: element.offsetWidth,
@@ -251,7 +309,11 @@ const stable = value => Array.isArray(value)
           opacity: style.opacity,
           maxHeight: style.maxHeight,
           overflowY: style.overflowY,
+          clientHeight: element.clientHeight,
+          scrollHeight: element.scrollHeight,
+          scrollTop: element.scrollTop,
           settledBoundsCssPx: { x: settled.x, y: settled.y, width: settled.width, height: settled.height },
+          components,
           parentBoundsCssPx: ancestors[0]?.boundsCssPx ?? null,
           phoneScreenAncestor: ancestors.find(node => node.className?.split(' ').includes('phone-screen')) ?? null,
           ancestors,
@@ -262,7 +324,7 @@ const stable = value => Array.isArray(value)
       const file = `panels-${mode}/${scenario}.png`;
       const fullPath = path.join(output, file);
       mkdirSync(path.dirname(fullPath), { recursive: true });
-      await target.screenshot({ path: fullPath, animations: 'disabled' });
+      await captureAtFixtureTime(() => target.screenshot({ path: fullPath, animations: 'disabled' }));
       await record(file, {
         kind: 'panel', locale: 'en', route: null, theme: fixture.app.theme,
         panelMode: mode, scenario, size: 'LARGE'

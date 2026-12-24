@@ -21,6 +21,7 @@ internal object NativeParityFixture {
     val id = json.getString("fixtureId")
     val sha256 = MessageDigest.getInstance("SHA-256").digest(fixtureBytes).joinToString("") { "%02x".format(it) }
     val apiLevel = json.getJSONObject("native").getInt("apiLevel")
+    val maxIslandWidthDp = json.getJSONObject("native").getDouble("maxIslandWidthDp").toFloat()
     val themeModeName = json.getJSONObject("app").getString("theme")
     val widthDp = json.getJSONObject("screen").getInt("widthDp")
     val heightDp = json.getJSONObject("screen").getInt("heightDp")
@@ -31,6 +32,8 @@ internal object NativeParityFixture {
     val captureWidthPx = json.getJSONObject("native").getJSONObject("expectedCapturePx").getInt("width")
     val captureHeightPx = json.getJSONObject("native").getJSONObject("expectedCapturePx").getInt("height")
     val fontScale = json.getJSONObject("app").getDouble("fontScale").toFloat()
+    val captureWallTimeEpochMs = json.getJSONObject("captureClock").getLong("wallTimeEpochMs")
+    val captureElapsedRealtimeMs = json.getJSONObject("captureClock").getLong("elapsedRealtimeMs")
 
     fun assertHost(view: View, root: String) {
         if (root != "native-parity") return
@@ -66,7 +69,8 @@ internal fun saveNativeParityCapture(
 
 internal fun saveNativeParityCapture(
     view: View, bounds: Rect, group: String, name: String,
-    root: String = "native-parity"
+    root: String = "native-parity",
+    componentGeometry: JSONObject? = null
 ) {
     check(view.width > 0 && view.height > 0) { "Cannot capture an unmeasured screen: $group/$name" }
     NativeParityFixture.assertHost(view, root)
@@ -81,7 +85,7 @@ internal fun saveNativeParityCapture(
         canvas.translate(-left.toFloat(), -top.toFloat())
         canvas.clipRect(left.toFloat(), top.toFloat(), right.toFloat(), bottom.toFloat())
         view.draw(canvas)
-        writeNativeParityBitmap(image, view, group, name, root, intArrayOf(left, top, right, bottom))
+        writeNativeParityBitmap(image, view, group, name, root, intArrayOf(left, top, right, bottom), componentGeometry)
     } finally {
         image.recycle()
     }
@@ -89,7 +93,8 @@ internal fun saveNativeParityCapture(
 
 private fun writeNativeParityBitmap(
     image: Bitmap, view: View, group: String, name: String, root: String,
-    captureBoundsPx: IntArray? = null
+    captureBoundsPx: IntArray? = null,
+    componentGeometry: JSONObject? = null
 ) {
     val output = File("build/reports/$root/$group/$name.png")
     output.parentFile?.mkdirs()
@@ -132,10 +137,12 @@ private fun writeNativeParityBitmap(
         .put("density", density)
         .put("densityDpi", view.resources.displayMetrics.densityDpi)
         .put("fontScale", view.resources.configuration.fontScale.toDouble())
+        .put("maxIslandWidthDp", NativeParityFixture.maxIslandWidthDp.toDouble())
         .put("systemInsetsAvailable", insets != null)
         .put("contentRootPx", JSONObject().put("width", view.width).put("height", view.height))
         .put("contentRootDp", JSONObject().put("width", view.width / density).put("height", view.height / density))
         .put("capturePx", JSONObject().put("width", image.width).put("height", image.height))
+    if (componentGeometry != null) sidecar.put("componentGeometry", componentGeometry)
     if (systemBars != null) sidecar.put("systemBarsInsetsPx", insetsObject(systemBars))
     if (statusBars != null) sidecar.put("statusBarsInsetsPx", insetsObject(statusBars))
     if (navigationBars != null) sidecar.put("navigationBarsInsetsPx", insetsObject(navigationBars))

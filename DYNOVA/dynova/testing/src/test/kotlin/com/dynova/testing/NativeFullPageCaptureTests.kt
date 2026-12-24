@@ -105,7 +105,15 @@ class NativeFullPageCaptureTests {
     }
 
     private fun capturePanels(language: AppLanguage) {
-        val harness = DynovaV3MultiEngineAndPixelTests.createFakeAppHarness(language, true, sdkInt = NativeParityFixture.apiLevel)
+        val harness = DynovaV3MultiEngineAndPixelTests.createFakeAppHarness(
+            language,
+            true,
+            sdkInt = NativeParityFixture.apiLevel,
+            clock = FakeClockProvider(
+                elapsedMs = NativeParityFixture.captureElapsedRealtimeMs,
+                wallMs = NativeParityFixture.captureWallTimeEpochMs
+            )
+        )
         val coordinator = harness.deps.coordinator
         val initial = harness.settingsFlow.value.copy(
             themeMode = DynovaThemeMode.valueOf(NativeParityFixture.themeModeName),
@@ -126,7 +134,7 @@ class NativeFullPageCaptureTests {
                     contentAlignment = Alignment.TopCenter) {
                     DynovaIslandCapsule(presentation = presentation, settings = rendering, coordinator = coordinator,
                         artworkCache = coordinator.artworkCache, quickActionState = actions, screenInteractive = true,
-                        maxAvailableWidth = (NativeParityFixture.contentWidthDp - 24).dp, isInlinePreview = true)
+                        maxAvailableWidth = NativeParityFixture.maxIslandWidthDp.dp, isInlinePreview = true)
                 }
             }
         }

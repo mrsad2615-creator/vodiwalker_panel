@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.semantics.SemanticsActions
@@ -148,12 +149,12 @@ class DynovaContextPanelTests {
         rule.waitForIdle()
         rule.onNodeWithTag("timer_gauge", useUnmergedTree = true).assertIsDisplayed()
         rule.onNodeWithTag("timer_progress_spine", useUnmergedTree = true).assertExists()
-        rule.onNodeWithTag("timer_button_add_minute").performClick()
+        rule.onNodeWithTag("timer_button_add_minute").performTouchInput { click() }
         rule.waitForIdle()
         // Both changing time and configured total duration remain exposed as separate readings.
         rule.onNodeWithTag("timer_time_readout", useUnmergedTree = true).assertExists()
         rule.onNodeWithTag("timer_duration_value", useUnmergedTree = true).assertExists()
-        rule.onNodeWithTag("timer_button_pause").performClick()
+        rule.onNodeWithTag("timer_button_pause").performTouchInput { click() }
         rule.waitForIdle()
         // Countdown state is exposed by the Resume control; its metric row keeps elapsed/total/remaining.
         fun labels(node: SemanticsNode): List<String> =
@@ -161,7 +162,7 @@ class DynovaContextPanelTests {
                 node.children.flatMap(::labels)
         val labelsAfterPause = labels(rule.onRoot(useUnmergedTree = true).fetchSemanticsNode())
         assertTrue("Timer semantics after Pause: $labelsAfterPause", "Resume" in labelsAfterPause)
-        rule.onNodeWithTag("timer_button_resume").performClick()
+        rule.onNodeWithTag("timer_button_resume").performTouchInput { click() }
         rule.waitForIdle()
         rule.onNodeWithTag("timer_button_pause", useUnmergedTree = true).assertExists()
     }

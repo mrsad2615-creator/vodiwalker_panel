@@ -3554,7 +3554,7 @@ private fun ExpandedTimerContent(
                     horizontalPadding = 8.dp,
                     onClick = {
                         if (timer.isTestSimulation) {
-                            sampleBaseDisplayMs = (displayMs + 60_000L).coerceAtMost(timer.totalDurationMs)
+                            sampleBaseDisplayMs = (sampleBaseDisplayMs + 60_000L).coerceAtMost(timer.totalDurationMs)
                             sampleAnchorElapsedMs = coordinator.clock.elapsedRealtime()
                         } else coordinator.timerEngine.addOneMinute()
                     })

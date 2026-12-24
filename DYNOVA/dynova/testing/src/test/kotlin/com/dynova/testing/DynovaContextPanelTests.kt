@@ -159,7 +159,11 @@ class DynovaContextPanelTests {
         rule.onNodeWithTag("timer_button_add_minute").performClick()
         rule.waitForIdle()
         // The sample action adds time to the live remaining reading without changing its configured total.
-        assertTrue("Add minute should increase remaining time", displayedSeconds() > remainingBeforeAdd)
+        val remainingAfterAdd = displayedSeconds()
+        assertTrue(
+            "Add minute should increase remaining time (before=$remainingBeforeAdd, after=$remainingAfterAdd)",
+            remainingAfterAdd > remainingBeforeAdd
+        )
         rule.onNodeWithTag("timer_duration_value", useUnmergedTree = true).assertExists()
         rule.onNodeWithTag("timer_button_pause").performClick()
         rule.waitForIdle()

@@ -3535,7 +3535,7 @@ private fun TimerToggleButton(
     val colors = DynovaTheme.colors
     Row(
         modifier = Modifier
-            .height(44.dp)
+            .height(34.dp)
             .clip(RoundedCornerShape(999.dp))
             .background(if (filled) accent.copy(alpha = 0.90f) else accent.copy(alpha = 0.14f))
             .then(if (!filled) Modifier.border(1.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(999.dp)) else Modifier)

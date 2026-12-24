@@ -108,7 +108,9 @@ class SharedIslandPanelMatrixTests {
             val scrollViewport = rule.onNodeWithTag("expanded_panel_scroll_viewport", useUnmergedTree = true)
                 .fetchSemanticsNode()
             val scrollViewportBounds = scrollViewport.boundsInRoot
-            val scrollRange = scrollViewport.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)
+            val scrollRange = runCatching {
+                scrollViewport.config[SemanticsProperties.VerticalScrollAxisRange]
+            }.getOrNull()
             val maxScrollPx = scrollRange?.maxValue?.invoke() ?: 0f
             val componentGeometry = JSONObject()
                 .put("panelBoundsPx", JSONObject()

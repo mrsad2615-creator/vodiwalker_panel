@@ -25,6 +25,7 @@ import '@/styles/section-scenes.css';
 import { startSafeAreaSync } from '@/lib/safeArea';
 import { bootstrapAppearance } from '@/lib/theme';
 import { installAudioUnlock } from '@/lib/audioContext';
+import { installStaleBuildRecovery } from '@/lib/staleBuild';
 import App from './App';
 
 // Theme before the first paint: the accent, background and motion level are
@@ -87,6 +88,8 @@ function configureServiceWorker(): void {
 }
 
 configureServiceWorker();
+// After a web update, a lazy part of the old build may be gone: reload once instead of the error screen.
+installStaleBuildRecovery();
 installAudioUnlock();
 
 createRoot(document.getElementById('root')!).render(

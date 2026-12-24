@@ -3422,6 +3422,7 @@ private fun ExpandedTimerContent(
         Modifier.fillMaxWidth().testTag("timer_console"),
         verticalArrangement = Arrangement.spacedBy(9.dp)
     ) {
+        Spacer(Modifier.size(0.dp).testTag("timer_sample_panel_ready"))
         // Match the web ChronoConsole hierarchy: activity title/status, a wide time stage,
         // three compact readings, a linear remaining-time spine, then the action row.
         Row(Modifier.fillMaxWidth().testTag("timer_header"), verticalAlignment = Alignment.CenterVertically,

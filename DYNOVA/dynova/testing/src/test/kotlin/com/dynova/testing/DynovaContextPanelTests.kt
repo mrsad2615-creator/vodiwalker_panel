@@ -153,6 +153,7 @@ class DynovaContextPanelTests {
             "Timer fixture must remain a simulated sample",
             activeTimer?.isTestSimulation == true && c.presentation.value.isTestModeActive
         )
+        rule.onNodeWithTag("timer_sample_panel_ready", useUnmergedTree = true).assertExists()
         rule.onNodeWithTag("timer_gauge", useUnmergedTree = true).assertIsDisplayed()
         rule.onNodeWithTag("timer_progress_spine", useUnmergedTree = true).assertExists()
         fun displayedSeconds(): Long {

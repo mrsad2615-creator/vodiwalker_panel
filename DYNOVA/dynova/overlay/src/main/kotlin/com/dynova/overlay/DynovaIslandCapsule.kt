@@ -3402,7 +3402,7 @@ private fun ExpandedTimerContent(
             }
         }
         Box(
-            Modifier.fillMaxWidth().height(140.dp).testTag("timer_gauge").clip(RoundedCornerShape(16.dp))
+            Modifier.fillMaxWidth().height(122.dp).testTag("timer_gauge").clip(RoundedCornerShape(16.dp))
                 .background(Brush.linearGradient(listOf(
                     colors.surfaceBase.copy(alpha = .82f), colors.surfaceElevated, colors.surfaceBase.copy(alpha = .82f)
                 ))),

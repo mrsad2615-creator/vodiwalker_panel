@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { registerPlugin } from '@capacitor/core';
 import { App } from '@capacitor/app';
 import { db } from '@/lib/db';
-import { getTodayKey } from '@/lib/date';
+import { addDays, getTodayKey } from '@/lib/date';
 import { isNativeAndroid } from '@/lib/native';
 import { buildWidgetSnapshot, type WidgetSnapshot } from '@/lib/widgetSnapshot';
 import type { NavTab, Task } from '@/types/domain';
@@ -22,6 +22,9 @@ export function widgetDestination(url: string): NavTab | null {
   if (url === 'kairos-widget://open/tasks') return 'tasks';
   if (url === 'kairos-widget://open/analytics') return 'analytics';
   if (url === 'kairos-widget://open/focus') return 'focus';
+  if (url === 'kairos-widget://open/habits') return 'habits';
+  if (url === 'kairos-widget://open/reminders') return 'reminders';
+  if (url === 'kairos-widget://open/home') return 'dashboard';
   return null;
 }
 
@@ -48,15 +51,37 @@ export async function resolveWidgetTask(id: string, today = getTodayKey()): Prom
 /** Runs once in the shell. LiveQuery's undefined loading state must never erase data. */
 export function WidgetSync({ onNavigate, onOpenTask, onCreateTask }: { onNavigate: (tab: NavTab) => void; onOpenTask: (task: Task) => void; onCreateTask: () => void }) {
   const [day, setDay] = useState(getTodayKey);
+  // Upcoming reminders move on with the clock: recompute every quarter hour.
+  const [quarter, setQuarter] = useState(() => Math.floor(Date.now() / 900_000));
+  // The agenda builder (priority model, reminder planner) loads only where a widget can use it.
+  const [agenda, setAgenda] = useState<typeof import('@/lib/widgetAgenda') | null>(null);
+  useEffect(() => {
+    if (!isNativeAndroid()) return;
+    let live = true;
+    void import('@/lib/widgetAgenda').then((module) => { if (live) setAgenda(module); });
+    return () => { live = false; };
+  }, []);
   const snapshot = useLiveQuery(async () => {
-    const [tasks, settings] = await db.transaction('r', db.tasks, db.settings, async () =>
-      Promise.all([db.tasks.toArray(), db.settings.get('default')]));
+    // Widgets exist only on Android; elsewhere these reads would be wasted work.
+    if (!isNativeAndroid() || !agenda) return undefined;
+    const [tasks, settings, habits, habitLogs, focusSessions, goals, reminders] = await db.transaction('r',
+      [db.tasks, db.settings, db.habits, db.habitLogs, db.focusSessions, db.goals, db.reminders], async () =>
+        Promise.all([
+          db.tasks.toArray(), db.settings.get('default'), db.habits.toArray(),
+          // Today's logs decide what is still due; a fortnight covers the planner's look-back.
+          db.habitLogs.where('dateKey').aboveOrEqual(addDays(day, -14)).toArray(),
+          db.focusSessions.where('dateKey').equals(day).toArray(), db.goals.toArray(), db.reminders.toArray(),
+        ]));
     if (!settings) return undefined;
-    return buildWidgetSnapshot(tasks, day, settings.widgetShowTitles !== false, settings.sampleVisible !== false, settings.accentColor, Date.now(), settings.widgetTaskFilter === 'open' ? 'open' : 'all');
-  }, [day]);
+    const now = new Date();
+    const showTitles = settings.widgetShowTitles !== false;
+    const sampleVisible = settings.sampleVisible !== false;
+    const base = buildWidgetSnapshot(tasks, day, showTitles, sampleVisible, settings.accentColor, now.getTime(), settings.widgetTaskFilter === 'open' ? 'open' : 'all');
+    return { ...base, agenda: agenda.buildAgendaSnapshot({ tasks, habits, habitLogs, focusSessions, goals, reminders, settings, day, now, showTitles, sampleVisible }) };
+  }, [day, quarter, agenda]);
   useEffect(() => { if (snapshot) void syncWidgetSnapshot(snapshot).catch(() => { window.dispatchEvent(new Event('kairos-widget-sync-error')); }); }, [snapshot]);
   useEffect(() => {
-    const refresh = () => setDay(getTodayKey());
+    const refresh = () => { setDay(getTodayKey()); setQuarter(Math.floor(Date.now() / 900_000)); };
     const timer = window.setInterval(refresh, 60_000);
     document.addEventListener('visibilitychange', refresh);
     return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', refresh); };

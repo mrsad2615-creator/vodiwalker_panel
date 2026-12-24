@@ -90,7 +90,7 @@ export const SETTINGS_INDEX: SettingsEntry[] = [
   { id: 'reminder-room', label: 'برنامه، لحن و ساعت سکوت یادآورها', group: 'settings-device', keywords: ['برنامه یادآور', 'تاریخچه', 'وضعیت ارسال', 'تعویق', 'snooze'] },
   { id: 'sound', label: 'صدای زنگ', group: 'settings-device', keywords: ['صدا', 'زنگ', 'آلارم', 'sound', 'alarm'] },
   { id: 'haptics', label: 'بازخورد لمسی', group: 'settings-device', keywords: ['لرزش', 'ویبره', 'haptic', 'vibration'] },
-  { id: 'widget-titles', label: 'عنوان کارها روی ویجت', group: 'settings-device', nativeOnly: true, keywords: ['ویجت', 'صفحه اصلی', 'widget', 'home screen', 'حریم'] },
+  { id: 'widget-titles', label: 'عنوان‌ها روی ویجت', group: 'settings-device', nativeOnly: true, keywords: ['ویجت', 'صفحه اصلی', 'widget', 'home screen', 'حریم'] },
   { id: 'widget-filter', label: 'فهرست ویجت وظایف', group: 'settings-device', nativeOnly: true, keywords: ['ویجت', 'فیلتر', 'ناتمام', 'widget'] },
 
   { id: 'accent', label: 'رنگ اصلی و رنگ سفارشی', group: 'settings-appearance', keywords: ['رنگ', 'تم', 'پوسته', 'ظاهر', 'theme', 'color', 'accent'] },

@@ -68,7 +68,7 @@ import { APP_VERSION, BUILD_NUMBER, BUILD_SHA } from '@/lib/buildInfo';
 import { describeBackupAge } from '@/lib/backupHealth';
 import { hasProgress } from '@/lib/chrono/persistence';
 import { syncWidgetSnapshot } from '@/components/settings/WidgetSync';
-import { buildWidgetSnapshot } from '@/lib/widgetSnapshot';
+import { buildWidgetSnapshot, EMPTY_AGENDA } from '@/lib/widgetSnapshot';
 import { getTodayKey } from '@/lib/date';
 import type { UserSettings } from '@/types/domain';
 
@@ -244,7 +244,7 @@ export function SettingsPage() {
       setConfirmWipe(false);
       const results = await Promise.allSettled([
         syncTaskRemindersNative([], false),
-        syncWidgetSnapshot(buildWidgetSnapshot([], getTodayKey(), false, false)),
+        syncWidgetSnapshot({ ...buildWidgetSnapshot([], getTodayKey(), false, false), agenda: EMPTY_AGENDA }),
       ]);
       const failed = results.some((result) => result.status === 'rejected');
       setNativeCleanupError(failed);
@@ -500,15 +500,15 @@ export function SettingsPage() {
           />
         </SettingList>
         {native && (
-          <SettingList label="ویجت صفحهٔ اصلی" footer="«وظایف امروز»، «نمودار سالانه» یا «تمرکز» را از فهرست ویجت‌های اندروید اضافه کن. ویجت تصویر آخرین دادهٔ همگام‌شده است.">
+          <SettingList label="ویجت صفحهٔ اصلی" footer="«امروز در یک نگاه»، «وظایف امروز»، «نمودار سالانه» یا «تمرکز» را از فهرست ویجت‌های اندروید اضافه کن. ویجت تصویر آخرین دادهٔ همگام‌شده است.">
             {widgetSyncError && <p role="alert" className="kz-alert">همگام‌سازی ویجت ناموفق بود. ممکن است تصویر قدیمی هنوز عنوان‌ها را نشان دهد؛ تا رفع مشکل، ویجت را از صفحهٔ اصلی بردار.</p>}
             <SwitchRow
               anchor="widget-titles"
               icon={Shield}
-              title="نمایش عنوان وظایف روی صفحهٔ اصلی"
+              title="نمایش عنوان‌ها روی صفحهٔ اصلی"
               hint={settings.widgetShowTitles !== false
-                ? 'روی صفحهٔ قفل و اصلی، دیگران هم می‌توانند ببینند.'
-                : 'فقط شمارنده و پیشرفت، بدون عنوان کارها.'}
+                ? 'عنوان کارها، عادت‌ها و یادآورها؛ روی صفحهٔ قفل و اصلی دیگران هم می‌بینند.'
+                : 'فقط شمارنده و پیشرفت، بدون عنوان کارها، عادت‌ها و یادآورها.'}
               checked={settings.widgetShowTitles !== false}
               onChange={(next) => toggle({ widgetShowTitles: next }, 'settings-device', 'ذخیرهٔ تنظیم ویجت انجام نشد')}
             />

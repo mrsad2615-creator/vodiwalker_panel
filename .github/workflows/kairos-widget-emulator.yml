@@ -6,6 +6,8 @@ on:
       - '.github/workflows/kairos-widget-emulator.yml'
       - 'kairos-app/android/app/src/main/java/app/kairos/productivity/ChronoWidget.java'
       - 'kairos-app/android/app/src/main/java/app/kairos/productivity/SectionWidget.java'
+      - 'kairos-app/android/app/src/main/java/app/kairos/productivity/AgendaWidget.java'
+      - 'kairos-app/android/app/src/main/java/app/kairos/productivity/WidgetPolicy.java'
       - 'kairos-app/android/app/src/main/res/layout/**widget*.xml'
       - 'kairos-app/android/app/src/main/res/drawable/**widget*.xml'
       - 'kairos-app/android/app/src/androidTest/java/app/kairos/productivity/WidgetSizeRenderTest.java'
@@ -60,3 +62,16 @@ jobs:
           name: kairos-widget-android-renders-${{ github.sha }}
           path: kairos-app/widget-captures/
           if-no-files-found: error
+      - name: Check the agenda widget layout audit
+        run: |
+          report=kairos-app/widget-captures/kairos-widget-review/layout-report.txt
+          test -s "$report"
+          cat "$report"
+          # One annotation per render, so the audit is readable from the checks API.
+          while IFS= read -r line; do
+            case "$line" in
+              FAIL*) echo "::error title=agenda widget layout::$line" ;;
+              *) echo "::notice title=agenda widget layout::$line" ;;
+            esac
+          done < "$report"
+          if grep -q '^FAIL' "$report"; then exit 1; fi

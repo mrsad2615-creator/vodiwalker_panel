@@ -22,7 +22,7 @@ describe('settings on Android', () => {
   it('shows the widget rows under «روی گوشی» and every Android-only row entry lands on its row', async () => {
     render(<AppProvider><SettingsPage /></AppProvider>);
     const device = await openSettingsCategory('روی گوشی');
-    expect(within(device).getByRole('switch', { name: 'نمایش عنوان وظایف روی صفحهٔ اصلی' })).toBeInTheDocument();
+    expect(within(device).getByRole('switch', { name: 'نمایش عنوان‌ها روی صفحهٔ اصلی' })).toBeInTheDocument();
     expect(within(device).getByRole('radiogroup', { name: 'فهرست ویجت وظایف' })).toBeInTheDocument();
     for (const entry of SETTINGS_INDEX) {
       if (!entry.nativeOnly || entry.route) continue;
@@ -38,7 +38,7 @@ describe('settings on Android', () => {
     fireEvent.change(box, { target: { value: 'ویجت' } });
     const results = within(screen.getByRole('list', { name: 'نتیجه‌های جست‌وجوی تنظیمات' })).getAllByRole('button');
     expect(results.map((result) => result.textContent)).toEqual(expect.arrayContaining([
-      expect.stringContaining('عنوان کارها روی ویجت'),
+      expect.stringContaining('عنوان‌ها روی ویجت'),
       expect.stringContaining('فهرست ویجت وظایف'),
     ]));
   });

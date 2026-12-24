@@ -13,6 +13,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
@@ -152,9 +153,9 @@ class DynovaContextPanelTests {
         rule.onNodeWithTag("timer_button_add_minute").performTouchInput { click() }
         rule.waitForIdle()
         // Both changing time and configured total duration remain exposed as separate readings.
-        rule.onNodeWithTag("timer_time_readout", useUnmergedTree = true).assertExists()
+        rule.onNodeWithTag("timer_time_readout", useUnmergedTree = true).assertTextEquals("05:00")
         rule.onNodeWithTag("timer_duration_value", useUnmergedTree = true).assertExists()
-        rule.onNodeWithTag("timer_button_pause").performTouchInput { click() }
+        rule.onNodeWithTag("timer_button_pause").performClick()
         rule.waitForIdle()
         // Countdown state is exposed by the Resume control; its metric row keeps elapsed/total/remaining.
         fun labels(node: SemanticsNode): List<String> =

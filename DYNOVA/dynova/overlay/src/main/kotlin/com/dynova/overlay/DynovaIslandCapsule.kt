@@ -3500,7 +3500,7 @@ private fun ExpandedTimerContent(
         Column(
             Modifier.fillMaxWidth()
                 .clip(RoundedCornerShape(8.dp))
-                .background(Color(0xFF121212))
+                .background(colors.surfaceBase)
                 .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(8.dp))
                 .padding(horizontal = 4.dp, vertical = 3.dp)
                 .testTag("timer_progress_spine"),
@@ -3551,6 +3551,7 @@ private fun ExpandedTimerContent(
                     icon = DynovaIcons.Plus, accent = SignalAmber, filled = false,
                     testTag = "timer_button_add_minute",
                     modifier = Modifier.width(85.dp),
+                    horizontalPadding = 8.dp,
                     onClick = {
                         if (timer.isTestSimulation) {
                             sampleBaseDisplayMs = (displayMs + 60_000L).coerceAtMost(timer.totalDurationMs)
@@ -3576,6 +3577,7 @@ private fun TimerToggleButton(
     filled: Boolean,
     testTag: String,
     modifier: Modifier = Modifier,
+    horizontalPadding: androidx.compose.ui.unit.Dp = 14.dp,
     onClick: () -> Unit
 ) {
     val colors = DynovaTheme.colors
@@ -3585,7 +3587,7 @@ private fun TimerToggleButton(
             .clip(RoundedCornerShape(999.dp))
             .background(if (filled) accent.copy(alpha = 0.90f) else accent.copy(alpha = 0.14f))
             .then(if (!filled) Modifier.border(1.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(999.dp)) else Modifier)
-            .padding(horizontal = 14.dp)
+            .padding(horizontal = horizontalPadding)
             .testTag(testTag)
             .dynovaPressable(onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,

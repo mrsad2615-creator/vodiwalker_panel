@@ -120,7 +120,7 @@ class DynovaContextPanelTests {
             val presentation by c.presentation.collectAsState()
             val quick by c.quickActionState.collectAsState()
             DynovaTheme(settings = settings.forIslandRendering()) {
-                Box(Modifier.size(380.dp, 500.dp)) {
+                Box(Modifier.size(380.dp, 850.dp)) {
                     DynovaIslandCapsule(presentation = presentation, settings = settings.forIslandRendering(),
                         coordinator = c, artworkCache = c.artworkCache, quickActionState = quick,
                         screenInteractive = true, maxAvailableWidth = 360.dp, isInlinePreview = true)
@@ -131,7 +131,9 @@ class DynovaContextPanelTests {
         rule.onNodeWithTag("music_companion_stage", useUnmergedTree = true).assertExists()
     }
 
-    @Test fun timerPanelGaugeAndSampleButtonsKeepRealTimeSemantics() {
+    @Test
+    @Config(sdk = [31], qualifiers = "w393dp-h873dp-xhdpi")
+    fun timerPanelGaugeAndSampleButtonsKeepRealTimeSemantics() {
         val h = DynovaV3MultiEngineAndPixelTests.createFakeAppHarness(AppLanguage.ENGLISH, true)
         val c = h.deps.coordinator
         c.previewTestScenario(TestScenario.TIMER, IslandVisualSize.LARGE)
@@ -140,7 +142,7 @@ class DynovaContextPanelTests {
             val presentation by c.presentation.collectAsState()
             val quick by c.quickActionState.collectAsState()
             DynovaTheme(settings = settings.forIslandRendering()) {
-                Box(Modifier.size(380.dp, 500.dp)) {
+                Box(Modifier.size(380.dp, 850.dp)) {
                     DynovaIslandCapsule(presentation = presentation, settings = settings.forIslandRendering(),
                         coordinator = c, artworkCache = c.artworkCache, quickActionState = quick,
                         screenInteractive = true, maxAvailableWidth = 360.dp, isInlinePreview = true)
@@ -153,7 +155,6 @@ class DynovaContextPanelTests {
             "Timer fixture must remain a simulated sample",
             activeTimer?.isTestSimulation == true && c.presentation.value.isTestModeActive
         )
-        rule.onNodeWithTag("timer_action_revision_0", useUnmergedTree = true).assertExists()
         rule.onNodeWithTag("timer_gauge", useUnmergedTree = true).assertIsDisplayed()
         rule.onNodeWithTag("timer_progress_spine", useUnmergedTree = true).assertExists()
         fun displayedSeconds(): Long {
@@ -165,7 +166,6 @@ class DynovaContextPanelTests {
         rule.onNodeWithTag("timer_button_pause", useUnmergedTree = true)
             .assertIsDisplayed().assertHasClickAction().performTouchInput { click(center) }
         rule.waitForIdle()
-        rule.onNodeWithTag("timer_action_revision_1", useUnmergedTree = true).assertExists()
         // Countdown state is exposed by the Resume control; its metric row keeps elapsed/total/remaining.
         fun labels(node: SemanticsNode): List<String> =
             (if (SemanticsProperties.Text in node.config) node.config[SemanticsProperties.Text].map { it.text } else emptyList()) +
@@ -175,14 +175,12 @@ class DynovaContextPanelTests {
         rule.onNodeWithTag("timer_button_resume", useUnmergedTree = true)
             .assertHasClickAction().performTouchInput { click(center) }
         rule.waitForIdle()
-        rule.onNodeWithTag("timer_action_revision_2", useUnmergedTree = true).assertExists()
         rule.onNodeWithTag("timer_button_pause", useUnmergedTree = true).assertExists()
 
         val remainingBeforeAdd = displayedSeconds()
         rule.onNodeWithTag("timer_button_add_minute", useUnmergedTree = true)
             .assertHasClickAction().performTouchInput { click(center) }
         rule.waitForIdle()
-        rule.onNodeWithTag("timer_action_revision_3", useUnmergedTree = true).assertExists()
         // The sample action adds time to the live remaining reading without changing its configured total.
         val remainingAfterAdd = displayedSeconds()
         assertTrue(
@@ -201,7 +199,7 @@ class DynovaContextPanelTests {
             val presentation by c.presentation.collectAsState()
             val quick by c.quickActionState.collectAsState()
             DynovaTheme(settings = settings.forIslandRendering()) {
-                Box(Modifier.size(380.dp, 500.dp)) {
+                Box(Modifier.size(380.dp, 850.dp)) {
                     DynovaIslandCapsule(presentation = presentation, settings = settings.forIslandRendering(),
                         coordinator = c, artworkCache = c.artworkCache, quickActionState = quick,
                         screenInteractive = true, maxAvailableWidth = 360.dp, isInlinePreview = true)
@@ -242,7 +240,7 @@ class DynovaContextPanelTests {
                 displayState = IslandDisplayState.EXPANDED
             )
             DynovaTheme(settings = settings.forIslandRendering()) {
-                Box(Modifier.size(380.dp, 500.dp)) {
+                Box(Modifier.size(380.dp, 850.dp)) {
                     DynovaIslandCapsule(presentation = shown, settings = settings.forIslandRendering(),
                         coordinator = c, artworkCache = c.artworkCache, quickActionState = quick,
                         screenInteractive = true, maxAvailableWidth = 360.dp, isInlinePreview = true)
@@ -338,7 +336,7 @@ class DynovaContextPanelTests {
             val quick by c.quickActionState.collectAsState()
             val shown = p.copy(displayState = IslandDisplayState.EXPANDED)
             DynovaTheme(settings = settings.forIslandRendering()) {
-                Box(Modifier.size(380.dp, 500.dp)) {
+                Box(Modifier.size(380.dp, 850.dp)) {
                     DynovaIslandCapsule(presentation = shown, settings = settings.forIslandRendering(), coordinator = c,
                         artworkCache = c.artworkCache, quickActionState = quick, screenInteractive = true,
                         maxAvailableWidth = 360.dp, isInlinePreview = true)

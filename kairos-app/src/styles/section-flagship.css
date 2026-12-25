@@ -173,7 +173,7 @@
   box-shadow: 0 10px 22px -12px var(--accent-glow), inset 0 1px 0 rgb(255 255 255 / .22);
   transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-base) var(--ease-out);
 }
-.flagship-icon-btn:active { transform: scale(.95); }
+.flagship-icon-btn:is(:active, [data-pressed]) { transform: scale(.95); }
 .flagship-icon-btn--quiet {
   color: var(--text-2);
   background: color-mix(in srgb, var(--surface-3) 82%, transparent);
@@ -791,10 +791,10 @@
   transition: border-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
 }
 .planner-task:hover { border-color: color-mix(in srgb, var(--accent-fg) 35%, var(--border)); }
-.planner-task:active { transform: scale(.992); }
+.planner-task:is(:active, [data-pressed]) { transform: scale(.992); }
 /* Non-interactive rows (routines, cards, courses) share the row look without the press. */
 .planner-task--static { min-height: 0; }
-.planner-task--static:active { transform: none; }
+.planner-task--static:is(:active, [data-pressed]) { transform: none; }
 .planner-task__time {
   display: grid;
   flex: none;

@@ -234,7 +234,8 @@
   background: radial-gradient(closest-side, var(--sig-glow), transparent);
 }
 @media (prefers-reduced-motion: no-preference) {
-  :root:not([data-motion='standard']) .kairos-nav-glider { transition: transform 460ms cubic-bezier(0.3, 1.25, 0.4, 1), opacity 200ms ease; }
+  /* R25: decelerating glide, no overshoot — the first answer to a tap must read as settled, not springy. */
+  :root:not([data-motion='standard']) .kairos-nav-glider { transition: transform 300ms cubic-bezier(0.05, 0.7, 0.1, 1), opacity 160ms ease; }
 }
 
 /* ---------------------------------------------------------------------------
@@ -274,7 +275,7 @@
   background: radial-gradient(closest-side, color-mix(in oklab, var(--tile-sig) 22%, transparent), transparent);
   pointer-events: none;
 }
-.shell-sheet-tile:active { transform: scale(0.97); }
+.shell-sheet-tile:is(:active, [data-pressed]) { transform: scale(0.97); }
 .shell-sheet-tile[data-active='true'] { border-color: color-mix(in srgb, var(--accent-fg) 55%, var(--border)); background: color-mix(in srgb, var(--accent) 10%, var(--surface-1)); }
 .shell-sheet-tile:focus-visible { outline: 2px solid var(--accent-fg); outline-offset: 2px; }
 .shell-sheet-tile__icon {

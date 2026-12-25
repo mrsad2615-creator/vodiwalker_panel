@@ -15,7 +15,12 @@ describe('shared sheet action visibility', () => {
       </ModalSheet>
     );
     const dialog = screen.getByRole('dialog', { name: 'فرم طولانی' });
-    expect(dialog.parentElement).toBe(document.body);
+    // Portaled out of the room (R25: into the sheet host, a direct child of <body>
+    // that only carries the active room's hue), so fixed positioning is relative
+    // to the viewport and no room transform or scroll container can trap it.
+    const host = document.getElementById('kairos-sheet-host');
+    expect(dialog.parentElement).toBe(host);
+    expect(host?.parentElement).toBe(document.body);
     expect(dialog).toHaveClass('z-[110]');
     const scrollBody = dialog.querySelector('.overscroll-contain');
     const footer = screen.getByRole('button', { name: 'تأیید و ذخیره' }).parentElement;

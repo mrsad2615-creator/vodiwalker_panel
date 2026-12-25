@@ -1,0 +1,77 @@
+/* ===========================================================================
+   KAIROS motion engine (R25). Mirrors lib/motionTokens.ts.
+
+   Rules: only transform and opacity move; arrivals decelerate, departures
+   accelerate and are shorter; nothing blocks input while it moves (closing
+   surfaces drop pointer events at once); reduced motion (the OS or «سبک»)
+   keeps state changes and drops travel.
+   =========================================================================== */
+
+:root {
+  --dur-micro: 90ms;
+  --dur-quick: 160ms;
+  --dur-standard: 240ms;
+  --dur-emphasized: 320ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-decelerate: cubic-bezier(0, 0, 0, 1);
+  --ease-accelerate: cubic-bezier(0.3, 0, 1, 1);
+  --ease-emphasized-decelerate: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --ease-emphasized-accelerate: cubic-bezier(0.3, 0, 0.8, 0.15);
+}
+
+/* Sheets: the grab area follows the finger (ModalSheet), so it must not start
+   a browser pan of its own. */
+.sheet-grab { touch-action: none; }
+
+/* ---------------------------------------------------------------------------
+   «بیشتر» — the room sheet. Rises on arrival, falls away faster on close and
+   lets taps through from the first frame of its exit, so choosing a room
+   never waits for the sheet to leave.
+   --------------------------------------------------------------------------- */
+.shell-more__scrim { opacity: 1; }
+.shell-more.is-closing { pointer-events: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion='standard']) .shell-more__panel {
+    animation: shell-more-in var(--dur-emphasized) var(--ease-emphasized-decelerate) both;
+  }
+  :root:not([data-motion='standard']) .shell-more__scrim {
+    animation: shell-more-scrim-in var(--dur-quick) var(--ease-standard) both;
+  }
+  :root:not([data-motion='standard']) .shell-more.is-closing .shell-more__panel {
+    animation: shell-more-out var(--dur-quick) var(--ease-emphasized-accelerate) both;
+  }
+  :root:not([data-motion='standard']) .shell-more.is-closing .shell-more__scrim {
+    animation: shell-more-scrim-out var(--dur-quick) var(--ease-standard) both;
+  }
+  /* Tiles follow the panel quickly: the first eight cascade, 16 ms apart. */
+  :root:not([data-motion='standard']) .shell-more .shell-sheet-tile {
+    animation: shell-tile-in 260ms var(--ease-emphasized-decelerate) both;
+    animation-delay: calc(min(var(--tile-i, 0), 8) * 16ms + 40ms);
+  }
+}
+/* Reduced motion and «سبک»: the sheet still fades out, without travel. */
+@media (prefers-reduced-motion: reduce) {
+  .shell-more.is-closing .shell-more__panel,
+  .shell-more.is-closing .shell-more__scrim { opacity: 0; transition: opacity 120ms linear; }
+}
+:root[data-motion='standard'] .shell-more.is-closing .shell-more__panel,
+:root[data-motion='standard'] .shell-more.is-closing .shell-more__scrim { opacity: 0; transition: opacity 120ms linear; }
+
+@keyframes shell-more-in { from { opacity: 0; transform: translate3d(0, 32px, 0); } }
+@keyframes shell-more-out { to { opacity: 0; transform: translate3d(0, 48px, 0); } }
+@keyframes shell-more-scrim-in { from { opacity: 0; } }
+@keyframes shell-more-scrim-out { to { opacity: 0; } }
+
+/* ---------------------------------------------------------------------------
+   Dock: the tapped icon lands in its active state in the same frame the glider
+   starts moving — the first visible answer to a navigation, before the room
+   itself has switched. Composed onto the icon's own lift.
+   --------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion='standard']) .kairos-nav-item[data-active='true'] .kairos-nav-icon {
+    animation: nav-icon-land 260ms var(--ease-emphasized-decelerate);
+    animation-composition: add;
+  }
+}
+@keyframes nav-icon-land { from { transform: scale(0.84); } to { transform: scale(1); } }

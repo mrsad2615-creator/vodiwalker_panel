@@ -13,11 +13,12 @@ import { applyAppearance, type Appearance } from './theme';
  * scene), by the uppercase Latin voice that announces them, and by a decorative
  * signature hue that lives only in art: scenes, the backdrop, glows, seams and
  * eyebrow ink. Those hues are defined in lib/sectionSignature.ts and
- * styles/signature.css, keyed on the `data-section` attribute set here; they
- * never reach the accent tokens of controls.
+ * styles/signature.css, scoped by `data-sig` attributes (each room frame
+ * carries its own; the shell surfaces carry the active room's); they never
+ * reach the accent tokens of controls.
  *
  * This module therefore owns exactly two facts per section: its eyebrow, and the
- * `data-section` attribute. Nothing else is computed per section here.
+ * `data-section` marker on <html>. Nothing else is computed per section here.
  */
 export interface SectionIdentity {
   id: NavTab;
@@ -49,8 +50,11 @@ export function sectionEyebrow(section: NavTab): string {
 /**
  * Applies the user's appearance unchanged and marks which room we are standing
  * in. The accent, environment and motion level are never touched here: one
- * interactive palette everywhere. The room's decorative signature follows from
- * `data-section` in CSS alone.
+ * interactive palette everywhere.
+ *
+ * `data-section` is a marker only (R25): no colour or layout rule may key on it
+ * from the root, because a style change on <html> re-styles the whole document
+ * on every room switch. The signature hue is scoped by `data-sig` instead.
  */
 export function applySectionAppearance(base: Appearance, section: NavTab): void {
   applyAppearance(base);

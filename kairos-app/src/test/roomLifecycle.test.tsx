@@ -3,6 +3,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '@/App';
 import { setupAndroidBackButton } from '@/lib/native';
 import { ROOM_KEEP_ALIVE } from '@/lib/roomCache';
+import { resetDeviceTierForTests } from '@/lib/deviceTier';
+import { setRoomWarmupForTests } from '@/components/layout/RoomHost';
+import { MotionGlobalConfig } from 'framer-motion';
 import { clearAllUserData, db, ensureSettings } from '@/lib/db';
 import { completeFirstRun } from '@/test/helpers/firstRun';
 import { visibleRoom } from '@/test/helpers/rooms';
@@ -71,14 +74,91 @@ describe('room lifecycle', () => {
     expect(ROOM_KEEP_ALIVE).toBe(6);
 
     // The seventh drops Tasks, the least recently used room. Home is older but pinned.
+    // (R25: the room that makes way is unmounted in the deferred room switch, not inside the tap.)
     await openRoom('تحلیل عملکرد', 'analytics');
-    expect(mountedRooms()).toEqual(['dashboard', 'habits', 'projects', 'calendar', 'focus', 'analytics']);
+    await waitFor(() => expect(mountedRooms()).toEqual(['dashboard', 'habits', 'projects', 'calendar', 'focus', 'analytics']));
 
     // Tasks comes back as a fresh room (its first view), and Habits makes room for it.
     await openRoom('وظایف', 'tasks');
     expect(await screen.findByRole('button', { name: 'لیست' }, { timeout: 20000 })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: 'کانبان' })).toHaveAttribute('aria-pressed', 'false');
-    expect(mountedRooms()).toEqual(['dashboard', 'projects', 'calendar', 'focus', 'analytics', 'tasks']);
+    await waitFor(() => expect(mountedRooms()).toEqual(['dashboard', 'projects', 'calendar', 'focus', 'analytics', 'tasks']));
+  }, 120_000);
+
+  it('keeps four rooms on a phone that reports 2 GB or less (R25)', async () => {
+    resetDeviceTierForTests('low');
+    try {
+      await startApp();
+      for (const [label, id] of [['وظایف', 'tasks'], ['عادت‌ها', 'habits'], ['پروژه‌ها', 'projects'], ['تقویم', 'calendar']]) {
+        await openRoom(label, id);
+      }
+      // Home stays; the least recently used visited room (Tasks) made way.
+      await waitFor(() => expect(mountedRooms()).toEqual(['dashboard', 'habits', 'projects', 'calendar']));
+    } finally {
+      resetDeviceTierForTests();
+    }
+  }, 120_000);
+
+  it('prepares the likeliest next room hidden at idle time, without evicting anything (R25)', async () => {
+    setRoomWarmupForTests(true);
+    // This user usually goes from Home to Tasks (an on-device history, no other data).
+    window.localStorage.setItem('kairos:nav-graph:v1', JSON.stringify({ dashboard: { tasks: 4, calendar: 1 } }));
+    try {
+      await startApp();
+      await waitFor(() => expect(mountedRooms()).toEqual(['dashboard', 'tasks']), { timeout: 15000 });
+      const prepared = document.querySelector<HTMLElement>('.room-frame[data-motion-section="tasks"]')!;
+      expect(prepared.style.display).toBe('none');
+      expect(visibleRoom()).toHaveAttribute('data-motion-section', 'dashboard');
+
+      // Opening it shows the room already built: no loading frame, its own content.
+      fireEvent.click(within(dock()).getByRole('button', { name: 'وظایف' }));
+      await waitFor(() => expect(visibleRoom()).toHaveAttribute('data-motion-section', 'tasks'));
+      expect(screen.queryByRole('status', { name: 'در حال آماده‌سازی بخش' })).toBeNull();
+      expect(await screen.findByRole('button', { name: 'کانبان' }, { timeout: 20000 })).toBeInTheDocument();
+    } finally {
+      setRoomWarmupForTests(false);
+    }
+  }, 120_000);
+
+  it('lets a prepared room go at idle time when the user went elsewhere (R25)', async () => {
+    setRoomWarmupForTests(true);
+    window.localStorage.setItem('kairos:nav-graph:v1', JSON.stringify({ dashboard: { tasks: 4, calendar: 1 } }));
+    try {
+      await startApp();
+      await waitFor(() => expect(mountedRooms()).toEqual(['dashboard', 'tasks']), { timeout: 15000 });
+      await openRoom('تقویم', 'calendar');
+      // The guess was wrong: the prepared Tasks room is unmounted, the visited rooms stay.
+      await waitFor(() => expect(mountedRooms()).toEqual(['dashboard', 'calendar']), { timeout: 15000 });
+    } finally {
+      setRoomWarmupForTests(false);
+    }
+  }, 120_000);
+
+  it('settles framer entrances at once when a room is shown again, then lets motion run (R25)', async () => {
+    const writes: boolean[] = [];
+    let value = false;
+    Object.defineProperty(MotionGlobalConfig, 'skipAnimations', {
+      configurable: true,
+      get: () => value,
+      set: (next: boolean) => {
+        writes.push(next);
+        value = next;
+      },
+    });
+    try {
+      await startApp();
+      await openRoom('وظایف', 'tasks');
+      // First visits animate normally.
+      expect(writes).toEqual([]);
+      fireEvent.click(within(dock()).getByRole('button', { name: 'خانه' }));
+      await waitFor(() => expect(visibleRoom()).toHaveAttribute('data-motion-section', 'dashboard'));
+      // Home was shown again: replays were skipped during the reveal, and motion is back on after it.
+      await waitFor(() => expect(writes).toEqual([true, false]));
+      expect(MotionGlobalConfig.skipAnimations).toBe(false);
+    } finally {
+      Reflect.deleteProperty(MotionGlobalConfig, 'skipAnimations');
+      MotionGlobalConfig.skipAnimations = false;
+    }
   }, 120_000);
 
   it('registers the back button once; back closes the sheet, then returns Home, then lets the app leave', async () => {

@@ -78,7 +78,7 @@
 @media (hover: hover) and (pointer: fine) {
   [data-motion-section] :where(button:not(:disabled), [role="button"]:not([aria-disabled="true"])):hover { background-color: color-mix(in srgb, var(--section-motion-accent) 5%, transparent); }
 }
-[data-motion-section] :where(button:not(:disabled), [role="button"]:not([aria-disabled="true"])):active { transform: scale(.975); transition-duration: 80ms; }
+[data-motion-section] :where(button:not(:disabled), [role="button"]:not([aria-disabled="true"])):is(:active, [data-pressed]) { transform: scale(.975); transition-duration: 80ms; }
 [data-motion-section] :where(button:disabled, [aria-disabled="true"]) { cursor: not-allowed; }
 
 /* Meaningful state feedback. Existing text and live-region semantics remain authoritative. */
@@ -103,11 +103,13 @@
 [data-motion-section="dashboard"] .home-greeting,
 [data-motion-section="dashboard"] [data-dashboard-greeting] { animation: dashboard-greeting-in 680ms var(--motion-ease-out) both; }
 [data-motion-section="dashboard"] [data-dashboard-metric] { position: relative; overflow: hidden; }
-[data-motion-section="dashboard"] [data-dashboard-metric]::after { position: absolute; inset-block: 0; inset-inline-start: -55%; width: 38%; content: ""; opacity: .16; pointer-events: none; background: linear-gradient(90deg, transparent, white, transparent); transform: skewX(-18deg); animation: dashboard-glint 1.2s 260ms var(--motion-ease-out) both; }
+[data-motion-section="dashboard"] [data-dashboard-metric]::after { position: absolute; inset-block: 0; inset-inline-start: -55%; width: 38%; content: ""; opacity: .16; pointer-events: none; background: linear-gradient(90deg, transparent, white, transparent); transform: skewX(-18deg); animation: dashboard-glint 1.2s 260ms var(--motion-ease-out) both; --glint-travel: 487%; }
+/* R25: the glint travels by transform (compositor), not by animating its inset (a layout per frame). 487% of its own 38% width = the old 185% of the card. */
+:root[dir="rtl"] [data-motion-section="dashboard"] [data-dashboard-metric]::after { --glint-travel: -487%; }
 [data-motion-section="dashboard"] [data-dashboard-ring] { transform-origin: center; animation: dashboard-ring-land 840ms 120ms var(--motion-ease-spring) both; }
 [data-motion-section="dashboard"] [data-dashboard-today] { border-inline-start: 2px solid color-mix(in srgb, var(--section-motion-accent) 58%, transparent); }
 @keyframes dashboard-greeting-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
-@keyframes dashboard-glint { 0% { inset-inline-start: -55%; opacity: 0; } 25% { opacity: .18; } 100% { inset-inline-start: 130%; opacity: 0; } }
+@keyframes dashboard-glint { 0% { transform: translateX(0) skewX(-18deg); opacity: 0; } 25% { opacity: .18; } 100% { transform: translateX(var(--glint-travel)) skewX(-18deg); opacity: 0; } }
 @keyframes dashboard-ring-land { from { opacity: .4; transform: scale(.82) rotate(-16deg); } to { opacity: 1; transform: scale(1) rotate(0); } }
 [data-motion-section="dashboard"] [data-motion-stagger] > [data-motion-child]:nth-child(1) { --stagger-accent: #e7c27d; }
 [data-motion-section="dashboard"] [data-motion-stagger] > [data-motion-child]:nth-child(2) { --stagger-accent: #85c9ba; }
@@ -204,7 +206,7 @@
 [data-motion-section="motivation"] .motivation-letter::after { position: absolute; z-index: -1; inset: 0; border-radius: inherit; content: ""; pointer-events: none; opacity: .24; background: linear-gradient(125deg, transparent 36%, color-mix(in srgb, var(--section-motion-accent) 11%, transparent) 52%, transparent 68%); background-size: 220% 100%;  }
 [data-motion-section="motivation"] [data-motivation-index] { font-variant-numeric: tabular-nums; letter-spacing: .12em; }
 [data-motion-section="motivation"] [data-motivation-action] { transform-origin: center; transition: color 200ms ease, background-color 240ms ease, transform 200ms var(--motion-ease-out); }
-[data-motion-section="motivation"] [data-motivation-action]:active { transform: scale(.96); }
+[data-motion-section="motivation"] [data-motivation-action]:is(:active, [data-pressed]) { transform: scale(.96); }
 [data-motion-section="motivation"] .civic-power-hero__art { animation: civic-art-settle 1.1s var(--motion-ease-out) both; }
 @keyframes motivation-light-pass { 0%, 56% { background-position: 100% 0; opacity: 0; } 70% { opacity: .28; } 100% { background-position: 0 0; opacity: 0; } }
 @keyframes civic-art-settle { from { transform: scale(1.075); filter: saturate(.72); } to { transform: scale(1.02); filter: saturate(1); } }
@@ -255,7 +257,7 @@
 }
 [data-motion-level="standard"] .motion-atmosphere,
 [data-motion-level="standard"]::before { opacity: 0; }
-[data-motion-level="standard"] :where(button, a, [role="button"]):active { transform: none; }
+[data-motion-level="standard"] :where(button, a, [role="button"]):is(:active, [data-pressed]) { transform: none; }
 [data-motion-level="standard"] .kairos-chart__ripple { display: none; }
 
 /* Standard is the battery-friendly profile: keep state transitions, stop decorative loops. */
@@ -280,7 +282,7 @@
     scroll-behavior: auto !important;
   }
   [data-motion-section]::before, .motion-atmosphere__glow, .motion-atmosphere__veil { opacity: 0 !important; }
-  [data-motion-section] :where(button:not(:disabled), [role="button"]:not([aria-disabled="true"])):active { transform: none; }
+  [data-motion-section] :where(button:not(:disabled), [role="button"]:not([aria-disabled="true"])):is(:active, [data-pressed]) { transform: none; }
 }
 @media (prefers-reduced-transparency: reduce) {
   .motion-atmosphere__grain { display: none; }

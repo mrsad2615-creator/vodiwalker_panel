@@ -289,11 +289,10 @@ body,
   transition: opacity var(--section-transition);
 }
 
-/* The grain layer is a fixed 0.02 whisper. It must never be re-opacified per
-   section: at ~0.9 it turns the whole viewport into television static. */
-[data-section] .kairos-ambient-bg::after {
-  opacity: var(--atmosphere-grain, 0.02);
-}
+/* The grain layer is a fixed 0.02 whisper (.kairos-ambient-bg::after above). It
+   must never be re-opacified per section: at ~0.9 it turns the whole viewport
+   into television static. No rule may key on <html data-section> either: a
+   style change on the root re-styles the document on every room switch (R25). */
 
 /* ---------------------------------------------------------------------------
    Motion levels. ULTRA adds atmosphere drift, CINEMATIC is the designed
@@ -899,7 +898,7 @@ button.rail-row:active {
   transition: color 200ms ease, transform 200ms ease;
 }
 .kairos-nav-item[data-active='true'] { color: var(--text); }
-.kairos-nav-item:active { transform: scale(.94); }
+.kairos-nav-item:is(:active, [data-pressed]) { transform: scale(.94); }
 .kairos-nav-item:focus-visible { outline: 2px solid var(--accent-fg); outline-offset: -2px; }
 .kairos-nav-icon {
   position: relative;
@@ -1058,7 +1057,7 @@ button.rail-row:active {
   .assistant-example:hover { color:var(--text);border-color:color-mix(in srgb,var(--accent-fg) 42%,var(--border));background:color-mix(in srgb,var(--accent) 9%,var(--surface-2)); }
 }
 .btn-royal,.btn-ghost-luxury,.assistant-example,.segmented>button,.section-header__action button { transition-timing-function:var(--ease-out); }
-.btn-royal:active,.btn-ghost-luxury:active { transform:scale(.975); }
+.btn-royal:is(:active, [data-pressed]),.btn-ghost-luxury:is(:active, [data-pressed]) { transform:scale(.975); }
 .section-header--page { padding-block:.15rem .35rem; }
 .section-header__title { text-wrap:pretty; }
 .luxury-input:focus-visible { border-color:var(--accent-fg);box-shadow:0 0 0 3px var(--accent-soft); }
@@ -1193,7 +1192,7 @@ button.rail-row::after, .assistant-example::after, .segmented > button::after {
   box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 0 0 1px color-mix(in srgb,var(--accent-fg) 16%,transparent),0 6px 16px -10px var(--accent-glow);
 }
 .kairos-nav-item:hover .kairos-nav-icon { transform:translateY(-1px); }
-.kairos-nav-item:active .kairos-nav-icon { transform:translateY(0) scale(.94); }
+.kairos-nav-item:is(:active, [data-pressed]) .kairos-nav-icon { transform:translateY(0) scale(.94); }
 
 /* Inputs feel responsive without changing their geometry. */
 .luxury-input, input:not([type='checkbox']):not([type='radio']):not([type='range']), textarea, select {
@@ -1222,7 +1221,7 @@ button.rail-row::after, .assistant-example::after, .segmented > button::after {
 }
 @media (prefers-reduced-motion:reduce) {
   *,*::before,*::after { scroll-behavior:auto !important; animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }
-  button:not(:disabled):active, [role='button']:not([aria-disabled='true']):active { transform:none; }
+  button:not(:disabled):is(:active, [data-pressed]), [role='button']:not([aria-disabled='true']):is(:active, [data-pressed]) { transform:none; }
 }
 
 /* Companion Studio — a compact, real feature inspired by the user's neon
@@ -1295,7 +1294,7 @@ button.rail-row::after, .assistant-example::after, .segmented > button::after {
   box-shadow:0 0 0 6px hsl(326 100% 60% / .13),0 0 30px -7px #ff35c9;
   transition:transform 150ms ease,box-shadow 180ms ease;
 }
-.companion-studio__tap:active { transform:scale(.88); }
+.companion-studio__tap:is(:active, [data-pressed]) { transform:scale(.88); }
 .companion-studio[data-animation='dance'] .companion-studio__tap { animation:companion-tap-pulse 550ms ease-in-out infinite alternate; }
 .companion-studio[data-animation='dance'] .companion-studio__art::after {
   content:'♥   ✦   ♥';z-index:7;inset:auto auto 29% 50%;width:max-content;height:auto;

@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { memo, useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { MoreHorizontal, Sliders } from '@/components/ui/icons';
 import type { NavTab } from '@/types/domain';
 import { applySectionAppearance } from '@/lib/sections';
@@ -22,6 +22,9 @@ import { updateSettings } from '@/lib/db';
 import { SIGNATURE_HUES } from '@/lib/sectionSignature';
 import { LivingBackdrop } from './LivingBackdrop';
 import { installAmbientRest, wakeAmbient } from '@/lib/ambientRest';
+import { noteRoomScroll } from '@/lib/roomScroll';
+import { sheetHost } from '@/lib/sheetHost';
+import { installPressFeedback } from '@/lib/pressFeedback';
 import { DESTINATIONS } from './destinations';
 
 
@@ -47,27 +50,23 @@ function ShellToasts({ onDismiss }: { onDismiss: (id: string) => void }) {
 const QuietBackdrop = memo(LivingBackdrop);
 const QuietWidgetSync = memo(WidgetSync);
 
-/** Where each room was scrolled to, so coming back lands where you left (R24). */
-const roomScroll = new Map<NavTab, number>();
+type MoreSheet = 'closed' | 'open' | 'closing';
+const closeMoreSheet = (current: MoreSheet): MoreSheet => (current === 'open' ? 'closing' : current);
+const endMoreExit = (current: MoreSheet): MoreSheet => (current === 'closing' ? 'closed' : current);
 
-/** Records the scroll of the room being left, synchronously when the active room changes. */
+/**
+ * Records the scroll of the room on screen at the moment a switch is requested
+ * (the store notifies synchronously, inside the tap). The room that is entered
+ * restores its own position when it is revealed (RoomHost, lib/roomScroll).
+ */
 function trackRoomScroll(stores: AppStores, node: HTMLElement): () => void {
   let previous = stores.nav.get().tab;
   return stores.nav.subscribe(() => {
     const next = stores.nav.get().tab;
     if (next === previous) return;
-    roomScroll.set(previous, node.scrollTop);
+    noteRoomScroll(node.scrollTop);
     previous = next;
   });
-}
-
-/** Puts the entered room where it was left (the top for a first visit), before the first paint. */
-function restoreRoomScroll(node: HTMLElement, tab: NavTab): void {
-  const top = roomScroll.get(tab) ?? 0;
-  // 'instant', not 'auto': the scroller has scroll-behavior: smooth, and 'auto'
-  // would follow it — the old reset visibly scrolled every room on arrival.
-  if (typeof node.scrollTo === 'function') node.scrollTo({ top, behavior: 'instant' });
-  else node.scrollTop = top;
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -77,7 +76,16 @@ export function AppShell({ children }: { children: ReactNode }) {
   const settings = useSettings();
   const searchOpen = useSearchOpen();
   const focusRunning = useFocusSelector(selectRunning);
-  const [moreOpen, setMoreOpen] = useState(false);
+  // «بیشتر»: 'closing' keeps the sheet in the page for its short exit, inert and
+  // hidden from assistive tech from the first frame (motion-engine.css).
+  const [moreSheet, setMoreSheet] = useState<MoreSheet>('closed');
+  const moreOpen = moreSheet === 'open';
+  useEffect(() => {
+    if (moreSheet !== 'closing') return undefined;
+    // The exit is 160 ms; without animation events (reduced motion, tests) this ends it.
+    const timer = window.setTimeout(() => setMoreSheet(endMoreExit), 320);
+    return () => window.clearTimeout(timer);
+  }, [moreSheet]);
   const [editingNav, setEditingNav] = useState(false);
   const [draftShortcuts, setDraftShortcuts] = useState<ShortcutTab[]>(() => normalizeShortcuts(settings.navShortcuts));
   const [savingNav, setSavingNav] = useState(false);
@@ -103,7 +111,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [activeTab, settings.accentColor, settings.backgroundId, effectiveMotion]);
 
   const handleNav = (tab: NavTab) => {
-    setMoreOpen(false);
+    // Choosing a room closes «بیشتر» at once: the room's arrival carries the
+    // continuity, and nothing should stand between the tap and the room.
+    setMoreSheet('closed');
     setEditingNav(false);
     if (tab === activeTab) {
       // Tapping the room you are in takes you back to its top (the platform convention).
@@ -134,7 +144,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     let remove: (() => void) | undefined;
     void setupAndroidBackButton(() => {
       if (moreOpenRef.current) {
-        setMoreOpen(false);
+        setMoreSheet(closeMoreSheet);
         setEditingNav(false);
         return true;
       }
@@ -153,9 +163,16 @@ export function AppShell({ children }: { children: ReactNode }) {
     };
   }, [stores, setActiveTab]);
 
+  // Sheets opened from a room render in the sheet host, in the active room's hue.
+  useEffect(() => {
+    sheetHost().dataset.sig = activeTab;
+  }, [activeTab]);
+
   // Ambient loops rest while nobody touches the phone (lib/ambientRest). A room
   // change counts as activity even without a touch (a widget or notification link).
   useEffect(() => installAmbientRest(), []);
+  // Presses answer in the same frame, before the browser decides it is a tap (lib/pressFeedback).
+  useEffect(() => installPressFeedback(), []);
   useEffect(() => { wakeAmbient(); }, [activeTab]);
 
   useEffect(() => {
@@ -168,7 +185,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
-        setMoreOpen(false);
+        setMoreSheet(closeMoreSheet);
         setEditingNav(false);
         return;
       }
@@ -215,7 +232,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   useRoomLink(DOCK_LINKS, () => {
     setDraftShortcuts(normalizeShortcuts(settings.navShortcuts));
     setEditingNav(true);
-    setMoreOpen(true);
+    setMoreSheet('open');
   });
   const primaryTabs = DESTINATIONS.filter((item) => item.id === 'dashboard');
   for (const id of shortcuts.slice(0, 2)) {
@@ -230,15 +247,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   const activeLabel = DESTINATIONS.find((item) => item.id === activeTab)?.label ?? '';
 
   // The shell scrolls its <main>, not the document. Rooms stay mounted (RoomHost),
-  // so each room keeps its own scroll position: the one you leave is recorded at
-  // the moment of the switch (the store notifies synchronously, before React
-  // hides the room), the one you enter is restored before the first paint. A room
-  // you have not visited yet starts at the top.
+  // so each room keeps its own scroll position: recorded while you scroll and at
+  // the moment of a switch, restored by the room itself when it is revealed —
+  // after the tap has painted, before the room's first frame (lib/roomScroll).
   const scrollRef = useRef<HTMLElement | null>(null);
-  useLayoutEffect(() => {
-    const node = scrollRef.current;
-    if (node) restoreRoomScroll(node, activeTab);
-  }, [activeTab]);
 
   // The top bar tucks itself away while reading downward and returns on the way
   // back up. The decision is pure and returns the previous object whenever
@@ -257,6 +269,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     if (!node) return;
 
     const onScroll = () => {
+      noteRoomScroll(node.scrollTop);
       setChrome((prev) => resolveScrollChrome(prev, node.scrollTop));
       // Reading progress is a CSS variable on the bar: no React render per frame.
       const room = node.scrollHeight - node.clientHeight;
@@ -296,6 +309,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           inert={chrome.hidden}
         >
         <header
+          data-sig={activeTab}
           className="shell-header app-safe-header flex min-h-0 items-center justify-between gap-2 border-b border-[var(--border)] px-4 pb-3"
           style={{
             backgroundColor: 'color-mix(in srgb, var(--bg) 84%, transparent)',
@@ -385,7 +399,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           aria-label="ناوبری اصلی"
           className="app-safe-tabbar app-safe-x pointer-events-none fixed inset-x-0 bottom-0 z-40 mx-auto w-full max-w-[480px] px-2"
         >
-          <div className="kairos-nav-dock pointer-events-auto grid grid-cols-5 items-stretch" style={{ '--nav-index': navIndex } as CSSProperties}>
+          <div className="kairos-nav-dock pointer-events-auto grid grid-cols-5 items-stretch" data-sig={activeTab} style={{ '--nav-index': navIndex } as CSSProperties}>
             <span className="kairos-nav-glider" aria-hidden="true" />
             {primaryTabs.map((item) => {
               const Icon = item.icon;
@@ -413,7 +427,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               type="button"
               onClick={() => {
                 void triggerHaptic('light', settings.hapticsEnabled);
-                setMoreOpen(true);
+                setMoreSheet('open');
               }}
               aria-expanded={moreOpen}
               aria-current={isSecondaryActive ? 'page' : undefined}
@@ -429,20 +443,26 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </nav>
 
-        {moreOpen && (
-          <div className="fixed inset-0 z-50 flex items-end justify-center">
+        {moreSheet !== 'closed' && (
+          <div
+            className={`shell-more fixed inset-0 z-50 flex items-end justify-center${moreOpen ? '' : ' is-closing'}`}
+            onAnimationEnd={(event) => {
+              if (!moreOpen && event.target === event.currentTarget.lastElementChild) setMoreSheet(endMoreExit);
+            }}
+            {...(moreOpen ? {} : { inert: true, 'aria-hidden': true })}
+          >
             <button
               type="button"
               aria-label="بستن فهرست"
-              onClick={() => { setMoreOpen(false); setEditingNav(false); }}
-              className="absolute inset-0 bg-black/60"
+              onClick={() => { setMoreSheet(closeMoreSheet); setEditingNav(false); }}
+              className="shell-more__scrim absolute inset-0 bg-black/60"
             />
             <div
-              ref={moreDialogRef}
+              ref={moreOpen ? moreDialogRef : undefined}
               role="dialog"
               aria-modal="true"
               aria-label="بخش‌های دیگر"
-              className="app-safe-bottom-sheet relative w-full max-w-[480px] px-3"
+              className="shell-more__panel app-safe-bottom-sheet relative w-full max-w-[480px] px-3"
             >
               <div className="luxury-glass-sheet max-h-[80dvh] overflow-y-auto p-2">
                 <div className="flex items-center justify-between gap-2 px-3 py-3">

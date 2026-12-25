@@ -99,5 +99,39 @@ describe('living shell in the app', () => {
     expect(dock?.style.getPropertyValue('--nav-index')).toBe('4');
     expect(within(nav).getByRole('button', { name: 'بیشتر' })).toHaveAttribute('aria-current', 'page');
     expect(within(nav).getByRole('button', { name: 'دستیار' })).not.toHaveAttribute('aria-current');
+    // Choosing a room closes «بیشتر» at once (no exit standing between the tap and the room).
+    expect(document.querySelector('.shell-more')).toBeNull();
+
+    // R25: the signature hue is scoped, never set on <html>. The shell surfaces
+    // that show the active room carry its hue; each room frame keeps its own.
+    expect(backdrop).toHaveAttribute('data-sig', 'calendar');
+    expect(document.querySelector('.shell-header')).toHaveAttribute('data-sig', 'calendar');
+    expect(dock).toHaveAttribute('data-sig', 'calendar');
+    expect(document.getElementById('kairos-sheet-host')).toHaveAttribute('data-sig', 'calendar');
+    expect(document.querySelector('.room-frame[data-motion-section="assistant"]')).toHaveAttribute('data-sig', 'assistant');
+    expect(document.querySelector('.room-frame[data-motion-section="calendar"]')).toHaveAttribute('data-sig', 'calendar');
+    expect(document.documentElement.style.getPropertyValue('--sig-h')).toBe('');
+  }, 60_000);
+
+  it('lets «بیشتر» fall away when dismissed, inert from its first frame', async () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole('status', { name: /kairos/i }));
+    await completeFirstRun();
+    const nav = screen.getByRole('navigation', { name: 'ناوبری اصلی' });
+    fireEvent.click(within(nav).getByRole('button', { name: 'بیشتر' }));
+    await screen.findByRole('dialog', { name: 'بخش‌های دیگر' });
+    fireEvent.click(screen.getByRole('button', { name: 'بستن فهرست' }));
+    // Leaving: still drawn for its short exit, but out of reach and out of the accessibility tree.
+    const leaving = document.querySelector<HTMLElement>('.shell-more');
+    expect(leaving).toHaveClass('is-closing');
+    expect(leaving).toHaveAttribute('inert');
+    expect(leaving).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.queryByRole('dialog', { name: 'بخش‌های دیگر' })).not.toBeInTheDocument();
+    // Without animation events (reduced motion, this test) a timer ends the exit.
+    await waitFor(() => expect(document.querySelector('.shell-more')).toBeNull());
+    // Opening again during an exit brings it straight back.
+    fireEvent.click(within(nav).getByRole('button', { name: 'بیشتر' }));
+    expect(await screen.findByRole('dialog', { name: 'بخش‌های دیگر' })).toBeInTheDocument();
+    expect(document.querySelector('.shell-more')).not.toHaveClass('is-closing');
   }, 60_000);
 });

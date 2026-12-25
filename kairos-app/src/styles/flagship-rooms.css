@@ -452,7 +452,7 @@
   text-align: start;
   transition: border-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
 }
-.hs-tile:active { transform: scale(.985); }
+.hs-tile:is(:active, [data-pressed]) { transform: scale(.985); }
 .hs-tile__icon { grid-area: icon; color: var(--accent-fg); }
 .hs-tile__label { grid-area: label; font-size: .75rem; font-weight: 600; }
 .hs-tile__value { grid-area: value; margin-top: .2rem; font-family: var(--font-numeric), var(--font-persian); font-size: 1rem; font-weight: 700; color: var(--text); }

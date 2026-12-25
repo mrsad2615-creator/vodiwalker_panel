@@ -23,6 +23,7 @@ import '@/styles/living-shell.css';
 import '@/styles/flagship-rooms.css';
 import '@/styles/section-scenes.css';
 import '@/styles/field-stages.css';
+import '@/styles/motion-engine.css';
 // Last on purpose: the type floor wins over every size it replaces (R24).
 import '@/styles/readability.css';
 import { startSafeAreaSync } from '@/lib/safeArea';

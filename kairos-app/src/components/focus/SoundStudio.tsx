@@ -104,6 +104,7 @@ export function SoundStudio() {
   const visualCanvasRef = useRef<HTMLCanvasElement>(null);
   const visualEnergyRef = useRef(0);
   const visualSpectrumRef = useRef<number[]>(Array(36).fill(0));
+  const auroraEnergyRef = useRef(0);
   const [sleepMinutes, setSleepMinutes] = useState(0);
   const [sleepLeft, setSleepLeft] = useState(0);
 
@@ -223,6 +224,15 @@ export function SoundStudio() {
 
   // A dense cinematic aurora field: broad volumetric curtains, layered colour
   // blooms and airborne motes follow live energy and frequency-band movement.
+  //
+  // R25: the field animates only while it has something to follow. Each frame
+  // costs five blurred curtains and 34 glowing motes; without sound its drift
+  // (a minute-long period) is imperceptible, so once the energy has settled the
+  // last frame simply stays on the canvas, and off screen nothing is drawn.
+  // Before, it repainted at 36 fps whenever the Focus room was open — on a
+  // software-rendered WebView each of those frames held the GPU for about a
+  // second and delayed every tap made while leaving the room.
+  const visualPalette = paletteForMix(mix);
   useEffect(() => {
     const canvas = visualCanvasRef.current;
     if (!canvas) return;
@@ -231,29 +241,40 @@ export function SoundStudio() {
     let frame = 0;
     let width = 1;
     let height = 1;
-    let energy = 0;
     let lastPaint = 0;
+    let onScreen = true;
+    // The bitmap needs a paint: first run, a real size change (which clears
+    // it) or a new palette (the effect re-runs). Observers report the initial
+    // size and visibility too; neither may trigger a second, identical paint.
+    let dirty = true;
     const resize = () => {
       const rect = canvas.getBoundingClientRect();
       const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       width = Math.max(1, rect.width);
       height = Math.max(1, rect.height);
-      canvas.width = Math.round(width * dpr);
-      canvas.height = Math.round(height * dpr);
+      const pixelWidth = Math.round(width * dpr);
+      const pixelHeight = Math.round(height * dpr);
+      if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
+        canvas.width = pixelWidth;
+        canvas.height = pixelHeight;
+        dirty = true;
+      }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (dirty) kick();
     };
-    resize();
-    const observer = new ResizeObserver(resize);
-    observer.observe(canvas);
     const draw = (time: number) => {
+      frame = 0;
       if (time - lastPaint < 1000 / 36) { frame = window.requestAnimationFrame(draw); return; }
       lastPaint = time;
+      dirty = false;
       const target = playing ? visualEnergyRef.current : 0;
+      let energy = auroraEnergyRef.current;
       energy += (target - energy) * (target > energy ? 0.16 : 0.035);
+      auroraEnergyRef.current = energy;
       const t = time * 0.00015;
       ctx.clearRect(0, 0, width, height);
       ctx.globalCompositeOperation = 'screen';
-      const palette = AURORA_PALETTES[canvas.dataset.palette ?? 'forest'];
+      const palette = AURORA_PALETTES[visualPalette] ?? AURORA_PALETTES.forest;
       const wash = ctx.createRadialGradient(width * (0.48 + Math.sin(t) * 0.06), height * 0.5, 2, width * 0.5, height * 0.55, width * 0.7);
       wash.addColorStop(0, `rgba(${palette.wash.join(',')},${0.18 + energy * 0.15})`);
       wash.addColorStop(0.48, 'rgba(82,54,112,.10)');
@@ -320,11 +341,27 @@ export function SoundStudio() {
       }
       ctx.shadowBlur = 0;
       ctx.globalCompositeOperation = 'source-over';
-      frame = window.requestAnimationFrame(draw);
+      if (onScreen && (playing || energy > 0.004)) frame = window.requestAnimationFrame(draw);
     };
-    frame = window.requestAnimationFrame(draw);
-    return () => { window.cancelAnimationFrame(frame); observer.disconnect(); };
-  }, [playing]);
+    function kick() {
+      if (!frame) frame = window.requestAnimationFrame(draw);
+    }
+    resize();
+    const observer = new ResizeObserver(resize);
+    observer.observe(canvas);
+    const visibility = typeof IntersectionObserver === 'function'
+      ? new IntersectionObserver((entries) => {
+          onScreen = entries.some((entry) => entry.isIntersecting);
+          if (onScreen && (dirty || playing || auroraEnergyRef.current > 0.004)) kick();
+        })
+      : null;
+    visibility?.observe(canvas);
+    return () => {
+      if (frame) window.cancelAnimationFrame(frame);
+      observer.disconnect();
+      visibility?.disconnect();
+    };
+  }, [playing, visualPalette]);
 
   // ── sleep timer ───────────────────────────────────────────────────────────
   useEffect(() => {
@@ -446,10 +483,10 @@ export function SoundStudio() {
             {layerCount > 0 && <button type="button" className="sound-console__clear" onClick={clearAll}>پاک‌سازی</button>}
           </div>
         </div>
-        <div ref={visualRef} data-palette={paletteForMix(mix)} className="sound-console__visual soundscape-visual" aria-hidden="true">
+        <div ref={visualRef} data-palette={visualPalette} className="sound-console__visual soundscape-visual" aria-hidden="true">
           <div className="soundscape-visual__aurora soundscape-visual__aurora--mint" /><div className="soundscape-visual__aurora soundscape-visual__aurora--violet" />
           <div className="soundscape-visual__meta"><span>{playing ? 'SOUND IN MOTION / LIVE' : 'SOUND IN MOTION / READY'}</span><i>{String(layerCount).padStart(2,'0')} LAYERS</i></div>
-          <canvas ref={visualCanvasRef} data-palette={paletteForMix(mix)} className="soundscape-visual__field" aria-hidden="true" />
+          <canvas ref={visualCanvasRef} data-palette={visualPalette} className="soundscape-visual__field" aria-hidden="true" />
           <div className="soundscape-visual__grain" />
           <div className="soundscape-visual__foot"><span>AMBIENT · LIVE RESPONSE</span></div>
         </div>

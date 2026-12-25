@@ -27,8 +27,17 @@
   initial-value: oklch(0.44 0.085 292);
 }
 
-:root {
-  --sig-h: 292;
+/* Signature scopes (R25). Each scope owns its hue and derives its colours from
+   it. Rooms (.room-frame) carry their own static hue; the shell surfaces that
+   follow the active room (backdrop, header, dock, sheet host) carry the active
+   one. Before R25 the hue lived on :root and changed with every navigation:
+   an inherited custom property on the root re-styled every element on the page,
+   and :root also *transitioned* the registered colours for 720 ms — a full
+   style recalculation on every frame of every room switch (measured: four
+   recalcs of ~1,900 elements per switch). Now a switch re-styles only the few
+   shell elements whose hue actually changes. */
+:root,
+[data-sig] {
   --sig: oklch(0.74 0.125 var(--sig-h));
   --sig-ink: oklch(0.86 0.07 var(--sig-h));
   --sig-deep: oklch(0.44 0.085 var(--sig-h));
@@ -39,25 +48,41 @@
   --sig-mix: color-mix(in oklab, var(--sig) 55%, var(--accent-fg));
 }
 
-:root[data-section='dashboard'] { --sig-h: 292; }
-:root[data-section='assistant'] { --sig-h: 318; }
-:root[data-section='analytics'] { --sig-h: 345; }
-:root[data-section='motivation'] { --sig-h: 18; }
-:root[data-section='tasks'] { --sig-h: 45; }
-:root[data-section='calendar'] { --sig-h: 85; }
-:root[data-section='habits'] { --sig-h: 150; }
-:root[data-section='planner'] { --sig-h: 180; }
-:root[data-section='projects'] { --sig-h: 205; }
-:root[data-section='settings'] { --sig-h: 225; }
-:root[data-section='focus'] { --sig-h: 245; }
-:root[data-section='knowledge'] { --sig-h: 268; }
+:root { --sig-h: 292; }
+[data-sig='dashboard'] { --sig-h: 292; }
+[data-sig='assistant'] { --sig-h: 318; }
+[data-sig='analytics'] { --sig-h: 345; }
+[data-sig='motivation'] { --sig-h: 18; }
+[data-sig='tasks'] { --sig-h: 45; }
+[data-sig='calendar'] { --sig-h: 85; }
+[data-sig='habits'] { --sig-h: 150; }
+[data-sig='planner'] { --sig-h: 180; }
+[data-sig='projects'] { --sig-h: 205; }
+[data-sig='settings'] { --sig-h: 225; }
+[data-sig='focus'] { --sig-h: 245; }
+[data-sig='knowledge'] { --sig-h: 268; }
 
 /* Crossing rooms morphs the colour instead of snapping it (OKLab interpolation
-   of the registered colours, so no rainbow detour through unrelated hues). */
+   of the registered colours, so no rainbow detour through unrelated hues) —
+   only where the active room's colour is actually painted: the backdrop (a
+   handful of layers) and the few glows of the header and the dock. The
+   header and the dock themselves take the new hue at once (one style pass of
+   their small subtrees); the painted leaves then glide to it, so each frame of
+   the morph re-styles a few elements, not the shell. A room's own content
+   never changes hue, so a switch never re-styles it. */
 @media (prefers-reduced-motion: no-preference) {
-  :root:not([data-motion='standard']) {
+  :root:not([data-motion='standard']) .living-backdrop[data-sig],
+  :root:not([data-motion='standard']) .shell-header::after,
+  :root:not([data-motion='standard']) .shell-scroll-progress,
+  :root:not([data-motion='standard']) .kairos-nav-dock::before,
+  :root:not([data-motion='standard']) .kairos-nav-glider::after {
     transition: --sig 720ms cubic-bezier(0.22, 1, 0.36, 1), --sig-ink 720ms cubic-bezier(0.22, 1, 0.36, 1), --sig-deep 720ms cubic-bezier(0.22, 1, 0.36, 1);
   }
+}
+/* Derived glows follow the gliding colour on the leaves that paint them. */
+.shell-scroll-progress,
+.kairos-nav-glider::after {
+  --sig-glow: color-mix(in oklab, var(--sig) 34%, transparent);
 }
 
 /* ---------------------------------------------------------------------------

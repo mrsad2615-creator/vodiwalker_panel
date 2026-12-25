@@ -23,6 +23,7 @@ import { getTodayKey } from '@/lib/date';
 import { requestRoomLink } from '@/lib/roomLinks';
 import { applyAppearance, cacheAppearance, normalizeAppearance } from '@/lib/theme';
 import { initialNavState, navigate, type NavState } from '@/lib/roomCache';
+import { deviceTier, keepAliveFor } from '@/lib/deviceTier';
 import { createStore, useStore, useStoreSelector, type Store } from './store';
 import { useEffectiveMotion } from '@/lib/useEffectiveMotion';
 import { createId } from '@/lib/format';
@@ -200,7 +201,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const setToasts = stores.toasts.set;
   const setSearchOpen = useCallback((open: boolean) => stores.searchOpen.set(open), [stores]);
   const setTaskModal = stores.taskModal.set;
-  const setActiveTab = useCallback((tab: NavTab) => stores.nav.set((state) => navigate(state, tab)), [stores]);
+  // How many rooms stay alive depends on the device's memory (lib/deviceTier).
+  // The host renders the list deferred, so the room that makes way is
+  // unmounted in the room switch's own render, never inside the tap.
+  const setActiveTab = useCallback((tab: NavTab) => stores.nav.set((state) => navigate(state, tab, keepAliveFor(deviceTier()))), [stores]);
 
   const settings = useSettings();
   const allTasks = useTasks();

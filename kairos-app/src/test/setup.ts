@@ -3,6 +3,8 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup, configure } from '@testing-library/react';
 import { afterEach } from 'vitest';
 import { resetLiveTablesForTests } from '@/lib/liveTable';
+import { resetRoomScrollForTests } from '@/lib/roomScroll';
+import { resetRoomPrefetchForTests } from '@/lib/roomPrefetch';
 
 // Every room is a lazy chunk (components/layout/RoomHost), and the assistant has
 // its own since R24: the first visit in a test imports and transforms the module,
@@ -16,7 +18,18 @@ configure({ asyncUtilTimeout: 5000 });
 afterEach(() => {
   cleanup();
   resetLiveTablesForTests();
+  // Per-room scroll positions and the learnt navigation graph live in modules (R25).
+  resetRoomScrollForTests();
+  resetRoomPrefetchForTests();
 });
+
+// The device the app tests model: a typical capable phone (lib/deviceTier reads
+// these; jsdom reports the CI machine's cores and no memory). Tests of the
+// device tiers pass their own signals.
+if (typeof navigator !== 'undefined') {
+  Object.defineProperty(navigator, 'deviceMemory', { configurable: true, value: 8 });
+  Object.defineProperty(navigator, 'hardwareConcurrency', { configurable: true, value: 8 });
+}
 
 // Mock scrollTo and matchMedia for JSDOM
 if (typeof window !== 'undefined') {

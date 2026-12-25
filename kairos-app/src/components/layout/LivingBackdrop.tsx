@@ -32,7 +32,7 @@ const serverVisible = () => true;
 export function LivingBackdrop({ section }: { section: NavTab }) {
   const live = useSyncExternalStore(subscribeVisibility, readVisible, serverVisible);
   return (
-    <div className="living-backdrop" data-live={live ? 'true' : 'false'} data-backdrop-section={section} aria-hidden="true">
+    <div className="living-backdrop" data-live={live ? 'true' : 'false'} data-backdrop-section={section} data-sig={section} aria-hidden="true">
       <span className="living-backdrop__aurora living-backdrop__aurora--sig" />
       <span className="living-backdrop__aurora living-backdrop__aurora--accent" />
       <span className="living-backdrop__aurora living-backdrop__aurora--deep" />

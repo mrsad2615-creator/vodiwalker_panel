@@ -68,3 +68,21 @@ export function navigate(state: NavState, requested: NavTab, limit = ROOM_KEEP_A
   const cache = visitRoom(state, tab, limit);
   return { tab, alive: cache.alive, recency: cache.recency };
 }
+
+/**
+ * Pure: mounts `room` in advance (R25 warm-up) without visiting it. A prepared
+ * room is added only into a free slot — it never evicts a visited room — and
+ * goes to the front of the recency order, so it is the first to leave if the
+ * user never opens it.
+ */
+export function prepareRoom(state: NavState, requested: NavTab, limit = ROOM_KEEP_ALIVE): NavState {
+  const room = knownRoom(String(requested));
+  if (state.alive.includes(room) || state.alive.length >= Math.max(1, Math.floor(limit))) return state;
+  return { tab: state.tab, alive: [...state.alive, room], recency: [room, ...state.recency] };
+}
+
+/** Pure: unmounts a room that was prepared but not opened (never the current room or a pinned one). */
+export function dropRoom(state: NavState, room: NavTab, pinned: readonly NavTab[] = PINNED_ROOMS): NavState {
+  if (room === state.tab || pinned.includes(room) || !state.alive.includes(room)) return state;
+  return { tab: state.tab, alive: state.alive.filter((item) => item !== room), recency: state.recency.filter((item) => item !== room) };
+}

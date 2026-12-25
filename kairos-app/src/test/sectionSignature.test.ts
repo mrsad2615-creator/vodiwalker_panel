@@ -43,9 +43,28 @@ describe('section signature hues', () => {
 
   it('mirrors the TypeScript table in signature.css', () => {
     const css = Object.fromEntries(
-      [...SIGNATURE_CSS.matchAll(/:root\[data-section='([a-z]+)'\]\s*\{\s*--sig-h:\s*(\d+);\s*\}/g)].map((match) => [match[1], Number(match[2])])
+      [...SIGNATURE_CSS.matchAll(/\[data-sig='([a-z]+)'\]\s*\{\s*--sig-h:\s*(\d+);\s*\}/g)].map((match) => [match[1], Number(match[2])])
     );
     expect(css).toEqual(SIGNATURE_HUES);
+  });
+
+  /**
+   * R25: the hue changed on <html> with every room switch, and :root
+   * transitioned it — every element of the page was re-styled on every frame
+   * of every switch. The hue is scoped to the room frames and to the few shell
+   * surfaces that follow the active room; the root keeps a static default.
+   */
+  it('never keys the signature on the root, and animates it only on the shell surfaces', () => {
+    const all = readdirSync(STYLES).filter((file) => file.endsWith('.css')).map(read).join('\n');
+    // <html data-section> is a marker only: no rule may key on it.
+    expect(all).not.toMatch(/\[data-section[\]=~|^$*]/);
+    for (const { selector, body } of rules(all)) {
+      if (!/transition[^;]*--sig/.test(body)) continue;
+      expect(selector, selector).not.toMatch(/^:root\s*$/);
+      expect(selector, selector).toMatch(/\[data-sig\]/);
+    }
+    // Every scope recomputes its own colours from its own hue (registered colours compute where declared).
+    expect(SIGNATURE_CSS).toMatch(/:root,\s*\[data-sig\]\s*\{[^}]*--sig:/);
   });
 
   it('keeps the signature ink (the only signature text: eyebrows) far above AA on the canvas', () => {

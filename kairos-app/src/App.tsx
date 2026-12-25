@@ -1,30 +1,16 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
-import { AnimatePresence } from 'framer-motion';
 import { MotionProvider } from '@/components/motion/MotionProvider';
-import { normalizeMotionSection, SectionRouteMotion } from '@/components/motion/SectionMotion';
-import { AppProvider, useApp } from '@/context/AppContext';
+import { AppProvider, useAppReady, useTaskModalState } from '@/context/AppContext';
+import { useSettings } from '@/lib/queries';
 import { AppShell } from '@/components/layout/AppShell';
+import { RoomHost } from '@/components/layout/RoomHost';
 import { LaunchScreen } from '@/components/ui/LaunchScreen';
 import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
 import { IconContext } from '@/components/ui/icons';
 import { SampleSetup } from '@/components/settings/SampleSetup';
 
-// Keep the startup graph small; warm the initial destination while the splash is visible,
-// so the first useful screen is ready without making every feature a blocking dependency.
-const DashboardPage = lazy(() => import('@/features/dashboard/DashboardPage').then((module) => ({ default: module.DashboardPage })));
-const PlannerPage = lazy(() => import('@/features/planner/PlannerPage').then((module) => ({ default: module.PlannerPage })));
-const TasksPage = lazy(() => import('@/features/tasks/TasksPage').then((module) => ({ default: module.TasksPage })));
+// Rooms are lazy (components/layout/RoomHost); the task sheet too.
 const TaskModal = lazy(() => import('@/features/tasks/TaskModal').then((module) => ({ default: module.TaskModal })));
-const HabitsPage = lazy(() => import('@/features/habits/HabitsPage').then((module) => ({ default: module.HabitsPage })));
-const ProjectsPage = lazy(() => import('@/features/projects/ProjectsPage').then((module) => ({ default: module.ProjectsPage })));
-const CalendarPage = lazy(() => import('@/features/calendar/CalendarPage').then((module) => ({ default: module.CalendarPage })));
-const FocusPage = lazy(() => import('@/features/focus/FocusPage').then((module) => ({ default: module.FocusPage })));
-const AnalyticsPage = lazy(() => import('@/features/analytics/AnalyticsPage').then((module) => ({ default: module.AnalyticsPage })));
-const SettingsPage = lazy(() => import('@/features/settings/SettingsPage').then((module) => ({ default: module.SettingsPage })));
-const MotivationPage = lazy(() => import('@/features/motivation/MotivationPage').then((module) => ({ default: module.MotivationPage })));
-const KnowledgePage = lazy(() => import('@/features/knowledge/KnowledgePage').then((module) => ({ default: module.KnowledgePage })));
-// Warm the dashboard asynchronously during boot; module fetch overlaps with DB/fonts.
-void import('@/features/dashboard/DashboardPage');
 
 type SplashPhase = 'playing' | 'exiting' | 'done';
 
@@ -41,22 +27,6 @@ const LAUNCH = {
   /** Above this the app shows the recovery screen instead of an endless splash. */
   bootFailsafeMs: 4000,
 } as const;
-
-function RouteLoading() {
-  return (
-    <div role="status" aria-busy="true" aria-label="در حال آماده‌سازی بخش" className="space-y-3 py-2">
-      <span className="sr-only">در حال آماده‌سازی بخش…</span>
-      <div aria-hidden="true" className="space-y-3 motion-safe:animate-pulse">
-        <div className="h-3 w-24 rounded-full bg-[var(--surface-2)]" />
-        <div className="h-24 rounded-2xl border border-[var(--border)] bg-[var(--surface-1)]" />
-        <div className="grid grid-cols-2 gap-3">
-          <div className="h-20 rounded-2xl border border-[var(--border)] bg-[var(--surface-1)]" />
-          <div className="h-20 rounded-2xl border border-[var(--border)] bg-[var(--surface-1)]" />
-        </div>
-      </div>
-    </div>
-  );
-}
 
 function BootRecovery() {
   return (
@@ -77,8 +47,8 @@ function BootRecovery() {
 }
 
 function KairosRouter() {
-  const { ready, activeTab, settings, taskModal } = useApp();
-  const routeTab = normalizeMotionSection(String(activeTab));
+  const ready = useAppReady();
+  const settings = useSettings();
   const [phase, setPhase] = useState<SplashPhase>('playing');
   const [bootStalled, setBootStalled] = useState(false);
   const [fontsReady, setFontsReady] = useState(false);
@@ -182,29 +152,18 @@ function KairosRouter() {
       {shouldRenderApp && settings.sampleSetupComplete !== true && <SampleSetup />}
       {shouldRenderApp && settings.sampleSetupComplete === true && (
         <AppShell>
-          <AnimatePresence mode="sync" initial={false}>
-            <SectionRouteMotion key={routeTab} section={routeTab}>
-              <Suspense fallback={<RouteLoading />}>
-                {routeTab === 'dashboard' && <DashboardPage />}
-                {routeTab === 'planner' && <PlannerPage />}
-                {routeTab === 'tasks' && <TasksPage />}
-                {routeTab === 'habits' && <HabitsPage />}
-                {routeTab === 'projects' && <ProjectsPage />}
-                {routeTab === 'calendar' && <CalendarPage />}
-                {routeTab === 'focus' && <FocusPage />}
-                {routeTab === 'analytics' && <AnalyticsPage />}
-                {routeTab === 'settings' && <SettingsPage />}
-                {routeTab === 'motivation' && <MotivationPage />}
-                {routeTab === 'knowledge' && <KnowledgePage />}
-              </Suspense>
-            </SectionRouteMotion>
-          </AnimatePresence>
-
-          <Suspense fallback={null}>{taskModal.open && <TaskModal />}</Suspense>
+          <RoomHost />
+          <TaskSheetHost />
         </AppShell>
       )}
     </>
   );
+}
+
+/** Only this small host follows the task sheet's state, not the whole app. */
+function TaskSheetHost() {
+  const taskModal = useTaskModalState();
+  return <Suspense fallback={null}>{taskModal.open && <TaskModal />}</Suspense>;
 }
 
 /** Hoisted so icons never re-render from a fresh context object. */

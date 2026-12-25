@@ -13,6 +13,11 @@ import { useSceneLive } from '@/components/scenes/RoomScene';
 import { Check, Minus, Plus, RotateCcw, X } from '@/components/ui/icons';
 import { hueOf, oklchLinear, wrapHue } from '@/components/gl/palette';
 import { createHabitFieldRenderer, type BeadKind, type HabitFieldPalette, type HabitFieldRenderer } from '@/components/gl/habitFieldRenderer';
+import { acquireRenderer, afterNextPaint, releaseRenderer } from '@/components/gl/glKeeper';
+// One empty list for every render: a fresh [] default would rebuild the field
+// (and re-upload it to the GPU) on each render of a caller that passes no goals.
+const NO_GOALS: Goal[] = [];
+
 
 export { selectOrbitHabits, type HabitPulse } from '@/lib/habitField';
 
@@ -96,12 +101,13 @@ function EmptyHabitField() {
   );
 }
 
-function HabitFieldPanel({ habits, logs, goals = [], todayKey, accent, onSelect, onSetDay, onPickDate }: HabitConstellationProps) {
+function HabitFieldPanel({ habits, logs, goals = NO_GOALS, todayKey, accent, onSelect, onSetDay, onPickDate }: HabitConstellationProps) {
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const [range, setRange] = useState<HabitFieldRange>(readRange);
   const [pickedId, setSelectedId] = useState<string | null>(null);
   const [pickedDay, setSelectedDay] = useState<number | null>(null);
   const [glState, setGlState] = useState<'pending' | 'webgl' | 'svg'>('pending');
+  const [attached, setAttached] = useState(0);
   const [orbited, setOrbited] = useState(false);
   const [announcement, setAnnouncement] = useState('');
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -170,19 +176,33 @@ function HabitFieldPanel({ habits, logs, goals = [], todayKey, accent, onSelect,
     const canvas = canvasRef.current;
     if (!canvas) return undefined;
     let renderer: HabitFieldRenderer | null = null;
-    try {
-      renderer = createHabitFieldRenderer(canvas, { onLost: () => setGlState('svg'), onFrame: placeOverlays });
-    } catch {
-      renderer = null;
-    }
-    rendererRef.current = renderer;
-    const frame = requestAnimationFrame(() => setGlState(renderer ? 'webgl' : 'svg'));
-    const observer = typeof ResizeObserver !== 'undefined' && renderer ? new ResizeObserver(() => renderer?.resize()) : null;
-    observer?.observe(canvas);
+    let observer: ResizeObserver | null = null;
+    // Built after the room has painted (glKeeper.afterNextPaint): a tap paints at
+    // once. Handed back when the room was only hidden: no new context per visit.
+    const cancel = afterNextPaint(() => {
+      try {
+        renderer = acquireRenderer(canvas, () => createHabitFieldRenderer(canvas, { onLost: () => setGlState('svg'), onFrame: placeOverlays }));
+      } catch {
+        renderer = null;
+      }
+      rendererRef.current = renderer;
+      setGlState(renderer ? 'webgl' : 'svg');
+      // Every attach (first build or a room shown again) re-feeds the renderer below.
+      setAttached((count) => count + 1);
+      const attachedRenderer = renderer;
+      if (attachedRenderer && typeof ResizeObserver !== 'undefined') {
+        observer = new ResizeObserver((entries) => {
+          // The entry carries the new size: no layout read in the callback.
+          const box = entries[entries.length - 1]?.contentRect;
+          attachedRenderer.resize(box ? { width: box.width, height: box.height } : undefined);
+        });
+        observer.observe(canvas);
+      }
+    });
     return () => {
-      cancelAnimationFrame(frame);
+      cancel();
       observer?.disconnect();
-      renderer?.dispose();
+      releaseRenderer(canvas, renderer);
       rendererRef.current = null;
     };
   }, [placeOverlays]);
@@ -195,11 +215,11 @@ function HabitFieldPanel({ habits, logs, goals = [], todayKey, accent, onSelect,
 
   useEffect(() => {
     rendererRef.current?.setReducedMotion(reduced);
-  }, [reduced, glState]);
+  }, [reduced, glState, attached]);
 
   useEffect(() => {
     rendererRef.current?.setVisible(live);
-  }, [live, glState]);
+  }, [live, glState, attached]);
 
   useEffect(() => {
     const renderer = rendererRef.current;
@@ -223,7 +243,7 @@ function HabitFieldPanel({ habits, logs, goals = [], todayKey, accent, onSelect,
       palette,
     });
     placeOverlays();
-  }, [field, beadsMode, hue, coreShare, selected, selectedDay, palette, glState, placeOverlays]);
+  }, [field, beadsMode, hue, coreShare, selected, selectedDay, palette, glState, attached, placeOverlays]);
 
   // ── Selection ──────────────────────────────────────────────────────────
   const selectHabit = (id: string | null, dayIndex: number | null = null) => {

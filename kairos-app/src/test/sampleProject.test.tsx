@@ -46,6 +46,6 @@ describe('sample project', () => {
     expect(await db.projects.count()).toBe(0);
     fireEvent.click(within(confirm).getByRole('button', { name: 'تأیید پروژهٔ نمونه' }));
     await waitFor(async () => expect((await db.projects.get(SAMPLE_PROJECT_ID))?.sample).toBe(true));
-    await screen.findByText('نمونه · برنامه‌ریزی یک پروژه');
+    await screen.findByText('نمونه، برنامه‌ریزی یک پروژه');
   });
 });

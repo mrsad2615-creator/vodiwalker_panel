@@ -44,7 +44,8 @@ import {
 import { isNativeAndroid, triggerHaptic } from '@/lib/native';
 import { requestRoomLink, ROOM_LINK_TAB, useRoomLink, type RoomLink } from '@/lib/roomLinks';
 import { ReminderCenter } from '@/features/reminders/ReminderCenter';
-import { useApp } from '@/context/AppContext';
+import { useAppActions, useAppStores, useFocusSelector } from '@/context/AppContext';
+import { useSettings } from '@/lib/queries';
 import { FlagshipHero } from '@/components/ui/FlagshipHero';
 import { sectionEyebrow } from '@/lib/sections';
 import { KairosLogoMark } from '@/components/ui/KairosMark';
@@ -111,7 +112,10 @@ const fa = (value: number) => value.toLocaleString('fa-IR');
  * the dock, the home layout) are not repeated here: the search routes to them.
  */
 export function SettingsPage() {
-  const { settings, pushToast, focus, setFocusLinkedTask, setActiveTab } = useApp();
+  const settings = useSettings();
+  const { pushToast, setFocusLinkedTask, setActiveTab } = useAppActions();
+  const appStores = useAppStores();
+  const focusLocked = useFocusSelector(hasProgress);
   const [settingsQuery, setSettingsQuery] = useState('');
   const [openCategories, setOpenCategories] = useState<ReadonlySet<SettingsCategoryId>>(() => new Set());
   const [permState, setPermState] = useState<NotificationPermissionState | null>(null);
@@ -238,7 +242,7 @@ export function SettingsPage() {
 
   // ---------------------------------------------------------------- wipe
   const handleWipe = async () => {
-    if (wiping || hasProgress(focus)) return;
+    if (wiping || hasProgress(appStores.focus.get())) return;
     setWiping(true);
     try {
       await clearAllUserData();
@@ -319,7 +323,6 @@ export function SettingsPage() {
   const native = isNativeAndroid();
   const total = ledgerTotal(counts);
   const backupAge = describeBackupAge(settings.lastBackupAt, total > 0);
-  const focusLocked = hasProgress(focus);
   const initial = (displayName.trim() || settings.displayName || 'K').charAt(0);
   const settingsResults = searchSettings(settingsQuery, { native });
   const permission = permState ? PERMISSION_COPY[permState] : null;

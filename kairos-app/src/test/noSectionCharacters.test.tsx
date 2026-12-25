@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import App from '@/App';
 import { db } from '@/lib/db';
 import { completeFirstRun } from '@/test/helpers/firstRun';
+import { visibleRoom } from '@/test/helpers/rooms';
 
 /**
  * The section characters (one mascot card on top of every room, plus the study
@@ -43,13 +44,6 @@ function sourceFiles(dir: string): string[] {
   });
 }
 
-function visibleRoom(): HTMLElement {
-  const wrappers = Array.from(document.querySelectorAll<HTMLElement>('.app-safe-content > div'));
-  const room = wrappers.find((wrapper) => !wrapper.hidden);
-  if (!room) throw new Error('no visible room');
-  return room;
-}
-
 function expectNoCharacter(scope: ParentNode) {
   expect(scope.querySelector('.section-character, [data-character-section]')).toBeNull();
   const images = Array.from(scope.querySelectorAll('img')).map((image) => image.getAttribute('src') ?? '');
@@ -82,8 +76,7 @@ describe('section characters are gone', () => {
     for (const room of ROOMS) {
       fireEvent.click(within(screen.getByRole('navigation', { name: 'ناوبری اصلی' })).getByRole('button', { name: 'بیشتر' }));
       fireEvent.click(await screen.findByRole('button', { name: `بخش ${room.label}` }));
-      // Routes animate with AnimatePresence mode="sync": the previous room stays
-      // mounted until its exit finishes, so count heroes only once it has left.
+      // Visited rooms stay mounted, hidden (R24): count only the room on screen.
       await waitFor(() => {
         expect(screen.queryByRole('status', { name: 'در حال آماده‌سازی بخش' })).toBeNull();
         expect(visibleRoom().textContent?.trim().length ?? 0).toBeGreaterThan(20);

@@ -9,7 +9,7 @@ import type {
   TaskPriority,
   TaskStatus,
 } from '@/types/domain';
-import { useApp } from '@/context/AppContext';
+import { useAppActions, useTaskModalState } from '@/context/AppContext';
 import { archiveTask, createTask, deleteTask, setTaskStatus } from '@/lib/db';
 import {
   CATEGORY_META,
@@ -23,11 +23,13 @@ import { triggerHaptic } from '@/lib/native';
 import { ModalSheet } from '@/components/ui/ModalSheet';
 import { JalaliDatePicker } from '@/components/ui/JalaliDatePicker';
 import { Numeric } from '@/components/ui/Numeric';
-import { useGoals, useProjects, useTasks } from '@/lib/queries';
+import { useGoals, useProjects, useTasks, useSettings } from '@/lib/queries';
 import { dependencyCandidates } from '@/lib/priorityModel';
 
 export function TaskModal() {
-  const { taskModal, closeTaskModal, pushToast, settings } = useApp();
+  const { closeTaskModal, pushToast } = useAppActions();
+  const settings = useSettings();
+  const taskModal = useTaskModalState();
   const editing = taskModal.task;
   // A task can be the work that moves a goal. Optional on purpose: most tasks
   // are just today, and forcing a goal on them would be a second inbox.

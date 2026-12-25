@@ -15,6 +15,7 @@ import { RotateCcw } from '@/components/ui/icons';
 import { hexToLinear } from './glMath';
 import { hueOf, wrapHue as wrap } from './palette';
 import { createStageRenderer, type StagePalette, type StagePick, type StageRenderer } from './stageRenderer';
+import { acquireRenderer, afterNextPaint, releaseRenderer } from './glKeeper';
 
 /**
  * Home's command stage: the day and the recent weeks as a lit 3D scene.
@@ -89,6 +90,7 @@ export function CommandStage({ sources, accent, level = 'detailed', onOpenRoom, 
   const [selected, setSelected] = useState<number | null>(null);
   const [metric, setMetric] = useState<StageMetric | null>(null);
   const [glState, setGlState] = useState<'pending' | 'webgl' | 'svg'>('pending');
+  const [attached, setAttached] = useState(0);
   const [orbited, setOrbited] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -131,30 +133,44 @@ export function CommandStage({ sources, accent, level = 'detailed', onOpenRoom, 
     const canvas = canvasRef.current;
     if (!canvas) return undefined;
     let renderer: StageRenderer | null = null;
-    try {
-      renderer = createStageRenderer(canvas, { onLost: () => setGlState('svg'), onFrame: placeTip });
-    } catch {
-      renderer = null;
-    }
-    rendererRef.current = renderer;
-    const frame = requestAnimationFrame(() => setGlState(renderer ? 'webgl' : 'svg'));
-    const observer = typeof ResizeObserver !== 'undefined' && renderer ? new ResizeObserver(() => renderer?.resize()) : null;
-    observer?.observe(canvas);
+    let observer: ResizeObserver | null = null;
+    // Built after the room has painted (glKeeper.afterNextPaint): a tap paints at
+    // once. Handed back when the room was only hidden: no new context per visit.
+    const cancel = afterNextPaint(() => {
+      try {
+        renderer = acquireRenderer(canvas, () => createStageRenderer(canvas, { onLost: () => setGlState('svg'), onFrame: placeTip }));
+      } catch {
+        renderer = null;
+      }
+      rendererRef.current = renderer;
+      setGlState(renderer ? 'webgl' : 'svg');
+      // Every attach (first build or a room shown again) re-feeds the renderer below.
+      setAttached((count) => count + 1);
+      const attachedRenderer = renderer;
+      if (attachedRenderer && typeof ResizeObserver !== 'undefined') {
+        observer = new ResizeObserver((entries) => {
+          // The entry carries the new size: no layout read in the callback.
+          const box = entries[entries.length - 1]?.contentRect;
+          attachedRenderer.resize(box ? { width: box.width, height: box.height } : undefined);
+        });
+        observer.observe(canvas);
+      }
+    });
     return () => {
-      cancelAnimationFrame(frame);
+      cancel();
       observer?.disconnect();
-      renderer?.dispose();
+      releaseRenderer(canvas, renderer);
       rendererRef.current = null;
     };
   }, [placeTip]);
 
   useEffect(() => {
     rendererRef.current?.setReducedMotion(reduced);
-  }, [reduced, glState]);
+  }, [reduced, glState, attached]);
 
   useEffect(() => {
     rendererRef.current?.setVisible(live);
-  }, [live, glState]);
+  }, [live, glState, attached]);
 
   useEffect(() => {
     const renderer = rendererRef.current;
@@ -168,7 +184,7 @@ export function CommandStage({ sources, accent, level = 'detailed', onOpenRoom, 
       palette,
     });
     placeTip();
-  }, [data, range, selected, metric, palette, glState, terrain, todayKey, placeTip]);
+  }, [data, range, selected, metric, palette, glState, attached, terrain, todayKey, placeTip]);
 
   const chooseRange = (next: StageRange) => {
     if (next === range) return;

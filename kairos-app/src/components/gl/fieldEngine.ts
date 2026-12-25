@@ -2,10 +2,7 @@ import {
   approach, invert, lookAt, mat4, multiply, perspective, rayFromNdc, transform4,
   type Mat4, type Vec3,
 } from './glMath';
-import {
-  anim, boxMesh, circleLines, compile, FLOOR_FS, FLOOR_VS, GLOW_FS, GLOW_VS, LINE_FS, LINE_VS, lineMesh, LIT_FS, LIT_VS,
-  quadMesh, sphereMesh, torusMesh, type Anim, type Mesh, type Program,
-} from './glKit';
+import { anim, boxMesh, circleLines, FLOOR_FS, FLOOR_VS, GLOW_FS, GLOW_VS, LINE_FS, LINE_VS, lineMesh, LIT_FS, LIT_VS, quadMesh, sphereMesh, torusMesh, type Anim, type Mesh, type Program, compileAll } from './glKit';
 
 /**
  * The small engine behind the in-room fields (R23: the task map and the habit
@@ -38,12 +35,18 @@ export interface Kit {
 }
 
 function createKit(gl: WebGLRenderingContext): Kit {
+  const [lit, floor, line, glow] = compileAll(gl, [
+    { vs: LIT_VS, fs: LIT_FS, attribs: ['aPos', 'aNormal', 'aAngle'], uniforms: ['uViewProj', 'uScale', 'uOffset', 'uColor', 'uEmissive', 'uAlpha', 'uClip', 'uCamPos', 'uLight', 'uTopGlow', 'uBaseShade', 'uFogNear', 'uFogFar'] },
+    { vs: FLOOR_VS, fs: FLOOR_FS, attribs: ['aCorner'], uniforms: ['uViewProj', 'uSize', 'uColor', 'uSpot', 'uSpotStrength', 'uAlpha'] },
+    { vs: LINE_VS, fs: LINE_FS, attribs: ['aPos'], uniforms: ['uViewProj', 'uScale', 'uOffset', 'uColor', 'uAlpha'] },
+    { vs: GLOW_VS, fs: GLOW_FS, attribs: ['aCorner'], uniforms: ['uViewProj', 'uCenter', 'uSize', 'uRight', 'uUp', 'uColor', 'uIntensity', 'uBeam'] },
+  ]);
   return {
     gl,
-    lit: compile(gl, LIT_VS, LIT_FS, ['aPos', 'aNormal', 'aAngle'], ['uViewProj', 'uScale', 'uOffset', 'uColor', 'uEmissive', 'uAlpha', 'uClip', 'uCamPos', 'uLight', 'uTopGlow', 'uBaseShade', 'uFogNear', 'uFogFar']),
-    floor: compile(gl, FLOOR_VS, FLOOR_FS, ['aCorner'], ['uViewProj', 'uSize', 'uColor', 'uSpot', 'uSpotStrength', 'uAlpha']),
-    line: compile(gl, LINE_VS, LINE_FS, ['aPos'], ['uViewProj', 'uScale', 'uOffset', 'uColor', 'uAlpha']),
-    glow: compile(gl, GLOW_VS, GLOW_FS, ['aCorner'], ['uViewProj', 'uCenter', 'uSize', 'uRight', 'uUp', 'uColor', 'uIntensity', 'uBeam']),
+    lit,
+    floor,
+    line,
+    glow,
     box: boxMesh(gl),
     ringTrack: torusMesh(gl, 0.018),
     ringArc: torusMesh(gl, 0.034),
@@ -117,7 +120,9 @@ export interface FieldEngine {
   fitDistance(halfW: number, halfH: number, halfD: number): number;
   setReducedMotion(reduced: boolean): void;
   readonly reduced: boolean;
-  resize(): void;
+  resize(size?: { width: number; height: number }): void;
+  /** Frees the drawing buffer while the canvas is hidden and parked (see glKeeper). */
+  trim(): void;
   ray(clientX: number, clientY: number): { origin: Vec3; dir: Vec3 } | null;
   /** CSS pixels relative to the canvas; null when behind the camera or well off screen. */
   project(point: Vec3): { x: number; y: number } | null;
@@ -157,6 +162,7 @@ export function createFieldEngine(canvas: HTMLCanvasElement, hooks: FieldHooks, 
   let visible = true;
   let lost = false;
   let raf = 0;
+  let drawn = false;
   let last = 0;
   let width = 1;
   let height = 1;
@@ -302,6 +308,7 @@ export function createFieldEngine(canvas: HTMLCanvasElement, hooks: FieldHooks, 
   function draw() {
     const g = gl;
     if (!g || lost) return;
+    drawn = true;
     g.viewport(0, 0, canvas.width, canvas.height);
     g.clearColor(0, 0, 0, 0);
     g.depthMask(true);
@@ -339,16 +346,31 @@ export function createFieldEngine(canvas: HTMLCanvasElement, hooks: FieldHooks, 
     if (busy) request();
   }
 
-  const resize = () => {
-    const rect = canvas.getBoundingClientRect();
+  // `size` comes from the ResizeObserver entry (no forced layout); without it the
+  // canvas is measured. A box of zero size is not laid out (its room is hidden):
+  // the current buffer is kept. When the buffer is reallocated it is cleared, so
+  // the frame is drawn at once rather than leaving one blank frame.
+  const resize = (size?: { width: number; height: number }) => {
+    const box = size ?? canvas.getBoundingClientRect();
+    if (!(box.width > 0) || !(box.height > 0)) return;
     const dpr = Math.min(window.devicePixelRatio || 1, reduced ? 1.5 : 2);
-    width = Math.max(1, rect.width);
-    height = Math.max(1, rect.height);
+    width = box.width;
+    height = box.height;
     const w = Math.max(1, Math.round(width * dpr));
     const h = Math.max(1, Math.round(height * dpr));
-    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     retarget();
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+      if (visible && drawn) draw();
+    }
     request();
+  };
+  /** Gives back the drawing buffer while parked; the next resize() restores it. */
+  const trim = () => {
+    if (raf) { cancelAnimationFrame(raf); raf = 0; }
+    canvas.width = 1;
+    canvas.height = 1;
   };
 
   const onLostEvent = (event: Event) => {
@@ -385,6 +407,7 @@ export function createFieldEngine(canvas: HTMLCanvasElement, hooks: FieldHooks, 
     },
     get reduced() { return reduced; },
     resize,
+    trim,
     ray(clientX, clientY) {
       const rect = canvas.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) return null;

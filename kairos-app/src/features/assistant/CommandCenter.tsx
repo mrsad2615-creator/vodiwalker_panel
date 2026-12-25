@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { m } from 'framer-motion';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { ArrowUUpLeft, Brain, Sparkles } from '@/components/ui/icons';
+import { ArrowUUpLeft, Brain, ChevronLeft, Sparkles } from '@/components/ui/icons';
 import { FlagshipHero } from '@/components/ui/FlagshipHero';
 import { Numeric } from '@/components/ui/Numeric';
-import { useApp } from '@/context/AppContext';
+import { useActiveTab, useAppActions, useAppStores } from '@/context/AppContext';
 import { readAssistantSnapshot, type AssistantSnapshot } from '@/lib/assistantSnapshot';
 import { needsSpecialistSupport } from '@/lib/assistantSafety';
 import { buildAssistantSuggestions } from '@/lib/assistantSuggestions';
@@ -147,7 +147,9 @@ export function CommandCenter() {
 
   const snapshot = useLiveQuery(readAssistantSnapshot);
   const { tasks, habits, habitLogs, goals, projects, stages, sessions, lastChange, lastBatch } = snapshot ?? EMPTY_SNAPSHOT;
-  const { activeTab, setActiveTab, pushToast, focus } = useApp();
+  const { setActiveTab, pushToast } = useAppActions();
+  const activeTab = useActiveTab();
+  const appStores = useAppStores();
   useEffect(() => {
     let active = true;
     setGalleryPageLoading(true);
@@ -522,7 +524,7 @@ export function CommandCenter() {
     if (!batchReview || savingRef.current || !lastBatch || batchReview.id !== lastBatch.id) return;
     savingRef.current = true; setSaving(true); setChangeError('');
     try {
-      await archiveAssistantBatch(batchReview, true, focus.linkedTaskId);
+      await archiveAssistantBatch(batchReview, true, appStores.focus.get().linkedTaskId);
       setBatchReview(null);
       recordHistory({ intent: 'help', title: 'فهرست بایگانی شد', lines: ['وظایف حذف نشده‌اند. از بخش وظایف یا بازگردانی عمومی می‌توانی آن‌ها را بازیابی کنی.'] });
     } catch (error) {
@@ -684,7 +686,7 @@ export function CommandCenter() {
           <p className="companion-studio__cinema-note" aria-live="polite">{cinematicPlay ? 'قاب‌های اصلی تصویر مرجع با حرکت نرم در حال نمایش‌اند.' : 'حرکت سینمایی، جابه‌جایی نرم میان قاب‌های اصلی تصویر است؛ انیمیشن بدنی نیست.'}</p>
           </>}
           <button type="button" className="companion-studio__start" onClick={() => { setQuery(QUICK_COMMANDS[0] ?? ''); commandInputRef.current?.focus(); }}>
-            شروع با یک پرسش <span aria-hidden="true">←</span>
+            شروع با یک پرسش <ChevronLeft aria-hidden="true" className="inline h-3.5 w-3.5 align-[-2px]" weight="bold" />
           </button>
           {!hasCustomGallery && <p className="companion-studio__note">این نماها از تصویر ارسالی بریده شده‌اند؛ فعلاً تصویر ثابت است و ریگ یا انیمیشن چهره/بدن ساخته نشده.</p>}
         </div>
@@ -726,8 +728,8 @@ export function CommandCenter() {
         <div className="assistant-insight__top"><span className="assistant-insight__signal" aria-hidden="true" /><p className="assistant-insight__eyebrow">یک قدم پیشنهادی</p><span className="assistant-insight__basis">بر پایهٔ دادهٔ محلی</span></div>
         {(() => { const suggestions = buildAssistantSuggestions({ tasks, habits, habitLogs, todayKey }); const lead = suggestions[0]; return <>
           <h2 className="assistant-insight__title">{lead.title}</h2>
-          <div className="assistant-insight__actions"><button type="button" onClick={() => setActiveTab(lead.tab)} className="assistant-insight__action">{lead.action} ←</button></div>
-          <details className="assistant-insight__more"><summary>جزئیات پیشنهاد{suggestions.length > 1 ? ` · ${suggestions.length - 1} پیشنهاد دیگر` : ''}</summary><div className="assistant-insight__detail"><p className="assistant-insight__reason">{lead.reason}</p><p className="assistant-insight__next">{lead.nextStep}</p>{suggestions.length > 1 && <div className="assistant-insight__alternatives">{suggestions.slice(1).map(item => <article key={item.id}><h3>{item.title}</h3><p>{item.reason}</p><button type="button" onClick={() => setActiveTab(item.tab)}>{item.action} ←</button></article>)}</div>}</div></details>
+          <div className="assistant-insight__actions"><button type="button" onClick={() => setActiveTab(lead.tab)} className="assistant-insight__action">{lead.action}<ChevronLeft aria-hidden="true" className="h-3.5 w-3.5" weight="bold" /></button></div>
+          <details className="assistant-insight__more"><summary>جزئیات پیشنهاد{suggestions.length > 1 ? ` · ${suggestions.length - 1} پیشنهاد دیگر` : ''}</summary><div className="assistant-insight__detail"><p className="assistant-insight__reason">{lead.reason}</p><p className="assistant-insight__next">{lead.nextStep}</p>{suggestions.length > 1 && <div className="assistant-insight__alternatives">{suggestions.slice(1).map(item => <article key={item.id}><h3>{item.title}</h3><p>{item.reason}</p><button type="button" onClick={() => setActiveTab(item.tab)}>{item.action}<ChevronLeft aria-hidden="true" className="h-3.5 w-3.5" weight="bold" /></button></article>)}</div>}</div></details>
         </>; })()}
       </section>
         <div ref={resultRef} className="assistant-results space-y-3">
@@ -841,9 +843,10 @@ export function CommandCenter() {
                     onClick={() => {
                       setActiveTab(answer.action!.tab);
                       }}
-                    className="mt-2 min-h-11 text-xs font-medium text-[var(--accent-fg)]"
+                    className="mt-2 inline-flex min-h-11 items-center gap-1 text-xs font-medium text-[var(--accent-fg)]"
                   >
-                    {answer.action.label} ←
+                    {answer.action.label}
+                    <ChevronLeft aria-hidden="true" className="h-3.5 w-3.5" weight="bold" />
                   </button>
                 )}
               </m.div>
@@ -889,9 +892,10 @@ export function CommandCenter() {
                   onClick={() => {
                     setActiveTab(brief.recommendation!.tab);
                   }}
-                  className="mt-1 min-h-11 text-xs font-medium text-[var(--accent-fg)]"
+                  className="mt-1 inline-flex min-h-11 items-center gap-1 text-xs font-medium text-[var(--accent-fg)]"
                 >
-                  انجامش بده ←
+                  انجامش بده
+                  <ChevronLeft aria-hidden="true" className="h-3.5 w-3.5" weight="bold" />
                 </button>
               </div>
             )}

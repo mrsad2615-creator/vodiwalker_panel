@@ -6,6 +6,7 @@ import {
   approach, hexToLinear, invert, lookAt, mat4, multiply, perspective, rayAabb, rayFromNdc, rayPlaneY, transform4, type Vec3,
 } from '@/components/gl/glMath';
 import { stageHues } from '@/components/gl/CommandStage';
+import { compileAll } from '@/components/gl/glKit';
 
 const TODAY = '2026-12-19';
 
@@ -126,5 +127,49 @@ describe('GL math', () => {
   it('derives the three metric hues from the accent', () => {
     expect(stageHues(292)).toEqual({ tasks: 292, habits: 72, focus: 162 });
     expect(stageHues(-10)).toEqual({ tasks: 350, habits: 130, focus: 220 });
+  });
+});
+
+describe('shader programs (glKit.compileAll)', () => {
+  // A stand-in for a WebGL context that records the order of the calls.
+  function recordingGl(linkOk = true) {
+    const calls: string[] = [];
+    let id = 0;
+    const gl = {
+      VERTEX_SHADER: 1, FRAGMENT_SHADER: 2, LINK_STATUS: 3,
+      getExtension: (name: string) => { calls.push(`ext:${name}`); return null; },
+      createShader: () => ({ id: (id += 1) }),
+      shaderSource: () => undefined,
+      compileShader: () => calls.push('compile'),
+      createProgram: () => ({ id: (id += 1) }),
+      attachShader: () => undefined,
+      bindAttribLocation: () => undefined,
+      linkProgram: () => calls.push('link'),
+      getProgramParameter: () => { calls.push('status'); return linkOk; },
+      getShaderInfoLog: () => 'shader log',
+      getProgramInfoLog: () => 'program log',
+      detachShader: () => undefined,
+      deleteShader: () => undefined,
+      getUniformLocation: (_program: unknown, name: string) => ({ name }),
+    };
+    return { gl: gl as unknown as WebGLRenderingContext, calls };
+  }
+  const spec = (n: string) => ({ vs: `vs${n}`, fs: `fs${n}`, attribs: ['aPos'], uniforms: ['uColor', 'uAlpha'] });
+
+  it('submits every program before the first status round trip, with parallel compilation asked for', () => {
+    const { gl, calls } = recordingGl();
+    const programs = compileAll(gl, [spec('a'), spec('b'), spec('c'), spec('d')]);
+    expect(programs).toHaveLength(4);
+    expect(calls[0]).toBe('ext:KHR_parallel_shader_compile');
+    const firstStatus = calls.indexOf('status');
+    expect(calls.filter((c) => c === 'link')).toHaveLength(4);
+    expect(calls.lastIndexOf('link')).toBeLessThan(firstStatus);
+    expect(calls.filter((c) => c === 'status')).toHaveLength(4);
+    expect(Object.keys(programs[2].u)).toEqual(['uColor', 'uAlpha']);
+  });
+
+  it('reports a failed link with the shader log', () => {
+    const { gl } = recordingGl(false);
+    expect(() => compileAll(gl, [spec('a')])).toThrow('link: shader log');
   });
 });

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Palette, RotateCcw, Waves, Lightning } from '@/components/ui/icons';
-import { useApp } from '@/context/AppContext';
+import { useAppActions } from '@/context/AppContext';
+import { useSettings } from '@/lib/queries';
 import { updateSettings } from '@/lib/db';
 import { triggerHaptic } from '@/lib/native';
 import {
@@ -57,7 +58,8 @@ interface AppearanceStudioProps {
  * to Dexie plus a synchronous cache, so the next cold start paints with it.
  */
 export function AppearanceStudio({ onSaved }: AppearanceStudioProps) {
-  const { settings, pushToast } = useApp();
+  const { pushToast } = useAppActions();
+  const settings = useSettings();
   const persisted = useMemo(
     () =>
       normalizeAppearance({

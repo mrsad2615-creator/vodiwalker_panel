@@ -5,7 +5,7 @@ import { BookOpen, CalendarCheck, CalendarDays, Cards, CheckCircle2, ChevronLeft
 import { FlagshipHero } from '@/components/ui/FlagshipHero';
 import { Numeric } from '@/components/ui/Numeric';
 import { sectionEyebrow } from '@/lib/sections';
-import { useApp } from '@/context/AppContext';
+import { useAppActions, useAppStores } from '@/context/AppContext';
 import { createTask, db, updateSettings, updateTask } from '@/lib/db';
 import { addDays, formatJalaaliFull, getTodayKey } from '@/lib/date';
 import { buildDayPlan, buildWeekLoad, getPlannerWeekStart, schedulePlan } from '@/lib/planner';
@@ -44,7 +44,8 @@ export function PlannerPage() {
   const [reviewedThisVisit, setReviewedThisVisit] = useState(0);
   const [quizAnswer, setQuizAnswer] = useState<string | null>(null);
   const [quizScore, setQuizScore] = useState(0);
-  const { openCreateTask, openEditTask, setActiveTab, setChronoConfig, setFocusDurations, setFocusLinkedTask, setFocusMode, startOrResumeFocus, focus, pushToast } = useApp();
+  const { openCreateTask, openEditTask, setActiveTab, setChronoConfig, setFocusDurations, setFocusLinkedTask, setFocusMode, startOrResumeFocus, pushToast } = useAppActions();
+  const appStores = useAppStores();
   const snapshot = useLiveQuery(async () => {
     const [tasks, sessions, settings] = await Promise.all([db.tasks.toArray(), db.focusSessions.toArray(), db.settings.get('default')]);
     return { tasks, sessions, settings };
@@ -162,6 +163,7 @@ export function PlannerPage() {
       pushToast({ title: 'مدت کار را مشخص کن', description: 'تخمین دقیقه‌ای را در جزئیات کار وارد کن؛ بعد با ضربه روی کار تایمر همان مدت شروع می‌شود.', tone: 'default' });
       return;
     }
+    const focus = appStores.focus.get();
     if (!focus.finished && (focus.isRunning || focus.sessionStartedAt || (focus.recordedFocusSeconds ?? 0) > 0)) {
       setActiveTab('focus');
       pushToast({ title: 'یک جلسهٔ تمرکز هنوز باز است', description: 'جلسهٔ فعلی را تمام یا بازنشانی کن؛ زمان ثبت‌نشده با شروع کار دیگری جایگزین نمی‌شود.', tone: 'warning' });

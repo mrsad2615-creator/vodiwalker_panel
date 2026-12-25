@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, m, useReducedMotion } from 'framer-motion';
-import { Heart, Sparkles, ArrowLeftRight, CheckSquare, Timer, Scales } from '@/components/ui/icons';
+import { Heart, Sparkles, ArrowLeftRight, CheckSquare, Timer, Scales, ChevronLeft } from '@/components/ui/icons';
 import { LuxuryCard } from '@/components/ui/LuxuryCard';
 import { FlagshipHero } from '@/components/ui/FlagshipHero';
 import { Numeric } from '@/components/ui/Numeric';
-import { useApp } from '@/context/AppContext';
+import { useAppActions } from '@/context/AppContext';
+import { useSettings } from '@/lib/queries';
 import { useMotionLevel } from '@/lib/useAppearance';
 import { updateSettings } from '@/lib/db';
 import { getTodayKey } from '@/lib/date';
@@ -15,7 +16,8 @@ import { CivicPowerHero } from './CivicPowerHero';
 type Filter = 'all' | 'favorites' | MotivationCategory;
 
 export function MotivationPage() {
-  const { settings, setActiveTab, pushToast } = useApp();
+  const { setActiveTab, pushToast } = useAppActions();
+  const settings = useSettings();
   const systemReduceMotion = useReducedMotion();
   // The effective level (battery-governed in auto mode), not the stored preference.
   const motionLevel = useMotionLevel();
@@ -133,7 +135,7 @@ export function MotivationPage() {
         </m.article>
         </AnimatePresence>
       ) : (
-        <LuxuryCard className="space-y-2 p-5"><p className="text-sm font-bold text-[var(--text)]">هنوز درسی ذخیره نکرده‌ای</p><p className="text-xs leading-6 text-[var(--text-2)]">از دسته‌های دیگر درسی را با دکمهٔ قلب به علاقه‌مندی‌ها اضافه کن.</p><button type="button" onClick={() => select('all')} className="text-xs text-[var(--accent-fg)]">دیدن همهٔ جمله‌ها ←</button></LuxuryCard>
+        <LuxuryCard className="space-y-2 p-5"><p className="text-sm font-bold text-[var(--text)]">هنوز درسی ذخیره نکرده‌ای</p><p className="text-xs leading-6 text-[var(--text-2)]">از دسته‌های دیگر درسی را با دکمهٔ قلب به علاقه‌مندی‌ها اضافه کن.</p><button type="button" onClick={() => select('all')} className="inline-flex min-h-11 items-center gap-1 text-xs font-medium text-[var(--accent-fg)]">دیدن همهٔ جمله‌ها<ChevronLeft aria-hidden="true" className="h-3.5 w-3.5" weight="bold" /></button></LuxuryCard>
       )}
       <div className="grid grid-cols-2 gap-2">
         <button type="button" onClick={() => setActiveTab('tasks')} className="rail flex items-center gap-2 p-3 text-start text-xs text-[var(--text)]"><CheckSquare size={18} className="text-[var(--accent-fg)]" /> رفتن به وظایف</button>

@@ -2,6 +2,7 @@
    KAIROS · Living shell
    The multi-layer backdrop, the glass header, the dock with its glider, the
    room sheet and the page depth reveal. Contract (enforced by tests):
+   - no star-dust planes and no dot lattice (rejected in R13);
    - animation only inside @media (prefers-reduced-motion: no-preference) and
      only for :root:not([data-motion='standard']) — STANDARD (the battery
      governor's low-power level) is a still picture;
@@ -44,19 +45,6 @@
   background: radial-gradient(closest-side, color-mix(in oklab, var(--sig-deep) 26%, transparent), transparent 72%);
 }
 
-.living-backdrop__plane {
-  top: 0;
-  left: 50%;
-  width: min(100vw, 560px);
-  height: 200%;
-  margin-left: calc(min(100vw, 560px) / -2);
-  color: color-mix(in oklab, var(--sig-ink) 80%, white);
-  will-change: transform;
-}
-.living-backdrop__plane svg { display: block; width: 100%; height: 100%; fill: currentColor; }
-.living-backdrop__plane--1 { opacity: 0.55; }
-.living-backdrop__plane--2 { opacity: 0.7; }
-.living-backdrop__plane--3 { opacity: 0.85; color: var(--sig-ink); }
 
 .living-backdrop__sweep {
   top: -20%;
@@ -89,18 +77,15 @@
   :root:not([data-motion='standard']) .living-backdrop__aurora--sig { animation: living-drift-a 26s ease-in-out infinite alternate; }
   :root:not([data-motion='standard']) .living-backdrop__aurora--accent { animation: living-drift-b 32s ease-in-out infinite alternate; }
   :root:not([data-motion='standard']) .living-backdrop__aurora--deep { animation: living-drift-c 38s ease-in-out infinite alternate; }
-  :root:not([data-motion='standard']) .living-backdrop__plane--1 { animation: living-rise 180s linear infinite; }
-  :root:not([data-motion='standard']) .living-backdrop__plane--2 { animation: living-rise 120s linear infinite; }
-  :root:not([data-motion='standard']) .living-backdrop__plane--3 { animation: living-rise 74s linear infinite, living-twinkle 7s ease-in-out infinite; }
-  :root:not([data-motion='standard']) .living-backdrop__sweep { animation: living-sweep 13s cubic-bezier(0.45, 0, 0.2, 1) 2.4s infinite; }
+  /* One sweep per room change (keyed in LivingBackdrop), not a loop every 13 s. */
+  :root:not([data-motion='standard']) .living-backdrop__sweep { animation: living-sweep 1.6s cubic-bezier(0.45, 0, 0.2, 1) 0.12s 1 both; }
   :root:not([data-motion='standard']) .living-backdrop__bloom { animation: living-bloom 1.3s cubic-bezier(0.22, 1, 0.36, 1) both; }
 
   /* ULTRA (the governor's top level) adds pace and depth. */
   :root[data-motion='ultra'] .living-backdrop__aurora--sig { animation-duration: 18s; }
   :root[data-motion='ultra'] .living-backdrop__aurora--accent { animation-duration: 23s; }
   :root[data-motion='ultra'] .living-backdrop__aurora--deep { animation-duration: 27s; }
-  :root[data-motion='ultra'] .living-backdrop__plane--3 { opacity: 1; }
-  :root[data-motion='ultra'] .living-backdrop__sweep { animation-duration: 9s; }
+  :root[data-motion='ultra'] .living-backdrop__sweep { animation-duration: 1.9s; }
 }
 .living-backdrop[data-live='false'] * ,
 .living-backdrop[data-live='false'] > span { animation-play-state: paused !important; }
@@ -119,8 +104,6 @@
   0% { transform: translate3d(0, 0, 0) rotate(0deg); }
   100% { transform: translate3d(-16vmax, 12vmax, 0) rotate(24deg); }
 }
-@keyframes living-rise { to { transform: translate3d(0, -50%, 0); } }
-@keyframes living-twinkle { 0%, 100% { opacity: 0.85; } 50% { opacity: 0.45; } }
 @keyframes living-sweep {
   0% { opacity: 0; transform: translateX(-140%) skewX(-12deg); }
   12% { opacity: 1; }
@@ -192,7 +175,8 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   :root:not([data-motion='standard']) .shell-section-chip { animation: shell-chip-in 520ms cubic-bezier(0.22, 1, 0.36, 1) both; }
-  :root:not([data-motion='standard']) .shell-section-chip__dot::after { animation: shell-chip-ping 2.8s ease-out infinite; }
+  /* Three pings when you arrive in a room (the chip is keyed by room), then calm. */
+  :root:not([data-motion='standard']) .shell-section-chip__dot::after { animation: shell-chip-ping 2.8s ease-out 3; }
 }
 @keyframes shell-chip-in { from { opacity: 0; transform: translateY(-6px) scale(0.92); } }
 @keyframes shell-chip-ping { 0% { opacity: 0.8; transform: scale(0.6); } 70%, 100% { opacity: 0; transform: scale(2.2); } }
@@ -382,4 +366,138 @@
 .flagship-icon-btn--quiet[aria-pressed='true'] {
   color: var(--accent-fg);
   border-color: color-mix(in srgb, var(--accent-fg) 45%, var(--border));
+}
+
+/* ---------------------------------------------------------------------------
+   7 · Room host (R24): loading skeleton, in-room failure card
+   Rooms stay mounted behind <Activity>; only the visible one is in the flow.
+   The entrance is played by RoomHost (Web Animations, transform/opacity only).
+   --------------------------------------------------------------------------- */
+.room-frame { position: relative; }
+
+.room-loading { padding-block: 0.25rem 1rem; }
+.room-loading__frame { display: grid; gap: 0.75rem; }
+.room-loading__line,
+.room-loading__block {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: linear-gradient(165deg, var(--surface-2), var(--surface-1));
+}
+.room-loading__line { width: 6.5rem; height: 0.75rem; border-radius: 999px; border: 0; background: var(--surface-2); }
+.room-loading__block { height: 5.5rem; border-radius: var(--r-card); }
+.room-loading__block--hero { height: 9.5rem; border-color: color-mix(in srgb, var(--sig) 22%, var(--border)); }
+.room-loading__block--wide { height: 7rem; }
+.room-loading__grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+.room-loading__line::after,
+.room-loading__block::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(110%);
+  background: linear-gradient(100deg, transparent 20%, color-mix(in srgb, var(--text) 6%, transparent) 50%, transparent 80%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion='standard']) .room-loading__line::after,
+  :root:not([data-motion='standard']) .room-loading__block::after { animation: room-loading-shimmer 1.4s cubic-bezier(0.4, 0, 0.2, 1) infinite; }
+}
+@keyframes room-loading-shimmer { from { transform: translateX(110%); } to { transform: translateX(-110%); } }
+
+/* Rows still being read (components/ui/RowsLoading): the list's own rhythm,
+   never an empty state that would vanish a moment later. */
+.rows-loading { display: grid; gap: 0.5rem; }
+.rows-loading__row {
+  position: relative;
+  overflow: hidden;
+  height: 3.75rem;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: linear-gradient(165deg, var(--surface-2), var(--surface-1));
+}
+.rows-loading__row:nth-child(2) { opacity: 0.75; }
+.rows-loading__row:nth-child(3) { opacity: 0.5; }
+.rows-loading__row::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(110%);
+  background: linear-gradient(100deg, transparent 20%, color-mix(in srgb, var(--text) 6%, transparent) 50%, transparent 80%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion='standard']) .rows-loading__row::after { animation: room-loading-shimmer 1.4s cubic-bezier(0.4, 0, 0.2, 1) infinite; }
+}
+
+.room-fault {
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+  padding: 1.75rem 1.25rem;
+  border: 1px solid color-mix(in srgb, var(--danger-fg) 28%, var(--border));
+  border-radius: var(--r-card);
+  background:
+    radial-gradient(90% 70% at 50% 0%, color-mix(in srgb, var(--danger-fg) 9%, transparent), transparent 70%),
+    linear-gradient(165deg, var(--surface-2), var(--surface-1));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .05), 0 18px 40px -28px rgb(0 0 0 / .8);
+  text-align: center;
+}
+.room-fault__mark {
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--danger-fg) 45%, transparent);
+  background: radial-gradient(circle, color-mix(in srgb, var(--danger-fg) 30%, transparent) 0 22%, transparent 24%);
+}
+.room-fault__title { font-size: 15px; font-weight: 700; color: var(--text); }
+.room-fault__body { max-width: 30ch; font-size: 13px; line-height: 1.9; color: var(--text-2); }
+.room-fault__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; margin-top: 0.25rem; }
+
+/* ---------------------------------------------------------------------------
+   8 · Ambient rest (R24, lib/ambientRest)
+   Decorative loops hold still where they are after a few seconds without
+   interaction (and in the background), and resume from the same point on the
+   next touch. Loading and live indicators are deliberately NOT listed: the
+   spinners, skeleton shimmers, indeterminate progress, the running-timer dot,
+   and the audio visuals that only run while a sound plays (.is-playing,
+   .is-live). Every other infinite loop must be listed here (guarded by
+   test/ambientRest.test.ts).
+   --------------------------------------------------------------------------- */
+:root[data-ambient='rest'] :is(
+  .living-backdrop__aurora,
+  .flagship-hero__orbit,
+  .room-scene .scene-twinkle,
+  .empty-state__icon,
+  .companion-studio__spark,
+  .companion-studio__light-rake,
+  .companion-studio__art--kai,
+  .sound-console__field-line,
+  .sound-console__field-trace,
+  .sound-console__field-area,
+  .sound-console__field-node,
+  .sound-console__orbit--one,
+  .sound-console__orbit--two,
+  .soundscape-visual__aurora,
+  .soundscape-visual__light-ribbon,
+  .soundscape-visual__glow,
+  .soundscape-visual__star,
+  .soundscape-visual__orb--one,
+  .soundscape-visual__orb--two,
+  .soundscape-visual__orb--three,
+  .civic-power-hero__nebula,
+  .civic-power-hero__core,
+  .civic-power-hero__shard,
+  .civic-power-hero__fracture,
+  .weekly-orbit__halo,
+  .motivation-page .civic-cover__folio,
+  .vault-resurface__glow,
+  .day-timeline__now
+),
+:root[data-ambient='rest'] .kairos-ambient-bg::before,
+:root[data-ambient='rest'] .assistant-hero__mark::after,
+:root[data-ambient='rest'] .empty-state__icon::before,
+:root[data-ambient='rest'] .companion-studio--kai::before,
+:root[data-ambient='rest'] .tasks-hero::before,
+:root[data-ambient='rest'] .tasks-hero__progress-track span::after,
+:root[data-ambient='rest'] .motivation-page .civic-cover__rule::after {
+  animation-play-state: paused !important;
 }

@@ -9,7 +9,7 @@ import { JalaliDatePicker } from '@/components/ui/JalaliDatePicker';
 import { formatJalaaliFull } from '@/lib/date';
 import { Numeric } from '@/components/ui/Numeric';
 import { NumericInput } from '@/components/ui/NumericInput';
-import { useApp } from '@/context/AppContext';
+import { useAppActions } from '@/context/AppContext';
 
 interface GoalModalProps {
   open: boolean;
@@ -18,7 +18,7 @@ interface GoalModalProps {
 }
 
 export function GoalModal({ open, goal, onClose }: GoalModalProps) {
-  const { pushToast } = useApp();
+  const { pushToast } = useAppActions();
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [category, setCategory] = useState<TaskCategory>('work');

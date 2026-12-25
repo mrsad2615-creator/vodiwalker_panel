@@ -31,9 +31,9 @@ describe('LivingBackdrop', () => {
     expect(backdrop.textContent).toBe('');
     expect(backdrop.querySelectorAll('[tabindex], button, a, [role]')).toHaveLength(0);
     backdrop.querySelectorAll('svg').forEach((svg) => expect(svg).toHaveAttribute('focusable', 'false'));
-    // Three aurora fields and three parallax star planes.
+    // Three aurora fields; no star-dust planes (the R8 "dots" rejected in R13).
     expect(backdrop.querySelectorAll('.living-backdrop__aurora')).toHaveLength(3);
-    expect(backdrop.querySelectorAll('.living-backdrop__plane')).toHaveLength(3);
+    expect(backdrop.querySelectorAll('.living-backdrop__plane, svg, circle')).toHaveLength(0);
   });
 
   it('pauses while the app is in the background and resumes when it returns', () => {
@@ -46,12 +46,14 @@ describe('LivingBackdrop', () => {
     expect(backdrop).toHaveAttribute('data-live', 'true');
   });
 
-  it('replays the room-change bloom when the section changes', () => {
+  it('replays the room-change bloom and light sweep when the section changes (they never loop)', () => {
     const { container, rerender } = render(<LivingBackdrop section="tasks" />);
     const before = container.querySelector('.living-backdrop__bloom');
+    const sweepBefore = container.querySelector('.living-backdrop__sweep');
     rerender(<LivingBackdrop section="focus" />);
     const after = container.querySelector('.living-backdrop__bloom');
     expect(after).not.toBe(before);
+    expect(container.querySelector('.living-backdrop__sweep')).not.toBe(sweepBefore);
     expect(container.querySelector('.living-backdrop')).toHaveAttribute('data-backdrop-section', 'focus');
   });
 });

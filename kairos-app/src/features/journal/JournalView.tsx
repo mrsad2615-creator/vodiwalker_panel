@@ -4,14 +4,14 @@ import { ConfirmDeleteButton } from '@/components/ui/ConfirmDeleteButton';
 import {
   ChevronLeft, ChevronRight, ClockCounterClockwise, Edit3, Feather, LinkSimple, Plus, Quotes, Search, Star, Trash2,
 } from '@/components/ui/icons';
-import { useApp } from '@/context/AppContext';
+import { useAppActions } from '@/context/AppContext';
 import { upsertJournalEntry } from '@/lib/db';
 import { addDays, formatJalaaliFull, formatJalaaliShort, getPersianWeekdayIndex, getTodayKey, PERSIAN_WEEKDAYS_SHORT } from '@/lib/date';
 import { computeJournalStats, MOODS } from '@/lib/journal';
 import { ENERGY_LEVELS, MOMENT_KIND_ORDER, MOMENT_KINDS, momentClock, momentDateKey, reflectionPrompt, searchJournal, summarizeDay } from '@/lib/journalModel';
 import { addMoment, deleteMoment, toggleMomentImportant, updateMoment } from '@/lib/journalMoments';
 import { fa } from '@/lib/persianDigits';
-import { useFocusSessions, useHabitLogs, useHabits, useJournal, useJournalMoments, useTasks } from '@/lib/queries';
+import { useFocusSessions, useHabitLogs, useHabits, useJournal, useJournalMoments, useTasks, useSettings } from '@/lib/queries';
 import { JournalSheet } from './JournalSheet';
 
 /**
@@ -34,7 +34,8 @@ function dayTitle(dateKey: string, todayKey: string): string {
 }
 
 export function JournalView({ dateKey, onDateKeyChange: setDateKey }: { dateKey: string; onDateKeyChange: (dateKey: string) => void }) {
-  const { pushToast, setActiveTab, settings } = useApp();
+  const { pushToast, setActiveTab } = useAppActions();
+  const settings = useSettings();
   const todayKey = getTodayKey();
   const entries = useJournal();
   const moments = useJournalMoments();
@@ -249,7 +250,7 @@ function DaySummaryView({ summary, onOpen }: { summary: ReturnType<typeof summar
 }
 
 function MomentComposer({ dateKey, todayKey, summary, prompt }: { dateKey: string; todayKey: string; summary: ReturnType<typeof summarizeDay>; prompt: string | null }) {
-  const { pushToast } = useApp();
+  const { pushToast } = useAppActions();
   const [kind, setKind] = useState<JournalMomentKind>('moment');
   const [text, setText] = useState('');
   const [important, setImportant] = useState(false);
@@ -332,7 +333,7 @@ function MomentComposer({ dateKey, todayKey, summary, prompt }: { dateKey: strin
 }
 
 function MomentCard({ moment, tasks, habits }: { moment: JournalMoment; tasks: ReturnType<typeof useTasks>; habits: ReturnType<typeof useHabits> }) {
-  const { pushToast } = useApp();
+  const { pushToast } = useAppActions();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(moment.text);
   const [showHistory, setShowHistory] = useState(false);

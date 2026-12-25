@@ -19,7 +19,7 @@ import {
 import { ModalSheet } from '@/components/ui/ModalSheet';
 import { ConfirmDeleteButton } from '@/components/ui/ConfirmDeleteButton';
 import { NumericInput } from '@/components/ui/NumericInput';
-import { useApp } from '@/context/AppContext';
+import { useAppActions } from '@/context/AppContext';
 
 interface HabitModalProps {
   open: boolean;
@@ -29,7 +29,7 @@ interface HabitModalProps {
 }
 
 export function HabitModal({ open, habit, onClose, onDeleted }: HabitModalProps) {
-  const { pushToast } = useApp();
+  const { pushToast } = useAppActions();
   const openGoals = useGoals().filter((goal) => !goal.completed);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');

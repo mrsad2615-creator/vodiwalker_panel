@@ -13,7 +13,7 @@ import {
   TrendingUp,
   ChartLineUp,
 } from '@/components/ui/icons';
-import { useFocusSessions, useHabitLogs, useHabits, useTasks } from '@/lib/queries';
+import { rowsReady, useFocusSessions, useHabitLogs, useHabits, useTasks, useSettings } from '@/lib/queries';
 import { ShareReportCard } from '@/components/analytics/ShareReportCard';
 import {
   computeAnnualHeatmap,
@@ -33,7 +33,7 @@ import {
   shiftJalaaliMonth,
 } from '@/lib/date';
 import { formatDurationShort } from '@/lib/format';
-import { useApp } from '@/context/AppContext';
+import {  } from '@/context/AppContext';
 import { LuxuryCard } from '@/components/ui/LuxuryCard';
 import { Numeric } from '@/components/ui/Numeric';
 import { FlagshipHero } from '@/components/ui/FlagshipHero';
@@ -44,6 +44,7 @@ import { WeeklyTrendChart } from '@/components/charts/WeeklyTrendChart';
 import { WeeklyOrbit } from '@/components/analytics/WeeklyOrbit';
 import { LuxuryAreaChart } from '@/components/charts/LuxuryAreaChart';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { RowsLoading } from '@/components/ui/RowsLoading';
 
 type AnalyticsTab = 'overview' | 'monthly' | 'annual';
 
@@ -73,7 +74,7 @@ function DeltaBadge({ value, suffix = '%' }: { value: number; suffix?: string })
 }
 
 export function AnalyticsPage() {
-  const { settings } = useApp();
+  const settings = useSettings();
   const todayKey = getTodayKey();
   const todayJ = dateKeyToJalaali(todayKey);
 
@@ -87,6 +88,8 @@ export function AnalyticsPage() {
   const habits = useHabits();
   const habitLogs = useHabitLogs();
   const focusSessions = useFocusSessions();
+  // Still reading is not empty: the reports wait for every table they count.
+  const reportsReady = rowsReady('tasks', 'habits', 'habitLogs', 'focusSessions');
 
   const activeHabits = useMemo(() => habits.filter((h) => !h.archived), [habits]);
 
@@ -423,7 +426,9 @@ export function AnalyticsPage() {
             </button>
           </LuxuryCard>
 
-          {!monthlyReport.hasAnyData ? (
+          {!reportsReady ? (
+            <RowsLoading />
+          ) : !monthlyReport.hasAnyData ? (
             <EmptyState
               icon={<BarChart3 className="h-5 w-5" />}
               title={`داده‌ای در ${monthlyReport.monthLabel} ثبت نشده است`}
@@ -667,7 +672,9 @@ export function AnalyticsPage() {
             </div>
           </LuxuryCard>
 
-          {!annualReport.hasAnyData ? (
+          {!reportsReady ? (
+            <RowsLoading />
+          ) : !annualReport.hasAnyData ? (
             <EmptyState
               icon={<Calendar className="h-5 w-5" />}
               title={`گزارشی برای سال ${annualYear} ثبت نشده است`}

@@ -92,7 +92,7 @@ describe('protected local data', () => {
     const task = await makeTask('واقعی');
     await populateStarterWorkspace();
     expect(await db.tasks.get(task.id)).toEqual(task);
-    expect((await db.tasks.toArray()).some((row) => row.sample && row.title.startsWith('نمونه ·'))).toBe(true);
+    expect((await db.tasks.toArray()).some((row) => row.sample && row.title.startsWith('نمونه،'))).toBe(true);
     expect((await db.settings.get('default'))?.hasSampleData).toBe(true);
     const count = await db.tasks.count();
     await expect(populateStarterWorkspace()).rejects.toThrow('sample-already-loaded');

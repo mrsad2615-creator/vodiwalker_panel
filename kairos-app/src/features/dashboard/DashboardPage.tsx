@@ -22,6 +22,7 @@ import {
   useReminders,
   useProjects,
   useTasks,
+  useSettings,
 } from '@/lib/queries';
 import {
   computeDailyDashboardSummary,
@@ -36,7 +37,7 @@ import {
 } from '@/lib/date';
 import { formatDurationShort, PRIORITY_META } from '@/lib/format';
 import { triggerHaptic } from '@/lib/native';
-import { useApp } from '@/context/AppContext';
+import { useAppActions } from '@/context/AppContext';
 import { useMotionLevel } from '@/lib/useAppearance';
 import { Numeric } from '@/components/ui/Numeric';
 import { SampleDataControl } from '@/components/settings/SampleDataControl';
@@ -82,7 +83,8 @@ const HOME_LINKS: readonly RoomLink[] = ['home-layout'];
 const JournalView = lazy(() => import('@/features/journal/JournalView').then((module) => ({ default: module.JournalView })));
 
 export function DashboardPage() {
-  const { setActiveTab, openCreateTask, openEditTask, settings, pushToast } = useApp();
+  const { setActiveTab, openCreateTask, openEditTask, pushToast } = useAppActions();
+  const settings = useSettings();
   const motionEnabled = useMotionLevel() !== 'standard';
   const [clock, setClock] = useState(() => formatClockHHMM());
   const [planOpen, setPlanOpen] = useState(false);

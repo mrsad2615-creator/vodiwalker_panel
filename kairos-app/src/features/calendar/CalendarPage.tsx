@@ -35,17 +35,18 @@ import {
   updateTask,
   upsertHabitLog,
 } from '@/lib/db';
-import { useFocusSessions, useHabitLogs, useHabits, useTasks } from '@/lib/queries';
+import { rowsReady, useFocusSessions, useHabitLogs, useHabits, useTasks, useSettings } from '@/lib/queries';
 import { isHabitScheduledOnDate } from '@/lib/analytics';
 import { CATEGORY_META, formatDurationShort } from '@/lib/format';
 import { triggerHaptic } from '@/lib/native';
-import { useApp } from '@/context/AppContext';
+import { useAppActions } from '@/context/AppContext';
 import { Numeric } from '@/components/ui/Numeric';
 import { FlagshipHero } from '@/components/ui/FlagshipHero';
 import { sectionEyebrow } from '@/lib/sections';
 import { ModalSheet } from '@/components/ui/ModalSheet';
 import { JalaliDatePicker } from '@/components/ui/JalaliDatePicker';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { RowsLoading } from '@/components/ui/RowsLoading';
 import { parseIcsWithDiagnostics, type IcsParseResult } from '@/lib/ics';
 import { readFileText } from '@/lib/backup';
 import { importCalendarEvents, planCalendarImport } from '@/lib/calendarImport';
@@ -54,7 +55,8 @@ import { YearOverview } from './YearOverview';
 type CalendarViewMode = 'year' | 'month' | 'week' | 'day';
 
 export function CalendarPage() {
-  const { openCreateTask, openEditTask, pushToast, settings } = useApp();
+  const { openCreateTask, openEditTask, pushToast } = useAppActions();
+  const settings = useSettings();
   const todayKey = getTodayKey();
   const todayJ = dateKeyToJalaali(todayKey);
 
@@ -73,6 +75,8 @@ export function CalendarPage() {
 
   const tasks = useTasks();
   const habits = useHabits();
+  // Still reading is not empty: no empty state until the first rows are in.
+  const tasksReady = rowsReady('tasks');
   const habitLogs = useHabitLogs();
   const focusSessions = useFocusSessions();
 
@@ -612,7 +616,9 @@ export function CalendarPage() {
         </div>
 
         {/* Tasks on Selected Date */}
-        {selectedDateTasks.length === 0 ? (
+        {!tasksReady ? (
+          <RowsLoading rows={2} />
+        ) : selectedDateTasks.length === 0 ? (
           <EmptyState
             icon={<CalendarCheck className="h-5 w-5" />}
             title="برنامه‌ای در این تاریخ ثبت نشده است"

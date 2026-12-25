@@ -113,23 +113,57 @@ export interface Program {
   u: Record<string, WebGLUniformLocation | null>;
 }
 
-export function compile(gl: WebGLRenderingContext, vs: string, fs: string, attribs: string[], uniforms: string[]): Program {
+export interface ProgramSpec {
+  vs: string;
+  fs: string;
+  attribs: string[];
+  uniforms: string[];
+}
+
+/**
+ * Compiles and links every program first, and only then asks for the results.
+ *
+ * Every status query is a synchronous round trip to the GPU process, and asking
+ * right after each link makes the driver finish that program before the next one
+ * is even submitted. Submitting all of them first lets the GPU process (and, with
+ * KHR_parallel_shader_compile, its worker threads) compile them side by side, so
+ * the wait is about the slowest program instead of the sum (R24). Only the link
+ * status is read, and the shader logs only when linking failed; the programs are
+ * identical to compiling them one by one.
+ */
+export function compileAll(gl: WebGLRenderingContext, specs: readonly ProgramSpec[]): Program[] {
+  // Asking for the extension is what turns parallel compilation on.
+  gl.getExtension('KHR_parallel_shader_compile');
   const make = (type: number, source: string) => {
     const shader = gl.createShader(type)!;
     gl.shaderSource(shader, source);
     gl.compileShader(shader);
-    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(`shader: ${gl.getShaderInfoLog(shader)}`);
     return shader;
   };
-  const program = gl.createProgram()!;
-  gl.attachShader(program, make(gl.VERTEX_SHADER, vs));
-  gl.attachShader(program, make(gl.FRAGMENT_SHADER, fs));
-  attribs.forEach((name, index) => gl.bindAttribLocation(program, index, name));
-  gl.linkProgram(program);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(`link: ${gl.getProgramInfoLog(program)}`);
-  const u: Record<string, WebGLUniformLocation | null> = {};
-  for (const name of uniforms) u[name] = gl.getUniformLocation(program, name);
-  return { program, u };
+  const pending = specs.map((spec) => {
+    const vertex = make(gl.VERTEX_SHADER, spec.vs);
+    const fragment = make(gl.FRAGMENT_SHADER, spec.fs);
+    const program = gl.createProgram()!;
+    gl.attachShader(program, vertex);
+    gl.attachShader(program, fragment);
+    spec.attribs.forEach((name, index) => gl.bindAttribLocation(program, index, name));
+    gl.linkProgram(program);
+    return { spec, program, vertex, fragment };
+  });
+  return pending.map(({ spec, program, vertex, fragment }) => {
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      const log = gl.getShaderInfoLog(vertex) || gl.getShaderInfoLog(fragment) || gl.getProgramInfoLog(program);
+      throw new Error(`link: ${log}`);
+    }
+    // A linked program keeps its binary: the shader objects are no longer needed.
+    gl.detachShader(program, vertex);
+    gl.detachShader(program, fragment);
+    gl.deleteShader(vertex);
+    gl.deleteShader(fragment);
+    const u: Record<string, WebGLUniformLocation | null> = {};
+    for (const name of spec.uniforms) u[name] = gl.getUniformLocation(program, name);
+    return { program, u };
+  });
 }
 
 export function buffer(gl: WebGLRenderingContext, data: Float32Array | Uint16Array, target: number = gl.ARRAY_BUFFER): WebGLBuffer {

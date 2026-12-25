@@ -61,7 +61,9 @@ export interface HabitFieldRenderer {
   readonly webgl2: boolean;
   update(input: HabitFieldInput): void;
   setReducedMotion(reduced: boolean): void;
-  resize(): void;
+  resize(size?: { width: number; height: number }): void;
+  /** Frees the drawing buffer while the canvas is hidden and parked (see glKeeper). */
+  trim(): void;
   pick(clientX: number, clientY: number): HabitFieldPick | null;
   project(target: HabitFieldTarget): { x: number; y: number } | null;
   /** On-screen width (CSS px) of the innermost orbit at rest, or null before there is one. */
@@ -354,7 +356,8 @@ export function createHabitFieldRenderer(canvas: HTMLCanvasElement, options: Hab
       }
     },
     setReducedMotion(value) { e.setReducedMotion(value); },
-    resize() { e.resize(); },
+    resize(size) { e.resize(size); },
+    trim() { e.trim(); },
     pick(clientX, clientY) {
       const ray = e.ray(clientX, clientY);
       if (!ray) return null;

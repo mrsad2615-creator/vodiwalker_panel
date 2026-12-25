@@ -1,4 +1,4 @@
-import { useLiveQuery } from 'dexie-react-hooks';
+import { isLiveTableReady, useLiveTable } from './liveTable';
 import type {
   FocusSession,
   Goal,
@@ -42,51 +42,49 @@ const EMPTY_PROJECTS: Project[] = [];
 const EMPTY_STAGES: ProjectStage[] = [];
 
 export function useTasks(): Task[] {
-  return useLiveQuery(() => visibleRows(db.tasks), [], EMPTY_TASKS);
+  return useLiveTable('tasks', () => visibleRows(db.tasks), EMPTY_TASKS);
 }
 
 export function useHabits(): Habit[] {
-  return useLiveQuery(() => visibleRows(db.habits), [], EMPTY_HABITS);
+  return useLiveTable('habits', () => visibleRows(db.habits), EMPTY_HABITS);
 }
 
 export function useHabitLogs(): HabitLog[] {
-  return useLiveQuery(() => visibleChildren(db.habitLogs, db.habits, (row) => row.habitId), [], EMPTY_HABIT_LOGS);
+  return useLiveTable('habitLogs', () => visibleChildren(db.habitLogs, db.habits, (row) => row.habitId), EMPTY_HABIT_LOGS);
 }
 
 export function useFocusSessions(): FocusSession[] {
-  return useLiveQuery(() => visibleRows(db.focusSessions), [], EMPTY_FOCUS_SESSIONS);
+  return useLiveTable('focusSessions', () => visibleRows(db.focusSessions), EMPTY_FOCUS_SESSIONS);
 }
 
 export function useGoals(): Goal[] {
-  return useLiveQuery(() => visibleRows(db.goals), [], EMPTY_GOALS);
+  return useLiveTable('goals', () => visibleRows(db.goals), EMPTY_GOALS);
+}
+
+async function readSettings(): Promise<UserSettings> {
+  const row = await db.settings.get('default');
+  if (!row) return DEFAULT_SETTINGS;
+  // Rows written before 1.4.0 have no appearance fields — backfill in memory
+  // so the theme engine always receives a complete, valid object.
+  return { ...DEFAULT_SETTINGS, ...row, id: 'default' as const };
 }
 
 export function useSettings(): UserSettings {
-  return useLiveQuery(
-    async () => {
-      const row = await db.settings.get('default');
-      if (!row) return DEFAULT_SETTINGS;
-      // Rows written before 1.4.0 have no appearance fields — backfill in memory
-      // so the theme engine always receives a complete, valid object.
-      return { ...DEFAULT_SETTINGS, ...row, id: 'default' as const };
-    },
-    [],
-    DEFAULT_SETTINGS
-  );
+  return useLiveTable('settings', readSettings, DEFAULT_SETTINGS);
 }
 
 const EMPTY_JOURNAL: JournalEntry[] = [];
 
 export function useProjects(): Project[] {
-  return useLiveQuery(() => visibleRows(db.projects), [], EMPTY_PROJECTS);
+  return useLiveTable('projects', () => visibleRows(db.projects), EMPTY_PROJECTS);
 }
 
 export function useProjectStages(): ProjectStage[] {
-  return useLiveQuery(() => visibleChildren(db.projectStages, db.projects, (row) => row.projectId), [], EMPTY_STAGES);
+  return useLiveTable('projectStages', () => visibleChildren(db.projectStages, db.projects, (row) => row.projectId), EMPTY_STAGES);
 }
 
 export function useJournal(): JournalEntry[] {
-  return useLiveQuery(() => db.journal.toArray(), [], EMPTY_JOURNAL);
+  return useLiveTable('journal', () => db.journal.toArray(), EMPTY_JOURNAL);
 }
 
 const EMPTY_MOMENTS: JournalMoment[] = [];
@@ -95,15 +93,27 @@ const EMPTY_REMINDER_LOG: ReminderLogEntry[] = [];
 
 /** Every journal moment, oldest first by time. */
 export function useJournalMoments(): JournalMoment[] {
-  return useLiveQuery(() => db.journalMoments.orderBy('at').toArray(), [], EMPTY_MOMENTS);
+  return useLiveTable('journalMoments', () => db.journalMoments.orderBy('at').toArray(), EMPTY_MOMENTS);
 }
 
 /** Custom reminders the user created (task and habit reminders live on their rows). */
 export function useReminders(): KairosReminder[] {
-  return useLiveQuery(() => db.reminders.toArray(), [], EMPTY_REMINDERS);
+  return useLiveTable('reminders', () => db.reminders.toArray(), EMPTY_REMINDERS);
 }
 
 /** The newest 200 reminder events observed on this device, newest first. */
 export function useReminderLog(): ReminderLogEntry[] {
-  return useLiveQuery(() => db.reminderLog.orderBy('at').reverse().limit(200).toArray(), [], EMPTY_REMINDER_LOG);
+  return useLiveTable('reminderLog', () => db.reminderLog.orderBy('at').reverse().limit(200).toArray(), EMPTY_REMINDER_LOG);
+}
+
+type TableKey = 'tasks' | 'habits' | 'habitLogs' | 'focusSessions' | 'goals' | 'settings' | 'projects' | 'projectStages' | 'journal' | 'journalMoments' | 'reminders' | 'reminderLog';
+
+/**
+ * True once every listed table has delivered its first rows. False means "still
+ * reading", which is not "empty": render a placeholder, never the empty state
+ * (it would flash and vanish). Call it in render after the same tables' hooks —
+ * the render that receives the first rows also sees true.
+ */
+export function rowsReady(...keys: TableKey[]): boolean {
+  return keys.every((key) => isLiveTableReady(key));
 }

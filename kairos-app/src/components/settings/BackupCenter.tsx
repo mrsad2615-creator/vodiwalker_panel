@@ -1,12 +1,12 @@
 import { useRef, useState } from 'react';
 import { Clock, Download, HardDrives, Shield, ShieldCheck, TableIcon, Upload } from '@/components/ui/icons';
-import { useApp } from '@/context/AppContext';
+import { useAppActions, useAppStores } from '@/context/AppContext';
 import { exportBackup, importBackup, inspectBackup, updateSettings, type BackupImportResult } from '@/lib/db';
 import { exportBackupFile, readBackupFile, saveTextFile } from '@/lib/backup';
 import { describeBackupAge } from '@/lib/backupHealth';
 import { tasksToCsv, habitLogsToCsv, focusSessionsToCsv } from '@/lib/csv';
 import { hasProgress } from '@/lib/chrono/persistence';
-import { useFocusSessions, useHabitLogs, useHabits, useTasks } from '@/lib/queries';
+import { useFocusSessions, useHabitLogs, useHabits, useSettings, useTasks } from '@/lib/queries';
 import { Numeric } from '@/components/ui/Numeric';
 import type { KairosBackupPayload } from '@/types/domain';
 import { MoreInfo, SettingList, SettingRow, StatusPill, Switch, SwitchRow } from './kit';
@@ -65,7 +65,9 @@ interface BackupCenterProps {
  * replacing preferences is opt-in and refused while a focus session runs.
  */
 export function BackupCenter({ counts }: BackupCenterProps) {
-  const { settings, pushToast, focus } = useApp();
+  const settings = useSettings();
+  const { pushToast } = useAppActions();
+  const appStores = useAppStores();
   const tasks = useTasks();
   const habits = useHabits();
   const habitLogs = useHabitLogs();
@@ -200,7 +202,7 @@ export function BackupCenter({ counts }: BackupCenterProps) {
 
   const confirmImport = async () => {
     if (!pendingBackup || importing) return;
-    if (restorePreferences && hasProgress(focus)) {
+    if (restorePreferences && hasProgress(appStores.focus.get())) {
       pushToast({ title: 'ابتدا جلسهٔ تمرکز را پایان دهید', tone: 'warning' });
       return;
     }

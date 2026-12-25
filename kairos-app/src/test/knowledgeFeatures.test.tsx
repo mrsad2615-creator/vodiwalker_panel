@@ -57,7 +57,8 @@ describe('knowledge vault features', () => {
     fireEvent.keyDown(document.body, { key: '/' });
     expect(document.activeElement).toBe(search);
     search.blur();
-    const sort = screen.getByLabelText('مرتب‌سازی یادداشت‌ها');
+    // The toolbar appears with the first notes (a live query): wait for it rather than racing it.
+    const sort = await screen.findByLabelText('مرتب‌سازی یادداشت‌ها');
     sort.focus();
     fireEvent.keyDown(sort, { key: '/' });
     expect(document.activeElement).toBe(sort);

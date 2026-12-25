@@ -17,10 +17,10 @@ import {
   Trash2,
 } from '@/components/ui/icons';
 import { deleteFocusSession, setTaskStatus } from '@/lib/db';
-import { useFocusSessions, useTasks } from '@/lib/queries';
+import { useFocusSessions, useTasks, useSettings } from '@/lib/queries';
 import { addDays, formatJalaaliShort, getTodayKey } from '@/lib/date';
 import { formatDurationShort } from '@/lib/format';
-import { useApp } from '@/context/AppContext';
+import { useAppActions, useFocusState } from '@/context/AppContext';
 import { Numeric } from '@/components/ui/Numeric';
 import { ComparisonChart } from '@/components/charts/ComparisonChart';
 import { NumericInput } from '@/components/ui/NumericInput';
@@ -43,22 +43,9 @@ const PRESET_DURATIONS = [15, 25, 45, 60, 90] as const;
 const FOCUS_LINKS: readonly RoomLink[] = ['focus-timers', 'focus-auto-advance', 'focus-dnd'];
 
 export function FocusPage() {
-  const {
-    settings,
-    focus,
-    setFocusMode,
-    setChronoConfig,
-    seekFocusSegment,
-    setAutoAdvance,
-    setDndInFocus,
-    setFocusLinkedTask,
-    startOrResumeFocus,
-    pauseFocus,
-    resetFocus,
-    finishAndSaveFocus,
-    skipPomodoroPhase,
-    pushToast,
-  } = useApp();
+  const { setFocusMode, setChronoConfig, seekFocusSegment, setAutoAdvance, setDndInFocus, setFocusLinkedTask, startOrResumeFocus, pauseFocus, resetFocus, finishAndSaveFocus, skipPomodoroPhase, pushToast } = useAppActions();
+  const settings = useSettings();
+  const focus = useFocusState();
 
   const [showCustomConfig, setShowCustomConfig] = useState(false);
 
@@ -611,8 +598,8 @@ export function FocusPage() {
           </div>
         </div>
         {/* Sound Studio — actual recordings and synthesised layers, mixer, sleep timer, breath */}
-        <details className="relative mt-5 rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] px-4 py-3">
-          <summary className="cursor-pointer text-sm font-semibold text-[var(--text)]">فضای صوتی و تنفس</summary>
+        <details className="relative mt-5 rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] px-4 py-1.5">
+          <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold text-[var(--text)]">فضای صوتی و تنفس</summary>
           <div className="mt-3"><SoundStudio /></div>
         </details>
       </section>
@@ -654,7 +641,7 @@ export function FocusPage() {
           value={focus.linkedTaskId ?? ''}
           disabled={sessionHasProgress}
           onChange={(e) => setFocusLinkedTask(e.target.value || null)}
-          className="min-h-11 min-w-0 flex-1 bg-transparent text-[11.5px] text-[var(--text)] outline-none"
+          className="min-h-11 min-w-0 flex-1 bg-transparent text-xs text-[var(--text)] outline-none"
         >
           <option value="" className="bg-[var(--surface-2)]">
             تمرکز آزاد
@@ -773,8 +760,8 @@ export function FocusPage() {
       )}
 
 
-      <details className="rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] px-4 py-3 text-xs leading-6 text-[var(--text-2)]">
-        <summary className="cursor-pointer font-semibold text-[var(--text)]">راهنمای استفاده از تمرکز و صدا</summary>
+      <details className="rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] px-4 py-1.5 text-xs leading-6 text-[var(--text-2)]">
+        <summary className="min-h-11 cursor-pointer py-2.5 font-semibold text-[var(--text)]">راهنمای استفاده از تمرکز و صدا</summary>
         <ol className="mt-2 list-inside list-decimal space-y-1">
           <li>یک حالت انتخاب کنید: پومودورو برای تمرکز و استراحت، بلوک‌های عمیق برای چند نوبت کار، شمارش معکوس برای یک بازه و زمان‌سنج آزاد برای زمان نامحدود.</li>
           <li>برای تنظیم زمان، دکمهٔ تنظیمات کنار عنوان را باز کنید. در صورت نیاز، یک وظیفه را پایین صفحه به جلسه پیوند دهید.</li>
@@ -815,7 +802,7 @@ export function FocusPage() {
                   style={{ background: 'color-mix(in srgb, var(--accent-fg) 55%, transparent)' }}
                 />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-[11.5px] text-[var(--text)]">
+                  <p className="truncate text-xs text-[var(--text)]">
                     {s.taskTitleSnapshot || `جلسهٔ ${modeLabel(s.mode)}`}
                   </p>
                   <p className="mt-0.5 text-xs text-[var(--text-3)]">

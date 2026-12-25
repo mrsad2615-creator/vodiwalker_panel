@@ -12,6 +12,11 @@ import { useSceneLive } from '@/components/scenes/RoomScene';
 import { ArrowLeftRight, Calendar, Check, RotateCcw, Timer, X } from '@/components/ui/icons';
 import { hueOf, oklchLinear } from '@/components/gl/palette';
 import { createTaskFieldRenderer, type TaskFieldPalette, type TaskFieldRenderer } from '@/components/gl/taskFieldRenderer';
+import { acquireRenderer, afterNextPaint, releaseRenderer } from '@/components/gl/glKeeper';
+// One empty list for every render: a fresh [] default would rebuild the field
+// (and re-upload it to the GPU) on each render of a caller that passes no goals.
+const NO_GOALS: Goal[] = [];
+
 
 /**
  * «نقشهٔ چهار ناحیه»: every open task the room shows, standing on the
@@ -91,7 +96,7 @@ function quadrantLabel(q: EisenhowerQuadrant): string {
 }
 
 export function TaskConstellation({
-  tasks, allTasks, assessments: given, goals = [], todayKey, capacityMinutes = 240, accent,
+  tasks, allTasks, assessments: given, goals = NO_GOALS, todayKey, capacityMinutes = 240, accent,
   onOpenTask, onComplete, onFocus, onReschedule, onMoveQuadrant,
 }: TaskConstellationProps) {
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
@@ -100,6 +105,7 @@ export function TaskConstellation({
   const [moveOpen, setMoveOpen] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const [glState, setGlState] = useState<'pending' | 'webgl' | 'svg'>('pending');
+  const [attached, setAttached] = useState(0);
   const [orbited, setOrbited] = useState(false);
   const [announcement, setAnnouncement] = useState('');
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -173,19 +179,33 @@ export function TaskConstellation({
     const canvas = canvasRef.current;
     if (!canvas) return undefined;
     let renderer: TaskFieldRenderer | null = null;
-    try {
-      renderer = createTaskFieldRenderer(canvas, { onLost: () => setGlState('svg'), onFrame: placeOverlays });
-    } catch {
-      renderer = null;
-    }
-    rendererRef.current = renderer;
-    const frame = requestAnimationFrame(() => setGlState(renderer ? 'webgl' : 'svg'));
-    const observer = typeof ResizeObserver !== 'undefined' && renderer ? new ResizeObserver(() => renderer?.resize()) : null;
-    observer?.observe(canvas);
+    let observer: ResizeObserver | null = null;
+    // Built after the room has painted (glKeeper.afterNextPaint): a tap paints at
+    // once. Handed back when the room was only hidden: no new context per visit.
+    const cancel = afterNextPaint(() => {
+      try {
+        renderer = acquireRenderer(canvas, () => createTaskFieldRenderer(canvas, { onLost: () => setGlState('svg'), onFrame: placeOverlays }));
+      } catch {
+        renderer = null;
+      }
+      rendererRef.current = renderer;
+      setGlState(renderer ? 'webgl' : 'svg');
+      // Every attach (first build or a room shown again) re-feeds the renderer below.
+      setAttached((count) => count + 1);
+      const attachedRenderer = renderer;
+      if (attachedRenderer && typeof ResizeObserver !== 'undefined') {
+        observer = new ResizeObserver((entries) => {
+          // The entry carries the new size: no layout read in the callback.
+          const box = entries[entries.length - 1]?.contentRect;
+          attachedRenderer.resize(box ? { width: box.width, height: box.height } : undefined);
+        });
+        observer.observe(canvas);
+      }
+    });
     return () => {
-      cancelAnimationFrame(frame);
+      cancel();
       observer?.disconnect();
-      renderer?.dispose();
+      releaseRenderer(canvas, renderer);
       rendererRef.current = null;
     };
   }, [placeOverlays]);
@@ -201,11 +221,11 @@ export function TaskConstellation({
 
   useEffect(() => {
     rendererRef.current?.setReducedMotion(reduced);
-  }, [reduced, glState]);
+  }, [reduced, glState, attached]);
 
   useEffect(() => {
     rendererRef.current?.setVisible(live);
-  }, [live, glState]);
+  }, [live, glState, attached]);
 
   useEffect(() => {
     const renderer = rendererRef.current;
@@ -231,7 +251,7 @@ export function TaskConstellation({
       palette,
     });
     placeOverlays();
-  }, [field, selectedQ, selected, palette, glState, placeOverlays]);
+  }, [field, selectedQ, selected, palette, glState, attached, placeOverlays]);
 
   // ── Selection ──────────────────────────────────────────────────────────
   const announceQuadrant = (q: EisenhowerQuadrant | null) => {

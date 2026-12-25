@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { MoreHorizontal, Sliders } from '@/components/ui/icons';
 import type { NavTab } from '@/types/domain';
 import { applySectionAppearance } from '@/lib/sections';
 import { useEffectiveMotion } from '@/lib/useEffectiveMotion';
 import { useRoomLink, type RoomLink } from '@/lib/roomLinks';
 import { INITIAL_CHROME, resolveScrollChrome, type ScrollChrome } from '@/lib/scrollChrome';
-import { useApp } from '@/context/AppContext';
+import { useActiveTab, useAppActions, useAppStores, useFocusSelector, useSearchOpen, useToasts } from '@/context/AppContext';
+import { useSettings } from '@/lib/queries';
+import type { AppStores, FocusState } from '@/context/AppContext';
 import { KairosMarkTile } from '@/components/ui/KairosMark';
 import { Search } from '@/components/ui/icons';
 import { APP_VERSION, BUILD_NUMBER } from '@/lib/buildInfo';
@@ -14,31 +16,67 @@ import { ToastHost } from '@/components/ui/ToastHost';
 import { formatTimerSeconds } from '@/lib/format';
 import { setupAndroidBackButton, triggerHaptic } from '@/lib/native';
 import { SearchSheet } from '@/components/search/SearchSheet';
-import { CommandCenter } from '@/features/assistant/CommandCenter';
 import { WidgetSync } from '@/components/settings/WidgetSync';
 import { changeShortcut, normalizeShortcuts, SHORTCUTS, type ShortcutTab } from '@/lib/navigation';
 import { updateSettings } from '@/lib/db';
 import { SIGNATURE_HUES } from '@/lib/sectionSignature';
 import { LivingBackdrop } from './LivingBackdrop';
+import { installAmbientRest, wakeAmbient } from '@/lib/ambientRest';
 import { DESTINATIONS } from './destinations';
 
 
 const DOCK_LINKS: readonly RoomLink[] = ['dock'];
 
+// Narrow reads of the focus clock: the shell re-renders only when the session
+// starts or stops, and only the small timer pill re-renders every second.
+const selectRunning = (focus: FocusState) => focus.isRunning;
+const selectTimerText = (focus: FocusState) =>
+  formatTimerSeconds(focus.mode === 'free' ? focus.elapsedSeconds : focus.remainingSeconds);
+
+function LiveFocusTime() {
+  const text = useFocusSelector(selectTimerText);
+  return <Numeric value={text} variant="geo" className="text-[11px] font-medium" />;
+}
+
+/** Toasts follow their own store: a toast never re-renders the shell. */
+function ShellToasts({ onDismiss }: { onDismiss: (id: string) => void }) {
+  const toasts = useToasts();
+  return <ToastHost toasts={toasts} onDismiss={onDismiss} />;
+}
+
+const QuietBackdrop = memo(LivingBackdrop);
+const QuietWidgetSync = memo(WidgetSync);
+
+/** Where each room was scrolled to, so coming back lands where you left (R24). */
+const roomScroll = new Map<NavTab, number>();
+
+/** Records the scroll of the room being left, synchronously when the active room changes. */
+function trackRoomScroll(stores: AppStores, node: HTMLElement): () => void {
+  let previous = stores.nav.get().tab;
+  return stores.nav.subscribe(() => {
+    const next = stores.nav.get().tab;
+    if (next === previous) return;
+    roomScroll.set(previous, node.scrollTop);
+    previous = next;
+  });
+}
+
+/** Puts the entered room where it was left (the top for a first visit), before the first paint. */
+function restoreRoomScroll(node: HTMLElement, tab: NavTab): void {
+  const top = roomScroll.get(tab) ?? 0;
+  // 'instant', not 'auto': the scroller has scroll-behavior: smooth, and 'auto'
+  // would follow it — the old reset visibly scrolled every room on arrival.
+  if (typeof node.scrollTo === 'function') node.scrollTo({ top, behavior: 'instant' });
+  else node.scrollTop = top;
+}
+
 export function AppShell({ children }: { children: ReactNode }) {
-  const {
-    activeTab,
-    setActiveTab,
-    openEditTask,
-    openCreateTask,
-    settings,
-    toasts,
-    dismissToast,
-    pushToast,
-    focus,
-    searchOpen,
-    setSearchOpen,
-  } = useApp();
+  const activeTab = useActiveTab();
+  const { setActiveTab, openEditTask, openCreateTask, dismissToast, pushToast, setSearchOpen } = useAppActions();
+  const stores = useAppStores();
+  const settings = useSettings();
+  const searchOpen = useSearchOpen();
+  const focusRunning = useFocusSelector(selectRunning);
   const [moreOpen, setMoreOpen] = useState(false);
   const [editingNav, setEditingNav] = useState(false);
   const [draftShortcuts, setDraftShortcuts] = useState<ShortcutTab[]>(() => normalizeShortcuts(settings.navShortcuts));
@@ -67,7 +105,16 @@ export function AppShell({ children }: { children: ReactNode }) {
   const handleNav = (tab: NavTab) => {
     setMoreOpen(false);
     setEditingNav(false);
-    if (tab === activeTab) return;
+    if (tab === activeTab) {
+      // Tapping the room you are in takes you back to its top (the platform convention).
+      const node = mainRef.current;
+      if (node && node.scrollTop > 0) {
+        const smooth = typeof window.matchMedia === 'function' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (typeof node.scrollTo === 'function') node.scrollTo({ top: 0, behavior: smooth ? 'smooth' : 'auto' });
+        else node.scrollTop = 0;
+      }
+      return;
+    }
     // Revealing the bar is part of navigating, not of an effect that may land
     // after the user has already started reading.
     setChrome(INITIAL_CHROME);
@@ -76,25 +123,40 @@ export function AppShell({ children }: { children: ReactNode }) {
     // Scroll reset happens in the effect below — the document no longer scrolls.
   };
 
-  // Android hardware back: close sheet → go home → leave app (never kill mid-flow)
+  // Android hardware back: close sheet → go home → leave app (never kill mid-flow).
+  // Registered once. Before, it was re-registered on every room change, and a
+  // cleanup that ran before the asynchronous registration finished left the old
+  // listener behind — one press could then both go home and minimise the app.
+  const moreOpenRef = useRef(moreOpen);
+  useEffect(() => { moreOpenRef.current = moreOpen; }, [moreOpen]);
   useEffect(() => {
+    let disposed = false;
     let remove: (() => void) | undefined;
     void setupAndroidBackButton(() => {
-      if (moreOpen) {
+      if (moreOpenRef.current) {
         setMoreOpen(false);
         setEditingNav(false);
         return true;
       }
-      if (activeTab !== 'dashboard') {
+      if (stores.nav.get().tab !== 'dashboard') {
         setActiveTab('dashboard');
         return true;
       }
       return false;
     }).then((cleanup) => {
-      remove = cleanup;
+      if (disposed) cleanup();
+      else remove = cleanup;
     });
-    return () => remove?.();
-  }, [moreOpen, activeTab, setActiveTab]);
+    return () => {
+      disposed = true;
+      remove?.();
+    };
+  }, [stores, setActiveTab]);
+
+  // Ambient loops rest while nobody touches the phone (lib/ambientRest). A room
+  // change counts as activity even without a touch (a widget or notification link).
+  useEffect(() => installAmbientRest(), []);
+  useEffect(() => { wakeAmbient(); }, [activeTab]);
 
   useEffect(() => {
     if (!moreOpen) return;
@@ -102,7 +164,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     const focusable = () => dialog?.querySelectorAll<HTMLElement>(
       'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
     ) ?? [];
-    requestAnimationFrame(() => focusable()[0]?.focus());
+    requestAnimationFrame(() => focusable()[0]?.focus({ preventScroll: true }));
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
@@ -126,14 +188,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [moreOpen]);
 
   useEffect(() => {
-    if (!moreOpen && wasMoreOpenRef.current) moreTriggerRef.current?.focus();
+    // Return focus to «بیشتر» without scrolling: the sheet closes in the same
+    // commit that shows the chosen room, and a scrolling focus() there forced a
+    // synchronous layout of the new room (1.6–2.3 s on the profiled build).
+    if (!moreOpen && wasMoreOpenRef.current) moreTriggerRef.current?.focus({ preventScroll: true });
     wasMoreOpenRef.current = moreOpen;
   }, [moreOpen]);
-
-  const liveFocusDisplay =
-    focus.mode === 'free'
-      ? formatTimerSeconds(focus.elapsedSeconds)
-      : formatTimerSeconds(focus.remainingSeconds);
 
   // Ctrl/⌘+K anywhere in the product opens the box. Escape is handled by the sheet.
   useEffect(() => {
@@ -148,6 +208,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [searchOpen, setSearchOpen]);
 
   const shortcuts = normalizeShortcuts(settings.navShortcuts);
+  const closeSearch = useCallback(() => setSearchOpen(false), [setSearchOpen]);
 
   // Settings search hands over here for «میان‌برهای نوار پایین» (R19): the sheet
   // is the one place to edit them, so open it straight into the editor.
@@ -168,14 +229,15 @@ export function AppShell({ children }: { children: ReactNode }) {
   const navIndex = primaryIndex >= 0 ? primaryIndex : primaryTabs.length;
   const activeLabel = DESTINATIONS.find((item) => item.id === activeTab)?.label ?? '';
 
-  // The shell scrolls its <main>, not the document, so a tab change has to reset
-  // the scroll position explicitly (otherwise you land mid-page on a new screen).
+  // The shell scrolls its <main>, not the document. Rooms stay mounted (RoomHost),
+  // so each room keeps its own scroll position: the one you leave is recorded at
+  // the moment of the switch (the store notifies synchronously, before React
+  // hides the room), the one you enter is restored before the first paint. A room
+  // you have not visited yet starts at the top.
   const scrollRef = useRef<HTMLElement | null>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const node = scrollRef.current;
-    if (!node) return;
-    if (typeof node.scrollTo === 'function') node.scrollTo({ top: 0, behavior: 'auto' });
-    else node.scrollTop = 0;
+    if (node) restoreRoomScroll(node, activeTab);
   }, [activeTab]);
 
   // The top bar tucks itself away while reading downward and returns on the way
@@ -203,15 +265,20 @@ export function AppShell({ children }: { children: ReactNode }) {
     };
 
     node.addEventListener('scroll', onScroll, { passive: true });
-    detachRef.current = () => node.removeEventListener('scroll', onScroll);
-  }, []);
+    // The scroll of the room being left is recorded at the moment of the switch.
+    const untrack = trackRoomScroll(stores, node);
+    detachRef.current = () => {
+      node.removeEventListener('scroll', onScroll);
+      untrack();
+    };
+  }, [stores]);
 
   return (
     <div className="kairos-ambient-bg h-full w-full">
-      <LivingBackdrop section={activeTab} />
-      <ToastHost toasts={toasts} onDismiss={dismissToast} />
-      <WidgetSync onNavigate={setActiveTab} onOpenTask={openEditTask} onCreateTask={openCreateTask} />
-      <SearchSheet open={searchOpen} onClose={() => setSearchOpen(false)} />
+      <QuietBackdrop section={activeTab} />
+      <ShellToasts onDismiss={dismissToast} />
+      <QuietWidgetSync onNavigate={setActiveTab} onOpenTask={openEditTask} onCreateTask={openCreateTask} />
+      <SearchSheet open={searchOpen} onClose={closeSearch} />
 
       {/* Shell owns the viewport; only `.app-scroll` moves. */}
       <div className="app-shell app-safe-frame relative mx-auto w-full max-w-[480px]">
@@ -241,7 +308,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             type="button"
             onClick={() => handleNav('dashboard')}
             aria-label="خانه KAIROS"
-            className="flex min-h-11 shrink-0 items-center gap-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-fg)]"
+            className="flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-fg)]"
           >
             <KairosMarkTile size={26} />
             <span className="shell-brand-word font-display text-[14px] font-semibold leading-none tracking-[0.12em] text-[var(--text)]">
@@ -265,15 +332,15 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Search className="h-3.5 w-3.5" />
           </button>
 
-          {focus.isRunning && activeTab !== 'focus' && (
+          {focusRunning && activeTab !== 'focus' && (
             <button
               type="button"
               onClick={() => handleNav('focus')}
               aria-label="بازگشت به تایمر تمرکز"
-              className="flex items-center gap-2 rounded-[var(--r-pill)] border border-[var(--border-strong)] bg-[var(--surface-2)] px-2.5 py-1"
+              className="flex min-h-11 items-center gap-2 rounded-[var(--r-pill)] border border-[var(--border-strong)] bg-[var(--surface-2)] px-2.5 py-1"
             >
               <span className="focus-live-dot h-1.5 w-1.5 rounded-full bg-[var(--accent-fg)]" />
-              <Numeric value={liveFocusDisplay} variant="geo" className="text-[11px] font-medium" />
+              <LiveFocusTime />
             </button>
           )}
           </div>
@@ -281,7 +348,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </header>
         </div>
 
-        {focus.isRunning && activeTab !== 'focus' && (
+        {focusRunning && activeTab !== 'focus' && (
           <div
             className={`pointer-events-none fixed inset-x-0 top-0 z-40 mx-auto flex w-full max-w-[480px] justify-end px-4 transition-opacity duration-200 ${
               chrome.hidden ? 'opacity-100' : 'opacity-0'
@@ -299,7 +366,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               style={{ backgroundColor: 'color-mix(in srgb, var(--surface-2) 92%, transparent)' }}
             >
               <span className="focus-live-dot h-1.5 w-1.5 rounded-full bg-[var(--accent-fg)]" />
-              <Numeric value={liveFocusDisplay} variant="geo" className="text-[11px] font-medium" />
+              <LiveFocusTime />
             </button>
           </div>
         )}
@@ -310,8 +377,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         )}
         <div className="app-safe-content px-4 pt-4">
-          <div hidden={activeTab === 'assistant'}>{children}</div>
-          <div hidden={activeTab !== 'assistant'}><CommandCenter /></div>
+          {children}
         </div>
         </main>
 

@@ -1,7 +1,9 @@
 import { useState } from 'react';
-import { useApp } from '@/context/AppContext';
+import { useAppActions } from '@/context/AppContext';
+import { useSettings } from '@/lib/queries';
 import { chooseSampleVisibility } from '@/lib/sampleVisibility';
 import type { PhosphorIcon } from '@/components/ui/icons';
+import { ChevronLeft } from '@/components/ui/icons';
 import { Switch } from './Switch';
 
 interface SampleDataControlProps {
@@ -12,7 +14,8 @@ interface SampleDataControlProps {
 
 /** Sample rows are never erased by this control. */
 export function SampleDataControl({ variant = 'card', icon: Icon }: SampleDataControlProps = {}) {
-  const { settings, pushToast } = useApp();
+  const { pushToast } = useAppActions();
+  const settings = useSettings();
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const visible = settings.sampleVisible !== false;
@@ -91,7 +94,7 @@ export function SampleDataControl({ variant = 'card', icon: Icon }: SampleDataCo
     </div>
   );
   if (!confirm) return (
-    <button type="button" onClick={() => setConfirm(true)} className="btn-ghost-luxury min-h-11 w-full rounded-xl px-3 py-2.5 text-start text-[11px] font-semibold text-[var(--accent-fg)]">افزودن داده‌های نمونه ←</button>
+    <button type="button" onClick={() => setConfirm(true)} className="btn-ghost-luxury min-h-11 w-full rounded-xl px-3 py-2.5 text-start text-[12px] font-semibold text-[var(--accent-fg)]"><span className="inline-flex items-center gap-1">افزودن داده‌های نمونه<ChevronLeft aria-hidden="true" className="h-3.5 w-3.5" weight="bold" /></span></button>
   );
   return (
     <div role="region" aria-label="تأیید داده‌های نمونه" className="space-y-2 rounded-xl border border-[var(--accent-fg)]/25 bg-[var(--surface-1)] p-3 text-[11px] leading-6 text-[var(--text)]">

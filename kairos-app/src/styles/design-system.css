@@ -866,10 +866,6 @@ button.rail-row:active {
   background: radial-gradient(circle at 50% 45%, var(--accent-soft) 0%, transparent 68%);
 }
 
-.focus-live-dot {
-  animation: kairos-fade-in 1.6s ease-in-out infinite alternate;
-}
-
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -887,8 +883,8 @@ button.rail-row:active {
   border: 1px solid color-mix(in srgb, var(--accent-fg) 18%, transparent);
   background: linear-gradient(165deg, color-mix(in srgb, var(--surface-2) 96%, var(--accent) 4%), var(--surface-1));
   box-shadow: 0 14px 32px -12px rgba(0,0,0,.75), inset 0 1px 0 rgba(255,255,255,.09);
-  backdrop-filter: blur(22px) saturate(130%);
-  -webkit-backdrop-filter: blur(22px) saturate(130%);
+  /* No backdrop blur: the dock is ~96% opaque, so a 22 px blur behind it was
+     invisible but had to be recomputed on every frame the page moved. */
 }
 .kairos-nav-item {
   display: flex;
@@ -1011,7 +1007,7 @@ button.rail-row:active {
 .assistant-safety-note { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; color: var(--text-2); font-size: .75rem; line-height: 1.7; }
 .assistant-safety-note__dot { width: 6px; height: 6px; flex: none; border-radius: 50%; background: var(--accent-fg); }
 .assistant-safety-note details { margin-inline-start: auto; }
-.assistant-safety-note summary, .assistant-more-commands summary { cursor: pointer; color: var(--accent-fg); font-weight: 600; min-height: 44px; display: flex; align-items: center; }
+.assistant-safety-note summary, .assistant-more-commands summary { cursor: pointer; color: var(--accent-fg); font-weight: 600; min-height: 44px; min-width: 44px; display: flex; align-items: center; justify-content: center; }
 .assistant-safety-note details[open] { flex-basis: 100%; }
 .assistant-safety-note details p { padding: .5rem .75rem; margin: 0; border-inline-start: 2px solid var(--accent-fg); line-height: 1.9; }
 .assistant-results { scroll-margin-top: 12px; }
@@ -1039,8 +1035,8 @@ button.rail-row:active {
 .assistant-insight__reason,.assistant-insight__next { margin-top:.25rem;color:var(--text-2);font-size:.75rem;line-height:1.85; }
 .assistant-insight__next { padding-inline-start:.65rem;border-inline-start:2px solid var(--accent-fg); }
 .assistant-insight__actions { display:flex;align-items:center;gap:.75rem;flex-wrap:wrap;margin-top:.55rem; }
-.assistant-insight__action,.assistant-insight__alternatives button { min-height:44px;color:var(--accent-fg);font-size:.75rem;font-weight:700; }
-.assistant-insight__more summary { min-height:44px;display:flex;align-items:center;color:var(--text-3);font-size:.7rem;cursor:pointer; }
+.assistant-insight__action,.assistant-insight__alternatives button,.assistant-insight__more article button { display:inline-flex;align-items:center;gap:4px;min-height:44px;color:var(--accent-fg);font-size:.75rem;font-weight:700; }
+.assistant-insight__more summary { min-height:44px;display:flex;align-items:center;color:var(--text-3);font-size:.75rem;cursor:pointer; }
 .assistant-insight__alternatives { display:grid;gap:.4rem;flex-basis:100%;width:100%; }
 .assistant-insight__alternatives article { padding:.65rem .75rem;border:1px solid var(--border);border-radius:var(--r-field);background:var(--surface-1); }
 .assistant-insight__alternatives h3 {font-size:.75rem;font-weight:700;color:var(--text)}
@@ -1080,7 +1076,7 @@ button.rail-row:active {
   [data-motion='ultra'] .luxury-card,[data-motion='ultra'] .luxury-card-hero { animation:none; }
 }
 .assistant-insight__more { margin-top:.25rem;border-top:1px solid var(--border); }
-.assistant-insight__more summary { min-height:42px;display:flex;align-items:center;color:var(--text-3);font-size:.68rem;cursor:pointer; }
+.assistant-insight__more summary { min-height:44px;display:flex;align-items:center;color:var(--text-3);font-size:.75rem;cursor:pointer; }
 .assistant-insight__detail { padding:.15rem 0 .2rem; }
 .assistant-insight__detail .assistant-insight__reason,.assistant-insight__detail .assistant-insight__next { margin-top:.35rem; }
 .sound-range { display:block; min-height:44px; touch-action:pan-x; cursor:pointer; }
@@ -1208,23 +1204,19 @@ button.rail-row::after, .assistant-example::after, .segmented > button::after {
   box-shadow:0 0 0 3px var(--accent-soft);
 }
 
-/* Subtle live signal for timers and in-progress focus; static in standard mode. */
-.focus-live-dot { box-shadow:0 0 0 0 var(--accent-glow); animation:kairos-live-breathe 2.4s ease-out infinite; }
-@keyframes kairos-live-breathe {
-  0%,100% { box-shadow:0 0 0 0 var(--accent-glow); }
-  50% { box-shadow:0 0 0 5px transparent; }
+/* Subtle live signal for timers and in-progress focus; static in standard mode.
+   A ring grows out of the dot and fades: transform and opacity only, so the
+   compositor runs it with no style recalc or repaint per frame. (R24: the old
+   box-shadow pulse cost about 60 style recalcs a second, in every room, for as
+   long as a focus session ran.) Room entrances belong to RoomFrame
+   (components/layout/RoomHost), not to a stylesheet rule. */
+.focus-live-dot { position:relative; }
+.focus-live-dot::after { content:"";position:absolute;inset:0;border-radius:inherit;background:var(--accent-fg);opacity:0;pointer-events:none;animation:kairos-live-ring 2.4s cubic-bezier(.2,0,0,1) infinite; }
+@keyframes kairos-live-ring {
+  0% { opacity:.5;transform:scale(1); }
+  70%,100% { opacity:0;transform:scale(3.2); }
 }
-
-/* Page-level reveal only in Ultra: cinematic baseline stays calm and no content
-   is hidden before hydration. */
-[data-motion='ultra'] .app-safe-content > div:not([hidden]) {
-  animation:kairos-room-arrive 300ms var(--ease-out) both;
-}
-@keyframes kairos-room-arrive {
-  from { opacity:.82; transform:translateY(5px); }
-  to { opacity:1; transform:translateY(0); }
-}
-[data-motion='standard'] .focus-live-dot { animation:none; }
+[data-motion='standard'] .focus-live-dot::after { animation:none; }
 [data-motion='standard'] button:not(:disabled), [data-motion='standard'] [role='button']:not([aria-disabled='true']) {
   transition-duration:80ms;
 }
@@ -1629,7 +1621,7 @@ button.rail-row::after, .assistant-example::after, .segmented > button::after {
 .tasks-view-tab { font-family:var(--font-persian);font-size:.76rem;line-height:1.6; }
 .tasks-toolbar .tasks-search-input { font-family:var(--font-persian);font-size:.82rem;line-height:1.75; }
 .tasks-page-shell .rail-row button:nth-of-type(2) span:first-child { font-family:var(--font-persian);font-size:.9rem;line-height:1.8;letter-spacing:0; }
-.tasks-page-shell .rail-row button:nth-of-type(2) span:last-child { font-family:var(--font-persian);font-size:.7rem;line-height:1.7; }
+.tasks-page-shell .rail-row button:nth-of-type(2) span:last-child { font-family:var(--font-persian);font-size:.75rem;line-height:1.7; }
 @media (max-width:390px) {
   .tasks-hero__main { gap:12px; }
   .tasks-hero__insights { grid-template-columns:1.3fr 1fr 1fr; }

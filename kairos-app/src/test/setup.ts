@@ -1,5 +1,15 @@
 import 'fake-indexeddb/auto';
 import '@testing-library/jest-dom/vitest';
+import { cleanup } from '@testing-library/react';
+import { afterEach } from 'vitest';
+import { resetLiveTablesForTests } from '@/lib/liveTable';
+
+// Shared live tables (lib/liveTable) keep their last rows between readers; each
+// test starts from a clean cache, after its components have unmounted.
+afterEach(() => {
+  cleanup();
+  resetLiveTablesForTests();
+});
 
 // Mock scrollTo and matchMedia for JSDOM
 if (typeof window !== 'undefined') {

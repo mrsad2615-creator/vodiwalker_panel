@@ -25,7 +25,7 @@ import {
 } from '@/components/ui/icons';
 import type { Habit, HabitLog } from '@/types/domain';
 import { clearHabitLog, deleteHabit, getStoredHabitLog, updateHabit, upsertHabitLog } from '@/lib/db';
-import { useFocusSessions, useGoals, useHabitLogs, useHabits, useTasks } from '@/lib/queries';
+import { rowsReady, useFocusSessions, useGoals, useHabitLogs, useHabits, useTasks, useSettings } from '@/lib/queries';
 import {
   computeAnnualHeatmap,
   computeHabitStats,
@@ -41,7 +41,7 @@ import {
   PERSIAN_WEEKDAYS_SHORT,
 } from '@/lib/date';
 import { triggerHaptic } from '@/lib/native';
-import { useApp } from '@/context/AppContext';
+import { useAppActions } from '@/context/AppContext';
 import { LuxuryCard } from '@/components/ui/LuxuryCard';
 import { Numeric } from '@/components/ui/Numeric';
 import { FlagshipHero } from '@/components/ui/FlagshipHero';
@@ -52,6 +52,7 @@ import {
   type HeatmapOrientation,
 } from '@/components/charts/ActivityHeatmap';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { RowsLoading } from '@/components/ui/RowsLoading';
 import { HabitModal } from './HabitModal';
 import { HabitDetailView } from './HabitDetailView';
 import { HabitDayStatusPanel } from './HabitDayStatusPanel';
@@ -87,7 +88,8 @@ function getScheduleBadge(habit: Habit): string {
 }
 
 export function HabitsPage() {
-  const { settings, pushToast } = useApp();
+  const { pushToast } = useAppActions();
+  const settings = useSettings();
   const todayKey = getTodayKey();
   const currentJYear = dateKeyToJalaali(todayKey).jy;
 
@@ -112,6 +114,8 @@ export function HabitsPage() {
 
   const habits = useHabits();
   const habitLogs = useHabitLogs();
+  // Still reading is not empty: no empty state until the first rows are in.
+  const habitsReady = rowsReady('habits');
   const tasks = useTasks();
   const focusSessions = useFocusSessions();
   const goals = useGoals();
@@ -663,7 +667,9 @@ export function HabitsPage() {
 
       {/* ===================== HABITS LIST / MATRIX ===================== */}
       <section className="space-y-2.5">
-        {visibleHabits.length === 0 ? (
+        {!habitsReady ? (
+          <RowsLoading />
+        ) : visibleHabits.length === 0 ? (
           <EmptyState
             icon={<Flame className="h-5 w-5" />}
             title={
@@ -820,7 +826,9 @@ export function HabitsPage() {
                         )
                       }
                       title="ثبت انجام‌نشده"
-                      className={`flex h-11 w-11 items-center justify-center rounded-lg border transition ${
+                      aria-label="ثبت انجام‌نشده"
+                      aria-pressed={isMissed}
+                      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border transition ${
                         isMissed
                           ? 'border-[var(--danger)]/50 bg-[var(--danger)]/20 text-[var(--danger-fg)]'
                           : 'border-[var(--accent-fg)]/10 bg-[var(--surface-input)] text-[var(--text-3)]'
@@ -1090,7 +1098,7 @@ export function HabitsPage() {
                               void handleSetDayHabit(habit, selectedDateKey, 'step_down')
                             }
                             aria-label="کاهش مقدار"
-                            className="flex h-11 w-11 items-center justify-center rounded-md border border-[var(--accent-fg)]/16 bg-[var(--surface-2)] text-[var(--text-2)] hover:text-[var(--text)]"
+                            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-[var(--accent-fg)]/16 bg-[var(--surface-2)] text-[var(--text-2)] hover:text-[var(--text)]"
                           >
                             <Minus className="h-3 w-3" />
                           </button>
@@ -1106,7 +1114,7 @@ export function HabitsPage() {
                               void handleSetDayHabit(habit, selectedDateKey, 'step_up')
                             }
                             aria-label="افزایش مقدار"
-                            className="flex h-11 w-11 items-center justify-center rounded-md border border-[var(--accent)]/45 bg-[var(--surface-3)] text-[var(--accent-fg)] hover:bg-[var(--accent)] hover:text-[var(--accent-on)]"
+                            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-[var(--accent)]/45 bg-[var(--surface-3)] text-[var(--accent-fg)] hover:bg-[var(--accent)] hover:text-[var(--accent-on)]"
                           >
                             <Plus className="h-3 w-3" />
                           </button>
@@ -1183,7 +1191,7 @@ export function HabitsPage() {
                       </span>
                     </button>
 
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex shrink-0 items-center gap-1.5">
                       <button
                         type="button"
                         onClick={() =>
@@ -1193,6 +1201,7 @@ export function HabitsPage() {
                             isMissed ? 'unlogged' : 'missed'
                           )
                         }
+                        aria-pressed={isMissed}
                         className={`flex min-h-11 items-center gap-1 rounded-xl border px-2.5 py-2 text-xs font-medium transition ${
                           isMissed
                             ? 'border-[var(--danger)]/50 bg-[var(--danger)]/20 text-[var(--danger-fg)]'
@@ -1210,7 +1219,8 @@ export function HabitsPage() {
                             void handleSetDayHabit(habit, selectedDateKey, 'unlogged')
                           }
                           title="برگرداندن به ثبت‌نشده"
-                          className="flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--accent-fg)]/10 bg-[var(--surface-input)] text-[var(--text-3)] hover:text-[var(--text-2)]"
+                          aria-label="برگرداندن به ثبت‌نشده"
+                          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--accent-fg)]/10 bg-[var(--surface-input)] text-[var(--text-3)] hover:text-[var(--text-2)]"
                         >
                           <Minus className="h-3.5 w-3.5" />
                         </button>

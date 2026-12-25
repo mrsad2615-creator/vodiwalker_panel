@@ -2,10 +2,11 @@ import { completeFirstRun } from '@/test/helpers/firstRun';
 import { openSettingsCategory } from '@/test/helpers/settings';
 import { useState } from 'react';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { configure, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import App from '@/App';
 import { NumericInput } from '@/components/ui/NumericInput';
 import { db } from '@/lib/db';
+import { visibleRoom } from '@/test/helpers/rooms';
 
 describe('KAIROS Full Application End-to-End Flow', () => {
   // One long flow through every room: each step waits on live queries, so on a
@@ -114,7 +115,7 @@ describe('KAIROS Full Application End-to-End Flow', () => {
     expect(screen.getByText('تقویم حرارتی سالانه')).toBeInTheDocument();
     expect(screen.getByTestId('habit-day-status')).toBeInTheDocument();
     expect(screen.getByRole('img', { name: /0 از 0 عادت کامل شده/ })).toBeInTheDocument();
-    expect(screen.getByText('انجام‌شده')).toBeInTheDocument();
+    expect(within(visibleRoom()).getByText('انجام‌شده')).toBeInTheDocument();
 
     // The touch-friendly portrait view is the upgraded default; panorama remains available.
     expect(screen.getByRole('button', { name: 'نمای عمودی تقویم' })).toHaveAttribute('aria-pressed', 'true');

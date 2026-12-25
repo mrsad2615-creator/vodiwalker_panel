@@ -5,7 +5,7 @@ import { upsertJournalEntry } from '@/lib/db';
 import { clearJournalDraft, readJournalDraft, writeJournalDraft } from '@/lib/journalDraft';
 import { MOODS } from '@/lib/journal';
 import { formatJalaaliFull, getTodayKey } from '@/lib/date';
-import { useApp } from '@/context/AppContext';
+import { useAppActions } from '@/context/AppContext';
 import type { JournalEntry } from '@/types/domain';
 
 interface JournalSheetProps {
@@ -21,7 +21,7 @@ interface JournalSheetProps {
  * if you want it. No tags, no templates, no "rate your productivity 1–10".
  */
 export function JournalSheet({ open, dateKey = getTodayKey(), entry, onClose }: JournalSheetProps) {
-  const { pushToast } = useApp();
+  const { pushToast } = useAppActions();
   const [mood, setMood] = useState(entry?.mood ?? 3);
   const [highlight, setHighlight] = useState(entry?.highlight ?? '');
   const [note, setNote] = useState(entry?.note ?? '');

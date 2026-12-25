@@ -69,7 +69,9 @@ export interface TaskFieldRenderer {
   readonly webgl2: boolean;
   update(input: TaskFieldInput): void;
   setReducedMotion(reduced: boolean): void;
-  resize(): void;
+  resize(size?: { width: number; height: number }): void;
+  /** Frees the drawing buffer while the canvas is hidden and parked (see glKeeper). */
+  trim(): void;
   pick(clientX: number, clientY: number): TaskFieldPick | null;
   /** CSS-pixel point of a pillar top or a quadrant's label corner; null when off screen. */
   project(target: TaskFieldTarget): { x: number; y: number } | null;
@@ -322,7 +324,8 @@ export function createTaskFieldRenderer(canvas: HTMLCanvasElement, options: Task
       }
     },
     setReducedMotion(value) { e.setReducedMotion(value); },
-    resize() { e.resize(); },
+    resize(size) { e.resize(size); },
+    trim() { e.trim(); },
     pick(clientX, clientY) {
       const ray = e.ray(clientX, clientY);
       if (!ray) return null;

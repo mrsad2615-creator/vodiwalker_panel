@@ -26,7 +26,7 @@ import type {
   TaskStatus,
 } from '@/types/domain';
 import { archiveTask, deleteTask, setTaskStatus, updateTask } from '@/lib/db';
-import { useGoals, useTasks } from '@/lib/queries';
+import { rowsReady, useGoals, useTasks, useSettings } from '@/lib/queries';
 import { PriorityBadge, PriorityField, usePriorityRanking } from './PriorityField';
 import { BAND_META, type PriorityBand } from '@/lib/priorityModel';
 import { getTodayKey } from '@/lib/date';
@@ -37,13 +37,14 @@ import {
   QUADRANT_META,
 } from '@/lib/format';
 import { triggerHaptic } from '@/lib/native';
-import { useApp } from '@/context/AppContext';
+import { useAppActions } from '@/context/AppContext';
 import { LuxuryCard } from '@/components/ui/LuxuryCard';
 import { Rail, RailRow } from '@/components/ui/Rail';
 import { sectionEyebrow } from '@/lib/sections';
 import { Numeric } from '@/components/ui/Numeric';
 import { ComparisonChart } from '@/components/charts/ComparisonChart';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { RowsLoading } from '@/components/ui/RowsLoading';
 import { MotionPop } from '@/components/motion/SectionMotion';
 import { TaskConstellation } from '@/components/tasks/TaskConstellation';
 import { FlagshipHero } from '@/components/ui/FlagshipHero';
@@ -60,7 +61,8 @@ const TASK_GROUP_VISUAL: Record<TaskGroupId, { eyebrow: string; detail: string; 
 };
 
 export function TasksPage() {
-  const { openCreateTask, openEditTask, pushToast, settings, setActiveTab, setFocusLinkedTask } = useApp();
+  const { openCreateTask, openEditTask, pushToast, setActiveTab, setFocusLinkedTask } = useAppActions();
+  const settings = useSettings();
   const [viewMode, setViewMode] = useState<TaskViewMode>('list');
   const [search, setSearch] = useState('');
   const [showFilters, setShowFilters] = useState(false);
@@ -76,6 +78,8 @@ export function TasksPage() {
   const todayKey = getTodayKey();
   const tasks = useTasks();
   const goals = useGoals();
+  // Still reading is not empty: no empty state until the first rows are in.
+  const tasksReady = rowsReady('tasks');
   const ranking = usePriorityRanking(tasks, goals, todayKey, settings.dailyFocusGoalMinutes);
   const showReasons = sortMode === 'priority' || bandFilter !== 'all';
 
@@ -215,7 +219,7 @@ export function TasksPage() {
           >
             {task.title}
           </span>
-          <span className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[var(--text-2)]">
+          <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-[var(--text-2)]">
             <span style={{ color: cat.badgeText }}>{cat.label}</span>
             {dueInfo?.label && (
               <>
@@ -303,7 +307,7 @@ export function TasksPage() {
               </p>
             )}
 
-            <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[10px]">
+            <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
               <span
                 className="rounded-md px-1.5 py-0.5 font-medium"
                 style={{ backgroundColor: cat.badgeBg, color: cat.badgeText }}
@@ -318,11 +322,11 @@ export function TasksPage() {
                     : 'bg-[var(--surface-input)] text-[var(--text-2)]'
                 }`}
               >
-                <Numeric value={dueInfo.label} variant="geo" className="text-[10px]" />
+                <Numeric value={dueInfo.label} variant="geo" className="text-xs" />
                 {task.dueTime && (
                   <>
                     <span>•</span>
-                    <Numeric value={task.dueTime} variant="geo" className="text-[10px]" />
+                    <Numeric value={task.dueTime} variant="geo" className="text-xs" />
                   </>
                 )}
               </span>
@@ -332,7 +336,7 @@ export function TasksPage() {
                   <Numeric
                     value={`${doneSubs}/${task.subtasks.length}`}
                     variant="geo"
-                    className="text-[10px]"
+                    className="text-xs"
                   />{' '}
                   زیرکار
                 </span>
@@ -347,7 +351,7 @@ export function TasksPage() {
               )}
 
               <span
-                className="mr-auto inline-flex items-center gap-1 text-[10px]"
+                className="mr-auto inline-flex items-center gap-1 text-xs"
                 style={{ color: PRIORITY_META[task.priority].textColor }}
               >
                 <span
@@ -389,7 +393,7 @@ export function TasksPage() {
                 key={col.id}
                 type="button"
                 onClick={() => handleStatusChange(task, col.id)}
-                className={`flex-1 rounded-lg py-1 text-[10px] font-medium transition ${
+                className={`min-h-11 flex-1 rounded-lg py-1.5 text-xs font-medium transition ${
                   task.status === col.id
                     ? 'bg-[var(--accent)] text-[var(--accent-on)]'
                     : 'bg-[var(--surface-input)] text-[var(--text-2)] hover:text-[var(--text)]'
@@ -523,7 +527,7 @@ export function TasksPage() {
         <LuxuryCard variant="subtle" className="space-y-3 p-3.5">
           <div className="grid grid-cols-2 gap-2.5">
             <div>
-              <label className="mb-1 block text-[10.5px] text-[var(--text-2)]">دسته‌بندی</label>
+              <label className="mb-1 block text-xs text-[var(--text-2)]">دسته‌بندی</label>
               <select
                 value={filterCategory}
                 onChange={(e) => setFilterCategory(e.target.value as TaskCategory | 'all')}
@@ -538,7 +542,7 @@ export function TasksPage() {
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-[10.5px] text-[var(--text-2)]">اولویت</label>
+              <label className="mb-1 block text-xs text-[var(--text-2)]">اولویت</label>
               <select
                 value={filterPriority}
                 onChange={(e) => setFilterPriority(e.target.value as TaskPriority | 'all')}
@@ -589,7 +593,9 @@ export function TasksPage() {
               <button type="button" className="pf-chip" onClick={() => setBandFilter('all')}>حذف صافی «{BAND_META[bandFilter].label}»</button>
             )}
           </div>
-          {listGroups.length === 0 ? (
+          {!tasksReady ? (
+            <RowsLoading />
+          ) : listGroups.length === 0 ? (
             <EmptyState
               icon={<CheckSquare className="h-5 w-5" />}
               title="وظیفه‌ای مطابق فیلتر فعلی یافت نشد"
@@ -662,7 +668,7 @@ export function TasksPage() {
                       style={{ backgroundColor: col.accent }}
                     />
                     <h2 className="text-xs font-bold text-[var(--text)]">{col.title}</h2>
-                    <span className="num-geo text-[10px] text-[var(--text-3)]">{col.en}</span>
+                    <span className="num-geo text-[11px] text-[var(--text-3)]">{col.en}</span>
                   </div>
                   <Numeric
                     value={items.length}
@@ -698,14 +704,14 @@ export function TasksPage() {
                   <div>
                     <div className="flex items-center gap-2">
                       <span
-                        className="num-geo rounded-md px-1.5 py-0.5 text-[10px] font-bold text-[var(--bg)]"
+                        className="num-geo rounded-md px-1.5 py-0.5 text-[11px] font-bold text-[var(--bg)]"
                         style={{ backgroundColor: meta.accent }}
                       >
                         {meta.code}
                       </span>
                       <h2 className="text-xs font-bold text-[var(--text)]">{meta.title}</h2>
                     </div>
-                    <p className="mt-0.5 text-[10.5px] text-[var(--text-2)]">
+                    <p className="mt-0.5 text-xs text-[var(--text-2)]">
                       {meta.subtitle} — <span className="text-[var(--accent-fg)]">{meta.action}</span>
                     </p>
                   </div>
@@ -744,9 +750,9 @@ export function TasksPage() {
                         >
                           <p className="truncate text-xs font-medium text-[var(--text)]">{task.title}</p>
                           {task.dueTime && (
-                            <span className="inline-flex items-center gap-1 text-[10px] text-[var(--text-2)]">
+                            <span className="inline-flex items-center gap-1 text-xs text-[var(--text-2)]">
                               <Clock className="h-2.5 w-2.5" />
-                              <Numeric value={task.dueTime} className="text-[10px]" />
+                              <Numeric value={task.dueTime} className="text-xs" />
                             </span>
                           )}
                         </button>
@@ -756,7 +762,7 @@ export function TasksPage() {
                           onChange={(e) =>
                             handleMoveQuadrant(task, e.target.value as EisenhowerQuadrant)
                           }
-                          className="num-geo rounded-lg border border-[var(--accent-fg)]/16 bg-[var(--surface-2)] px-1.5 py-1 text-[10px] text-[var(--accent-fg)] outline-none"
+                          className="num-geo min-h-11 min-w-11 rounded-lg border border-[var(--accent-fg)]/16 bg-[var(--surface-2)] px-2 text-xs text-[var(--accent-fg)] outline-none"
                         >
                           <option value="q1">Q1</option>
                           <option value="q2">Q2</option>
@@ -776,7 +782,9 @@ export function TasksPage() {
       {/* VIEW 4: COMPLETED ARCHIVE */}
       {viewMode === 'archive' && (
         <div className="space-y-2.5">
-          {filteredTasks.length === 0 ? (
+          {!tasksReady ? (
+            <RowsLoading />
+          ) : filteredTasks.length === 0 ? (
             <EmptyState
               icon={<Archive className="h-5 w-5" />}
               title="آرشیو خالی است"
@@ -792,7 +800,7 @@ export function TasksPage() {
                   <p className="truncate text-xs font-medium text-[var(--text-2)] line-through">
                     {task.title}
                   </p>
-                  <p className="mt-0.5 text-[10.5px] text-[var(--text-3)]">
+                  <p className="mt-0.5 text-xs text-[var(--text-3)]">
                     {CATEGORY_META[task.category].label}
                     {task.completedDate && (
                       <>
@@ -800,7 +808,7 @@ export function TasksPage() {
                         • تکمیل در{' '}
                         <Numeric
                           value={formatRelativeDueLabel(task.completedDate, todayKey).label}
-                          className="text-[10.5px]"
+                          className="text-xs"
                         />
                       </>
                     )}

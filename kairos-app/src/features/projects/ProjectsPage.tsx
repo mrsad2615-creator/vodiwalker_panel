@@ -19,8 +19,8 @@ import {
   toggleStage,
   updateProject,
 } from '@/lib/db';
-import { useApp } from '@/context/AppContext';
-import { useGoals, useProjectStages, useProjects, useTasks } from '@/lib/queries';
+import { useAppActions } from '@/context/AppContext';
+import { useGoals, useProjectStages, useProjects, useTasks, useSettings } from '@/lib/queries';
 import {
   computeProjectProgress,
   describeBasis,
@@ -51,7 +51,8 @@ export function ProjectsPage() {
   const [creating, setCreating] = useState(false);
   const [confirmSample, setConfirmSample] = useState(false);
   const [sampleBusy, setSampleBusy] = useState(false);
-  const { pushToast, settings } = useApp();
+  const { pushToast } = useAppActions();
+  const settings = useSettings();
   const hasSampleProject = projects.some((project) => project.id === SAMPLE_PROJECT_ID && project.sample === true);
 
   const createSample = async () => {
@@ -275,7 +276,7 @@ function ProjectSheet({
   onCreated: (project: Project) => void;
 }) {
   const open = creating || Boolean(project);
-  const { pushToast } = useApp();
+  const { pushToast } = useAppActions();
 
   // The editor is remounted per project (see the `key` on <ProjectSheet>), so
   // every field can simply start from its prop. No hydration effect, and no way
@@ -372,7 +373,7 @@ function ProjectSheet({
       open={open}
       onClose={onClose}
       title={project ? 'ویرایش پروژه' : 'پروژهٔ جدید'}
-      subtitle={project ? formatJalaaliFull(getTodayKey()).compact : 'هدف ← پروژه ← مرحله ← کار'}
+      subtitle={project ? formatJalaaliFull(getTodayKey()).compact : 'هدف › پروژه › مرحله › کار'}
       footer={
         <div className="flex items-center justify-between gap-3 px-5 pb-1">
           {project ? (

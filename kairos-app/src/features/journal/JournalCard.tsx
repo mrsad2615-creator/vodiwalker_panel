@@ -3,11 +3,11 @@ import { BookOpen, ChevronLeft } from '@/components/ui/icons';
 import { LuxuryCard } from '@/components/ui/LuxuryCard';
 import { Numeric } from '@/components/ui/Numeric';
 import { upsertJournalEntry } from '@/lib/db';
-import { useJournal } from '@/lib/queries';
+import { useJournal, useSettings } from '@/lib/queries';
 import { MOODS, computeJournalStats } from '@/lib/journal';
 import { formatJalaaliFull, getTodayKey } from '@/lib/date';
 import { triggerHaptic } from '@/lib/native';
-import { useApp } from '@/context/AppContext';
+import { useAppActions } from '@/context/AppContext';
 import type { JournalEntry } from '@/types/domain';
 import { JournalSheet } from './JournalSheet';
 
@@ -23,7 +23,8 @@ import { JournalSheet } from './JournalSheet';
  */
 /** Home's «ژورنال امروز» card; «لحظه‌ها و تاریخچه» opens the full journal over Home. */
 export function JournalCard({ onOpenJournal }: { onOpenJournal: () => void }) {
-  const { settings, pushToast } = useApp();
+  const { pushToast } = useAppActions();
+  const settings = useSettings();
   const entries = useJournal();
   const [sheetOpen, setSheetOpen] = useState(false);
   const [quickEntry, setQuickEntry] = useState<JournalEntry | null>(null);

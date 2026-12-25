@@ -6,14 +6,14 @@ import {
   BellRinging, BellSimpleZ, Check, ChevronDown, ClockCounterClockwise, Edit3, ListChecks, MoonStars, Plus, Trash2, type PhosphorIcon,
 } from '@/components/ui/icons';
 import { SettingList } from '@/components/settings/kit';
-import { useApp } from '@/context/AppContext';
+import { useAppActions } from '@/context/AppContext';
 import { settingRowId } from '@/features/settings/settingsIndex';
 import { updateSettings } from '@/lib/db';
 import { addDays, formatJalaaliShort, getTodayKey } from '@/lib/date';
 import { RECURRENCE_LABELS } from '@/lib/format';
 import { readDeviceReminderCounts, readReminderSyncStatus, SNOOZE_MINUTES, subscribeReminderSync } from '@/lib/notifications';
 import { fa, faClock } from '@/lib/persianDigits';
-import { useHabitLogs, useHabits, useReminderLog, useReminders, useTasks } from '@/lib/queries';
+import { useHabitLogs, useHabits, useReminderLog, useReminders, useTasks, useSettings } from '@/lib/queries';
 import { AGENDA_META, agendaBucket, planReminders, type AgendaBucket, type PlannedReminder } from '@/lib/reminderPlan';
 import { composeMessage, TONE_META } from '@/lib/reminderVoice';
 import {
@@ -69,7 +69,8 @@ function useNow(stepMs = 30_000): Date {
 }
 
 export function ReminderCenter() {
-  const { settings, pushToast, openEditTask, setActiveTab } = useApp();
+  const { pushToast, openEditTask, setActiveTab } = useAppActions();
+  const settings = useSettings();
   const tasks = useTasks();
   const habits = useHabits();
   const habitLogs = useHabitLogs();
@@ -295,7 +296,7 @@ function Fold({ anchor, icon: Icon, title, summary, warn = false, foldRef, child
 }
 
 function VoiceSettings({ plan }: { plan: PlannedReminder[] }) {
-  const { settings } = useApp();
+  const settings = useSettings();
   const tone = settings.reminderTone ?? 'auto';
   const sampleTitle = plan.find((row) => row.source !== 'habit')?.title ?? plan[0]?.title ?? 'مرور درس';
   const samples = [
@@ -345,7 +346,7 @@ function VoiceSettings({ plan }: { plan: PlannedReminder[] }) {
 }
 
 function ReminderForm({ initial, todayKey, onDone }: { initial: KairosReminder | null; todayKey: string; onDone: () => void }) {
-  const { pushToast } = useApp();
+  const { pushToast } = useAppActions();
   const [title, setTitle] = useState(initial?.title ?? '');
   const [note, setNote] = useState(initial?.note ?? '');
   const [dateKey, setDateKey] = useState(initial?.dateKey ?? todayKey);
@@ -428,7 +429,7 @@ function ReminderForm({ initial, todayKey, onDone }: { initial: KairosReminder |
 }
 
 function CustomList({ reminders, onEdit }: { reminders: KairosReminder[]; onEdit: (row: KairosReminder) => void }) {
-  const { pushToast } = useApp();
+  const { pushToast } = useAppActions();
   const sorted = [...reminders].sort((a, b) => Number(b.active) - Number(a.active) || `${a.dateKey} ${a.time}`.localeCompare(`${b.dateKey} ${b.time}`));
   return (
     <div className="rm-custom">

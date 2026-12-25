@@ -424,7 +424,7 @@ export function HabitsShowcase({
                       const isToday = cellIndex === todayIndex;
                       return (
                         <span key={`${row.habitId}-${matrix.days[cellIndex]}`} data-testid="habit-cell" role="img" aria-label={`${matrix.days[cellIndex]}: ${HABIT_STATUS_LABEL[cell]}`} className={`grid h-[18px] w-[18px] place-items-center rounded-[6px] border ${isToday ? 'ring-2 ring-[color-mix(in_srgb,var(--accent-fg)_45%,transparent)] ring-offset-1 ring-offset-[var(--surface-1)]' : ''}`} style={{ background: style.background, borderColor: style.border, color: style.color }}>
-                          {cell === 'done' ? <Check className="h-2.5 w-2.5" strokeWidth={3} /> : cell === 'partial' ? <span className="text-[8px] font-bold">½</span> : cell === 'missed' ? <span className="text-[9px] leading-none">–</span> : null}
+                          {cell === 'done' ? <Check className="h-2.5 w-2.5" strokeWidth={3} /> : cell === 'partial' ? <span aria-hidden="true" className="block h-2 w-2 rounded-full border-[1.5px] border-current bg-[linear-gradient(90deg,currentColor_50%,transparent_50%)]" /> : cell === 'missed' ? <span aria-hidden="true" className="block h-[2px] w-2 rounded-full bg-current" /> : null}
                         </span>
                       );
                     })}
@@ -438,19 +438,19 @@ export function HabitsShowcase({
           </div>
 
           <footer className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[10px] text-[var(--text-2)]" aria-label="راهنمای وضعیت‌ها">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-[var(--text-2)]" aria-label="راهنمای وضعیت‌ها">
               {([
                 ['done', 'کامل'], ['partial', 'نیمه‌کاره'], ['missed', 'انجام‌نشده'], ['empty', 'بدون ثبت'],
               ] as const).map(([status, label]) => (
                 <span key={status} className="inline-flex items-center gap-1.5">
-                  <span className="grid h-3.5 w-3.5 place-items-center rounded-[4px] border" style={{ background: HABIT_CELL_STYLE[status].background, borderColor: HABIT_CELL_STYLE[status].border, color: HABIT_CELL_STYLE[status].color }}>{status === 'done' ? <Check className="h-2.5 w-2.5" strokeWidth={3} /> : status === 'partial' ? <span className="text-[7px] font-bold">½</span> : status === 'missed' ? <span className="text-[8px]">–</span> : null}</span>
+                  <span className="grid h-3.5 w-3.5 place-items-center rounded-[4px] border" style={{ background: HABIT_CELL_STYLE[status].background, borderColor: HABIT_CELL_STYLE[status].border, color: HABIT_CELL_STYLE[status].color }}>{status === 'done' ? <Check className="h-2.5 w-2.5" strokeWidth={3} /> : status === 'partial' ? <span aria-hidden="true" className="block h-2 w-2 rounded-full border-[1.5px] border-current bg-[linear-gradient(90deg,currentColor_50%,transparent_50%)]" /> : status === 'missed' ? <span aria-hidden="true" className="block h-[2px] w-2 rounded-full bg-current" /> : null}</span>
                   {label}
                 </span>
               ))}
             </div>
-            <span className="text-[10px] text-[var(--text-3)]"><Numeric value={recordedInWeek} variant="geo" /> ثبت در هفته</span>
+            <span className="text-xs text-[var(--text-3)]"><Numeric value={recordedInWeek} variant="geo" /> ثبت در هفته</span>
           </footer>
-          <p className="mt-2 text-[10px] leading-4 text-[var(--text-3)]">برای ثبت یا برداشتن وضعیت امروز، ردیف عادت را لمس کن.</p>
+          <p className="mt-2 text-xs leading-5 text-[var(--text-3)]">برای ثبت یا برداشتن وضعیت امروز، ردیف عادت را لمس کن.</p>
         </>
       )}
     </article>
@@ -756,7 +756,7 @@ export function PlanShowcase({
           <span className="grid h-9 w-9 place-items-center rounded-xl border border-[color-mix(in_srgb,var(--accent-fg)_22%,var(--border))] bg-[color-mix(in_srgb,var(--accent)_12%,transparent)] text-[var(--accent-fg)]"><Timer className="h-4 w-4" /></span>
           <div><span className="eyebrow block leading-none">ظرفیت روز</span><h2 className="mt-1 text-[15px] font-bold text-[var(--text)]">برنامهٔ امروز</h2></div>
         </div>
-        <button type="button" onClick={onOpenTasks} aria-label="همهٔ وظایف" className="min-h-11 min-w-11 rounded-xl px-2 text-[11px] font-semibold text-[var(--accent-fg)] transition-colors hover:bg-[color-mix(in_srgb,var(--accent)_10%,transparent)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent-fg)]">همهٔ کارها</button>
+        <button type="button" onClick={onOpenTasks} className="min-h-11 min-w-11 rounded-xl px-2 text-[11px] font-semibold text-[var(--accent-fg)] transition-colors hover:bg-[color-mix(in_srgb,var(--accent)_10%,transparent)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent-fg)]">همهٔ کارها</button>
       </header>
 
       <div className="mt-4 flex items-end justify-between gap-3">
@@ -794,7 +794,7 @@ export function PlanShowcase({
             <div className="mt-3 flex items-center gap-2.5 rounded-[14px] border border-[color-mix(in_srgb,var(--warning,var(--accent-fg))_28%,var(--border))] bg-[linear-gradient(100deg,color-mix(in_srgb,var(--warning,var(--accent-fg))_8%,transparent),color-mix(in_srgb,var(--surface-2)_55%,transparent))] p-3">
               <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[color-mix(in_srgb,var(--warning,var(--accent-fg))_14%,transparent)] text-[var(--accent-fg)]"><AlertCircle className="h-4 w-4" /></span>
               <span className="min-w-0 flex-1"><span className="block text-[12px] font-semibold text-[var(--text)]"><Numeric value={plan.overflow.length} variant="geo" /> کار بیرون از برنامه</span><span className="mt-1 block text-[11px] leading-5 text-[var(--text-2)]">به‌خاطر محدودیت زمان در برنامهٔ امروز جا نشده‌اند؛ چیزی حذف نشده است.</span></span>
-              <button type="button" onClick={onOpenTasks} className="min-h-11 shrink-0 rounded-xl px-2 text-[10px] font-semibold text-[var(--accent-fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent-fg)]">مرور</button>
+              <button type="button" onClick={onOpenTasks} className="min-h-11 min-w-11 shrink-0 rounded-xl px-2.5 text-xs font-semibold text-[var(--accent-fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent-fg)]">مرور</button>
             </div>
           )}
 

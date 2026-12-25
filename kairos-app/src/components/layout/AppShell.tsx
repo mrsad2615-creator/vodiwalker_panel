@@ -1,24 +1,13 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import {
-  BarChart3,
-  CalendarDays,
-  CheckSquare,
-  ChevronLeft,
-  Home,
-  Flame,
-  MoreHorizontal,
-  Settings,
-  Timer,
-  Lightning,
-  Sliders,
-  Sparkles,
-  BookOpen,
-  Target,
-} from '@/components/ui/icons';
+import { memo, useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { MoreHorizontal, Sliders } from '@/components/ui/icons';
 import type { NavTab } from '@/types/domain';
 import { applySectionAppearance } from '@/lib/sections';
+import { useEffectiveMotion } from '@/lib/useEffectiveMotion';
+import { useRoomLink, type RoomLink } from '@/lib/roomLinks';
 import { INITIAL_CHROME, resolveScrollChrome, type ScrollChrome } from '@/lib/scrollChrome';
-import { useApp } from '@/context/AppContext';
+import { useActiveTab, useAppActions, useAppStores, useFocusSelector, useSearchOpen, useToasts } from '@/context/AppContext';
+import { useSettings } from '@/lib/queries';
+import type { AppStores, FocusState } from '@/context/AppContext';
 import { KairosMarkTile } from '@/components/ui/KairosMark';
 import { Search } from '@/components/ui/icons';
 import { APP_VERSION, BUILD_NUMBER } from '@/lib/buildInfo';
@@ -27,43 +16,76 @@ import { ToastHost } from '@/components/ui/ToastHost';
 import { formatTimerSeconds } from '@/lib/format';
 import { setupAndroidBackButton, triggerHaptic } from '@/lib/native';
 import { SearchSheet } from '@/components/search/SearchSheet';
-import { CommandCenter } from '@/features/assistant/CommandCenter';
 import { WidgetSync } from '@/components/settings/WidgetSync';
-import { Folder as FolderOpen } from '@/components/ui/icons';
 import { changeShortcut, normalizeShortcuts, SHORTCUTS, type ShortcutTab } from '@/lib/navigation';
 import { updateSettings } from '@/lib/db';
-import { SectionCharacter } from '@/components/ui/SectionCharacter';
+import { SIGNATURE_HUES } from '@/lib/sectionSignature';
+import { LivingBackdrop } from './LivingBackdrop';
+import { installAmbientRest, wakeAmbient } from '@/lib/ambientRest';
+import { noteRoomScroll } from '@/lib/roomScroll';
+import { sheetHost } from '@/lib/sheetHost';
+import { installPressFeedback } from '@/lib/pressFeedback';
+import { DESTINATIONS } from './destinations';
 
-const DESTINATIONS: { id: NavTab; label: string; hint: string; icon: typeof Home }[] = [
-  { id: 'dashboard', label: 'خانه', hint: 'نمای کلی روز', icon: Home },
-  { id: 'planner', label: 'برنامه‌ریز', hint: 'نقشهٔ هفتگی و ظرفیت واقعی روز', icon: Target },
-  { id: 'assistant', label: 'دستیار', hint: 'پرسش و فرمان‌های کایروس', icon: Sparkles },
-  { id: 'tasks', label: 'وظایف', hint: 'کارها و اولویت‌ها', icon: CheckSquare },
-  { id: 'habits', label: 'عادت‌ها', hint: 'عادت‌ها و پیگیری', icon: Flame },
-  { id: 'focus', label: 'تمرکز', hint: 'زمان‌سنج و فضای صوتی', icon: Timer },
-  { id: 'motivation', label: 'بینش سیاسی', hint: 'قدرت، ذهن و کنش جمعی', icon: Lightning },
-  { id: 'projects', label: 'پروژه‌ها', hint: 'هدف ← پروژه ← مرحله ← کار', icon: FolderOpen },
-  { id: 'calendar', label: 'تقویم', hint: 'نمای ماهانه شمسی و برنامه‌ی روز', icon: CalendarDays },
-  { id: 'analytics', label: 'تحلیل عملکرد', hint: 'روند، گزارش ماهانه و سالانه', icon: BarChart3 },
-  { id: 'settings', label: 'تنظیمات', hint: 'پروفایل، یادآوری و پشتیبان‌گیری', icon: Settings },
-  { id: 'knowledge', label: 'خزانه دانش', hint: 'یادداشت‌های محلی و برچسب‌ها', icon: BookOpen },
-];
+
+const DOCK_LINKS: readonly RoomLink[] = ['dock'];
+
+// Narrow reads of the focus clock: the shell re-renders only when the session
+// starts or stops, and only the small timer pill re-renders every second.
+const selectRunning = (focus: FocusState) => focus.isRunning;
+const selectTimerText = (focus: FocusState) =>
+  formatTimerSeconds(focus.mode === 'free' ? focus.elapsedSeconds : focus.remainingSeconds);
+
+function LiveFocusTime() {
+  const text = useFocusSelector(selectTimerText);
+  return <Numeric value={text} variant="geo" className="text-[11px] font-medium" />;
+}
+
+/** Toasts follow their own store: a toast never re-renders the shell. */
+function ShellToasts({ onDismiss }: { onDismiss: (id: string) => void }) {
+  const toasts = useToasts();
+  return <ToastHost toasts={toasts} onDismiss={onDismiss} />;
+}
+
+const QuietBackdrop = memo(LivingBackdrop);
+const QuietWidgetSync = memo(WidgetSync);
+
+type MoreSheet = 'closed' | 'open' | 'closing';
+const closeMoreSheet = (current: MoreSheet): MoreSheet => (current === 'open' ? 'closing' : current);
+const endMoreExit = (current: MoreSheet): MoreSheet => (current === 'closing' ? 'closed' : current);
+
+/**
+ * Records the scroll of the room on screen at the moment a switch is requested
+ * (the store notifies synchronously, inside the tap). The room that is entered
+ * restores its own position when it is revealed (RoomHost, lib/roomScroll).
+ */
+function trackRoomScroll(stores: AppStores, node: HTMLElement): () => void {
+  let previous = stores.nav.get().tab;
+  return stores.nav.subscribe(() => {
+    const next = stores.nav.get().tab;
+    if (next === previous) return;
+    noteRoomScroll(node.scrollTop);
+    previous = next;
+  });
+}
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const {
-    activeTab,
-    setActiveTab,
-    openEditTask,
-    openCreateTask,
-    settings,
-    toasts,
-    dismissToast,
-    pushToast,
-    focus,
-    searchOpen,
-    setSearchOpen,
-  } = useApp();
-  const [moreOpen, setMoreOpen] = useState(false);
+  const activeTab = useActiveTab();
+  const { setActiveTab, openEditTask, openCreateTask, dismissToast, pushToast, setSearchOpen } = useAppActions();
+  const stores = useAppStores();
+  const settings = useSettings();
+  const searchOpen = useSearchOpen();
+  const focusRunning = useFocusSelector(selectRunning);
+  // «بیشتر»: 'closing' keeps the sheet in the page for its short exit, inert and
+  // hidden from assistive tech from the first frame (motion-engine.css).
+  const [moreSheet, setMoreSheet] = useState<MoreSheet>('closed');
+  const moreOpen = moreSheet === 'open';
+  useEffect(() => {
+    if (moreSheet !== 'closing') return undefined;
+    // The exit is 160 ms; without animation events (reduced motion, tests) this ends it.
+    const timer = window.setTimeout(() => setMoreSheet(endMoreExit), 320);
+    return () => window.clearTimeout(timer);
+  }, [moreSheet]);
   const [editingNav, setEditingNav] = useState(false);
   const [draftShortcuts, setDraftShortcuts] = useState<ShortcutTab[]>(() => normalizeShortcuts(settings.navShortcuts));
   const [savingNav, setSavingNav] = useState(false);
@@ -71,24 +93,38 @@ export function AppShell({ children }: { children: ReactNode }) {
   const moreTriggerRef = useRef<HTMLButtonElement>(null);
   const moreDialogRef = useRef<HTMLDivElement>(null);
   const mainRef = useRef<HTMLElement | null>(null);
+  const chromeRef = useRef<HTMLDivElement | null>(null);
   const wasMoreOpenRef = useRef(false);
 
-  // One palette for the product; the section only records which room it is.
+  // One interactive accent for the product; the section records which room it
+  // is, and CSS derives that room's decorative signature from it (hybrid palette).
+  const effectiveMotion = useEffectiveMotion(settings).level;
   useEffect(() => {
     applySectionAppearance(
       {
         accent: settings.accentColor,
         backgroundId: settings.backgroundId,
-        motionLevel: settings.motionLevel,
+        motionLevel: effectiveMotion,
       },
       activeTab
     );
-  }, [activeTab, settings.accentColor, settings.backgroundId, settings.motionLevel]);
+  }, [activeTab, settings.accentColor, settings.backgroundId, effectiveMotion]);
 
   const handleNav = (tab: NavTab) => {
-    setMoreOpen(false);
+    // Choosing a room closes «بیشتر» at once: the room's arrival carries the
+    // continuity, and nothing should stand between the tap and the room.
+    setMoreSheet('closed');
     setEditingNav(false);
-    if (tab === activeTab) return;
+    if (tab === activeTab) {
+      // Tapping the room you are in takes you back to its top (the platform convention).
+      const node = mainRef.current;
+      if (node && node.scrollTop > 0) {
+        const smooth = typeof window.matchMedia === 'function' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (typeof node.scrollTo === 'function') node.scrollTo({ top: 0, behavior: smooth ? 'smooth' : 'auto' });
+        else node.scrollTop = 0;
+      }
+      return;
+    }
     // Revealing the bar is part of navigating, not of an effect that may land
     // after the user has already started reading.
     setChrome(INITIAL_CHROME);
@@ -97,25 +133,47 @@ export function AppShell({ children }: { children: ReactNode }) {
     // Scroll reset happens in the effect below — the document no longer scrolls.
   };
 
-  // Android hardware back: close sheet → go home → leave app (never kill mid-flow)
+  // Android hardware back: close sheet → go home → leave app (never kill mid-flow).
+  // Registered once. Before, it was re-registered on every room change, and a
+  // cleanup that ran before the asynchronous registration finished left the old
+  // listener behind — one press could then both go home and minimise the app.
+  const moreOpenRef = useRef(moreOpen);
+  useEffect(() => { moreOpenRef.current = moreOpen; }, [moreOpen]);
   useEffect(() => {
+    let disposed = false;
     let remove: (() => void) | undefined;
     void setupAndroidBackButton(() => {
-      if (moreOpen) {
-        setMoreOpen(false);
+      if (moreOpenRef.current) {
+        setMoreSheet(closeMoreSheet);
         setEditingNav(false);
         return true;
       }
-      if (activeTab !== 'dashboard') {
+      if (stores.nav.get().tab !== 'dashboard') {
         setActiveTab('dashboard');
         return true;
       }
       return false;
     }).then((cleanup) => {
-      remove = cleanup;
+      if (disposed) cleanup();
+      else remove = cleanup;
     });
-    return () => remove?.();
-  }, [moreOpen, activeTab, setActiveTab]);
+    return () => {
+      disposed = true;
+      remove?.();
+    };
+  }, [stores, setActiveTab]);
+
+  // Sheets opened from a room render in the sheet host, in the active room's hue.
+  useEffect(() => {
+    sheetHost().dataset.sig = activeTab;
+  }, [activeTab]);
+
+  // Ambient loops rest while nobody touches the phone (lib/ambientRest). A room
+  // change counts as activity even without a touch (a widget or notification link).
+  useEffect(() => installAmbientRest(), []);
+  // Presses answer in the same frame, before the browser decides it is a tap (lib/pressFeedback).
+  useEffect(() => installPressFeedback(), []);
+  useEffect(() => { wakeAmbient(); }, [activeTab]);
 
   useEffect(() => {
     if (!moreOpen) return;
@@ -123,11 +181,11 @@ export function AppShell({ children }: { children: ReactNode }) {
     const focusable = () => dialog?.querySelectorAll<HTMLElement>(
       'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
     ) ?? [];
-    requestAnimationFrame(() => focusable()[0]?.focus());
+    requestAnimationFrame(() => focusable()[0]?.focus({ preventScroll: true }));
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
-        setMoreOpen(false);
+        setMoreSheet(closeMoreSheet);
         setEditingNav(false);
         return;
       }
@@ -147,14 +205,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [moreOpen]);
 
   useEffect(() => {
-    if (!moreOpen && wasMoreOpenRef.current) moreTriggerRef.current?.focus();
+    // Return focus to «بیشتر» without scrolling: the sheet closes in the same
+    // commit that shows the chosen room, and a scrolling focus() there forced a
+    // synchronous layout of the new room (1.6–2.3 s on the profiled build).
+    if (!moreOpen && wasMoreOpenRef.current) moreTriggerRef.current?.focus({ preventScroll: true });
     wasMoreOpenRef.current = moreOpen;
   }, [moreOpen]);
-
-  const liveFocusDisplay =
-    focus.mode === 'free'
-      ? formatTimerSeconds(focus.elapsedSeconds)
-      : formatTimerSeconds(focus.remainingSeconds);
 
   // Ctrl/⌘+K anywhere in the product opens the box. Escape is handled by the sheet.
   useEffect(() => {
@@ -169,6 +225,15 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [searchOpen, setSearchOpen]);
 
   const shortcuts = normalizeShortcuts(settings.navShortcuts);
+  const closeSearch = useCallback(() => setSearchOpen(false), [setSearchOpen]);
+
+  // Settings search hands over here for «میان‌برهای نوار پایین» (R19): the sheet
+  // is the one place to edit them, so open it straight into the editor.
+  useRoomLink(DOCK_LINKS, () => {
+    setDraftShortcuts(normalizeShortcuts(settings.navShortcuts));
+    setEditingNav(true);
+    setMoreSheet('open');
+  });
   const primaryTabs = DESTINATIONS.filter((item) => item.id === 'dashboard');
   for (const id of shortcuts.slice(0, 2)) {
     const item = DESTINATIONS.find((destination) => destination.id === id);
@@ -177,16 +242,15 @@ export function AppShell({ children }: { children: ReactNode }) {
   const assistant = DESTINATIONS.find((item) => item.id === 'assistant')!;
   primaryTabs.push(assistant);
   const isSecondaryActive = !primaryTabs.some((item) => item.id === activeTab);
+  const primaryIndex = primaryTabs.findIndex((item) => item.id === activeTab);
+  const navIndex = primaryIndex >= 0 ? primaryIndex : primaryTabs.length;
+  const activeLabel = DESTINATIONS.find((item) => item.id === activeTab)?.label ?? '';
 
-  // The shell scrolls its <main>, not the document, so a tab change has to reset
-  // the scroll position explicitly (otherwise you land mid-page on a new screen).
+  // The shell scrolls its <main>, not the document. Rooms stay mounted (RoomHost),
+  // so each room keeps its own scroll position: recorded while you scroll and at
+  // the moment of a switch, restored by the room itself when it is revealed —
+  // after the tap has painted, before the room's first frame (lib/roomScroll).
   const scrollRef = useRef<HTMLElement | null>(null);
-  useEffect(() => {
-    const node = scrollRef.current;
-    if (!node) return;
-    if (typeof node.scrollTo === 'function') node.scrollTo({ top: 0, behavior: 'auto' });
-    else node.scrollTop = 0;
-  }, [activeTab]);
 
   // The top bar tucks itself away while reading downward and returns on the way
   // back up. The decision is pure and returns the previous object whenever
@@ -205,27 +269,39 @@ export function AppShell({ children }: { children: ReactNode }) {
     if (!node) return;
 
     const onScroll = () => {
+      noteRoomScroll(node.scrollTop);
       setChrome((prev) => resolveScrollChrome(prev, node.scrollTop));
+      // Reading progress is a CSS variable on the bar: no React render per frame.
+      const room = node.scrollHeight - node.clientHeight;
+      const progress = room > 8 ? Math.min(1, Math.max(0, node.scrollTop / room)) : 0;
+      chromeRef.current?.style.setProperty('--scroll-progress', progress.toFixed(3));
     };
 
     node.addEventListener('scroll', onScroll, { passive: true });
-    detachRef.current = () => node.removeEventListener('scroll', onScroll);
-  }, []);
+    // The scroll of the room being left is recorded at the moment of the switch.
+    const untrack = trackRoomScroll(stores, node);
+    detachRef.current = () => {
+      node.removeEventListener('scroll', onScroll);
+      untrack();
+    };
+  }, [stores]);
 
   return (
     <div className="kairos-ambient-bg h-full w-full">
-      <ToastHost toasts={toasts} onDismiss={dismissToast} />
-      <WidgetSync onNavigate={setActiveTab} onOpenTask={openEditTask} onCreateTask={openCreateTask} />
-      <SearchSheet open={searchOpen} onClose={() => setSearchOpen(false)} />
+      <QuietBackdrop section={activeTab} />
+      <ShellToasts onDismiss={dismissToast} />
+      <QuietWidgetSync onNavigate={setActiveTab} onOpenTask={openEditTask} onCreateTask={openCreateTask} />
+      <SearchSheet open={searchOpen} onClose={closeSearch} />
 
       {/* Shell owns the viewport; only `.app-scroll` moves. */}
-      <div className="app-shell app-safe-frame relative mx-auto w-full max-w-[var(--shell-w)]">
+      <div className="app-shell app-safe-frame relative mx-auto w-full max-w-[480px]">
         <a href="#main-content" onClick={(event) => { event.preventDefault(); mainRef.current?.focus(); }} className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[120] focus:rounded-lg focus:bg-[var(--surface-1)] focus:px-4 focus:py-3 focus:text-[var(--text)]">پرش به محتوای اصلی</a>
         <main id="main-content" tabIndex={-1} ref={bindScroller} className="app-scroll">
         {/* The bar is sticky and hides by transform only. Toggling layout height
             (the 1.4.4 approach) shifted the content under the finger, which
             re-fired scroll events and made the bar bounce up and down. */}
         <div
+          ref={chromeRef}
           data-chrome={chrome.hidden ? 'hidden' : 'visible'}
           className="sticky top-0 z-30 transition-transform duration-300 ease-out"
           style={{ transform: chrome.hidden ? 'translateY(-104%)' : 'translateY(0)' }}
@@ -233,24 +309,31 @@ export function AppShell({ children }: { children: ReactNode }) {
           inert={chrome.hidden}
         >
         <header
-          className="app-safe-header flex min-h-0 items-center justify-between border-b border-[var(--border)] px-4 pb-3"
+          data-sig={activeTab}
+          className="shell-header app-safe-header flex min-h-0 items-center justify-between gap-2 border-b border-[var(--border)] px-4 pb-3"
           style={{
             backgroundColor: 'color-mix(in srgb, var(--bg) 84%, transparent)',
             backdropFilter: 'blur(14px) saturate(120%)',
             WebkitBackdropFilter: 'blur(14px) saturate(120%)',
           }}
         >
+          <div className="flex min-w-0 items-center gap-2.5">
           <button
             type="button"
             onClick={() => handleNav('dashboard')}
             aria-label="خانه KAIROS"
-            className="flex min-h-11 items-center gap-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-fg)]"
+            className="flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-fg)]"
           >
             <KairosMarkTile size={26} />
-            <span className="font-display text-[14px] font-semibold leading-none tracking-[0.12em] text-[var(--text)]">
+            <span className="shell-brand-word font-display text-[14px] font-semibold leading-none tracking-[0.12em] text-[var(--text)]">
               KAIROS
             </span>
           </button>
+          {/* Room chip: the label is drawn by CSS (attr) so it adds no duplicate text to the page. */}
+          <span key={activeTab} className="shell-section-chip" data-label={activeLabel} aria-hidden="true">
+            <span className="shell-section-chip__dot" />
+          </span>
+          </div>
 
           <div className="flex items-center gap-2">
           <button
@@ -263,24 +346,25 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Search className="h-3.5 w-3.5" />
           </button>
 
-          {focus.isRunning && activeTab !== 'focus' && (
+          {focusRunning && activeTab !== 'focus' && (
             <button
               type="button"
               onClick={() => handleNav('focus')}
               aria-label="بازگشت به تایمر تمرکز"
-              className="flex items-center gap-2 rounded-[var(--r-pill)] border border-[var(--border-strong)] bg-[var(--surface-2)] px-2.5 py-1"
+              className="flex min-h-11 items-center gap-2 rounded-[var(--r-pill)] border border-[var(--border-strong)] bg-[var(--surface-2)] px-2.5 py-1"
             >
               <span className="focus-live-dot h-1.5 w-1.5 rounded-full bg-[var(--accent-fg)]" />
-              <Numeric value={liveFocusDisplay} variant="geo" className="text-[11px] font-medium" />
+              <LiveFocusTime />
             </button>
           )}
           </div>
+          <span className="shell-scroll-progress" aria-hidden="true" />
         </header>
         </div>
 
-        {focus.isRunning && activeTab !== 'focus' && (
+        {focusRunning && activeTab !== 'focus' && (
           <div
-            className={`pointer-events-none fixed inset-x-0 top-0 z-40 mx-auto flex w-full max-w-[var(--shell-w)] justify-end px-4 transition-opacity duration-200 ${
+            className={`pointer-events-none fixed inset-x-0 top-0 z-40 mx-auto flex w-full max-w-[480px] justify-end px-4 transition-opacity duration-200 ${
               chrome.hidden ? 'opacity-100' : 'opacity-0'
             }`}
             style={{ paddingTop: 'calc(var(--safe-top) + 0.5rem)' }}
@@ -296,7 +380,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               style={{ backgroundColor: 'color-mix(in srgb, var(--surface-2) 92%, transparent)' }}
             >
               <span className="focus-live-dot h-1.5 w-1.5 rounded-full bg-[var(--accent-fg)]" />
-              <Numeric value={liveFocusDisplay} variant="geo" className="text-[11px] font-medium" />
+              <LiveFocusTime />
             </button>
           </div>
         )}
@@ -307,24 +391,16 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         )}
         <div className="app-safe-content px-4 pt-4">
-          <SectionCharacter key={activeTab} section={activeTab} />
-          {/* The assistant is a route like any other: mounted only when active.
-              It reads the full app context (activeTab, toasts, per-second focus
-              ticks) and used to stay mounted — hidden — on every screen, so every
-              navigation and toast re-rendered an 843-line surface the user could
-              not see. It is now fresh-mounted on each visit, same behavior as
-              every other page. The page content stays mounted (hidden) so the
-              task modal and shell-owned hooks keep working exactly as before. */}
-          <div hidden={activeTab === 'assistant'}>{children}</div>
-          {activeTab === 'assistant' && <CommandCenter />}
+          {children}
         </div>
         </main>
 
         <nav
           aria-label="ناوبری اصلی"
-          className="app-safe-tabbar app-safe-x pointer-events-none fixed inset-x-0 bottom-0 z-40 mx-auto w-full max-w-[var(--shell-w)] px-2"
+          className="app-safe-tabbar app-safe-x pointer-events-none fixed inset-x-0 bottom-0 z-40 mx-auto w-full max-w-[480px] px-2"
         >
-          <div className="kairos-nav-dock pointer-events-auto grid grid-cols-5 items-stretch">
+          <div className="kairos-nav-dock pointer-events-auto grid grid-cols-5 items-stretch" data-sig={activeTab} style={{ '--nav-index': navIndex } as CSSProperties}>
+            <span className="kairos-nav-glider" aria-hidden="true" />
             {primaryTabs.map((item) => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;
@@ -351,7 +427,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               type="button"
               onClick={() => {
                 void triggerHaptic('light', settings.hapticsEnabled);
-                setMoreOpen(true);
+                setMoreSheet('open');
               }}
               aria-expanded={moreOpen}
               aria-current={isSecondaryActive ? 'page' : undefined}
@@ -367,73 +443,75 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </nav>
 
-        {moreOpen && (
-          <div className="fixed inset-0 z-50 flex items-end justify-center">
+        {moreSheet !== 'closed' && (
+          <div
+            className={`shell-more fixed inset-0 z-50 flex items-end justify-center${moreOpen ? '' : ' is-closing'}`}
+            onAnimationEnd={(event) => {
+              if (!moreOpen && event.target === event.currentTarget.lastElementChild) setMoreSheet(endMoreExit);
+            }}
+            {...(moreOpen ? {} : { inert: true, 'aria-hidden': true })}
+          >
             <button
               type="button"
               aria-label="بستن فهرست"
-              onClick={() => { setMoreOpen(false); setEditingNav(false); }}
-              className="absolute inset-0 bg-black/60"
+              onClick={() => { setMoreSheet(closeMoreSheet); setEditingNav(false); }}
+              className="shell-more__scrim absolute inset-0 bg-black/60"
             />
             <div
-              ref={moreDialogRef}
+              ref={moreOpen ? moreDialogRef : undefined}
               role="dialog"
               aria-modal="true"
               aria-label="بخش‌های دیگر"
-              className="app-safe-bottom-sheet relative w-full max-w-[var(--shell-w)] px-3"
+              className="shell-more__panel app-safe-bottom-sheet relative w-full max-w-[480px] px-3"
             >
               <div className="luxury-glass-sheet max-h-[80dvh] overflow-y-auto p-2">
                 <div className="flex items-center justify-between gap-2 px-3 py-3">
-                  <div><p className="text-sm font-bold text-[var(--text)]">همهٔ بخش‌ها</p><p className="mt-1 text-[10px] text-[var(--text-3)]">میان‌برهای نوار پایین را خودت انتخاب کن</p></div>
-                  <button type="button" onClick={() => { setDraftShortcuts(normalizeShortcuts(settings.navShortcuts)); setEditingNav((value) => !value); }} className="flex items-center gap-1 rounded-xl border border-[var(--border)] px-3 py-2 text-[10px] text-[var(--accent-fg)]"><Sliders size={15} /> شخصی‌سازی</button>
+                  <div><p className="text-sm font-bold text-[var(--text)]">همهٔ بخش‌ها</p><p className="mt-1 text-xs text-[var(--text-3)]">میان‌برهای نوار پایین را خودت انتخاب کن</p></div>
+                  <button type="button" aria-expanded={editingNav} aria-controls="shell-shortcut-editor" onClick={() => { setDraftShortcuts(normalizeShortcuts(settings.navShortcuts)); setEditingNav((value) => !value); }} className="flex min-h-11 items-center gap-1 rounded-xl border border-[var(--border)] px-3 py-2 text-xs text-[var(--accent-fg)]"><Sliders size={15} aria-hidden="true" /> شخصی‌سازی</button>
                 </div>
                 {editingNav && (
-                  <div className="space-y-2 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] p-3">
-                    <p className="text-[10px] leading-5 text-[var(--text-2)]">خانه، دستیار و فهرست ثابت‌اند؛ دو میان‌بر نمایان را انتخاب کن. میان‌برهای قبلی حفظ شده‌اند و همهٔ بخش‌ها در فهرست در دسترس‌اند. انتخاب تکراری جای دو مورد را عوض می‌کند.</p>
+                  <div id="shell-shortcut-editor" className="space-y-2 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] p-3">
+                    <p className="text-xs leading-5 text-[var(--text-2)]">خانه، دستیار و فهرست ثابت‌اند؛ دو میان‌بر نمایان را انتخاب کن. میان‌برهای قبلی حفظ شده‌اند و همهٔ بخش‌ها در فهرست در دسترس‌اند. انتخاب تکراری جای دو مورد را عوض می‌کند.</p>
                     {draftShortcuts.slice(0, 2).map((id, index) => (
-                      <label key={index} className="flex items-center justify-between gap-3 text-[11px] text-[var(--text-2)]">
+                      <label key={index} className="flex items-center justify-between gap-3 text-xs text-[var(--text-2)]">
                         <span>میان‌بر {index + 1}</span>
-                        <select aria-label={`میان‌بر ${index + 1}`} value={id} onChange={(event) => setDraftShortcuts((current) => changeShortcut(current, index, event.target.value as ShortcutTab))} className="luxury-input max-w-[65%] py-1 text-xs">
+                        <select aria-label={`میان‌بر ${index + 1}`} value={id} onChange={(event) => setDraftShortcuts((current) => changeShortcut(current, index, event.target.value as ShortcutTab))} className="luxury-input min-h-11 max-w-[65%] py-1 text-xs">
                           {SHORTCUTS.map((tab) => <option key={tab} value={tab}>{DESTINATIONS.find((item) => item.id === tab)?.label}</option>)}
                         </select>
                       </label>
                     ))}
                     <div className="flex gap-2">
-                      <button type="button" disabled={savingNav} onClick={async () => { setSavingNav(true); try { await updateSettings({ navShortcuts: draftShortcuts }); setEditingNav(false); pushToast({ title: 'میان‌برها ذخیره شدند', tone: 'success' }); } catch { pushToast({ title: 'ذخیره انجام نشد', tone: 'warning' }); } finally { setSavingNav(false); } }} className="btn-royal rounded-xl px-3 py-2 text-[11px] disabled:opacity-50">ذخیرهٔ میان‌برها</button>
-                      <button type="button" onClick={() => setEditingNav(false)} className="btn-ghost-luxury rounded-xl px-3 py-2 text-[11px]">انصراف</button>
+                      <button type="button" disabled={savingNav} onClick={async () => { setSavingNav(true); try { await updateSettings({ navShortcuts: draftShortcuts }); setEditingNav(false); pushToast({ title: 'میان‌برها ذخیره شدند', tone: 'success' }); } catch { pushToast({ title: 'ذخیره انجام نشد', tone: 'warning' }); } finally { setSavingNav(false); } }} className="btn-royal min-h-11 rounded-xl px-3 py-2 text-xs disabled:opacity-50">ذخیرهٔ میان‌برها</button>
+                      <button type="button" onClick={() => setEditingNav(false)} className="btn-ghost-luxury min-h-11 rounded-xl px-3 py-2 text-xs">انصراف</button>
                     </div>
                   </div>
                 )}
-                {DESTINATIONS.map((item) => {
-                  const Icon = item.icon;
-                  const isActive = activeTab === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => handleNav(item.id)}
-                      aria-label={`بخش ${item.label}`}
-                      className="flex w-full items-center gap-3 rounded-[12px] px-3 py-3 text-right transition-colors hover:bg-[var(--surface-3)]"
-                    >
-                      <span
-                        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] border border-[var(--border)] bg-[var(--surface-1)] ${
-                          isActive ? 'text-[var(--accent-fg)]' : 'text-[var(--text-2)]'
-                        }`}
+                <div className="shell-sheet__grid">
+                  {DESTINATIONS.map((item, index) => {
+                    const Icon = item.icon;
+                    const isActive = activeTab === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => handleNav(item.id)}
+                        aria-label={`بخش ${item.label}`}
+                        aria-current={isActive ? 'page' : undefined}
+                        data-active={isActive}
+                        className="shell-sheet-tile"
+                        style={{ '--tile-h': SIGNATURE_HUES[item.id], '--tile-i': index } as CSSProperties}
                       >
-                        <Icon size={16} weight={isActive ? 'fill' : 'regular'} aria-hidden="true" />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-[13px] font-medium text-[var(--text)]">
-                          {item.label}
+                        <span className="shell-sheet-tile__icon" aria-hidden="true">
+                          <Icon size={19} weight={isActive ? 'fill' : 'duotone'} />
                         </span>
-                        <span className="mt-0.5 block truncate text-[11px] text-[var(--text-3)]">
-                          {item.hint}
+                        <span className="shell-sheet-tile__copy">
+                          <span className="shell-sheet-tile__label">{item.label}</span>
+                          <span className="shell-sheet-tile__hint">{item.hint}</span>
                         </span>
-                      </span>
-                      <ChevronLeft className="h-4 w-4 shrink-0 text-[var(--text-3)]" />
-                    </button>
-                  );
-                })}
+                      </button>
+                    );
+                  })}
+                </div>
                 <div className="mt-1 border-t border-[var(--border)] px-3 pt-2.5 pb-1 text-center">
                   <span className="num-geo text-[10px] text-[var(--text-3)]">
                     KAIROS {APP_VERSION} · b{BUILD_NUMBER}

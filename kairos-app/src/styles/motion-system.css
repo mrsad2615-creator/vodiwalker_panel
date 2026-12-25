@@ -20,17 +20,7 @@
 
 /* Route transitions. Geometry is restrained so content remains readable during travel. */
 [data-motion-section] { position: relative; isolation: isolate; }
-[data-motion-section="dashboard"] { --section-motion-accent: #d8b16a; --section-motion-glow: rgba(216,177,106,.12); }
-[data-motion-section="assistant"] { --section-motion-accent: #b7a5ff; --section-motion-glow: rgba(157,132,232,.1); }
-[data-motion-section="tasks"] { --section-motion-accent: #87b7e3; --section-motion-glow: rgba(87,160,225,.13); }
-[data-motion-section="habits"] { --section-motion-accent: #79d5b2; --section-motion-glow: rgba(75,207,152,.13); }
-[data-motion-section="projects"] { --section-motion-accent: #b8a0f1; --section-motion-glow: rgba(158,126,235,.15); }
-[data-motion-section="calendar"] { --section-motion-accent: #e2a58a; --section-motion-glow: rgba(223,143,111,.12); }
-[data-motion-section="focus"] { --section-motion-accent: #d6b36b; --section-motion-glow: rgba(220,177,83,.16); }
-[data-motion-section="analytics"] { --section-motion-accent: #72d4c4; --section-motion-glow: rgba(67,194,177,.13); }
-[data-motion-section="settings"] { --section-motion-accent: #9db5ce; --section-motion-glow: rgba(132,174,211,.11); }
-[data-motion-section="motivation"] { --section-motion-accent: #f0ad77; --section-motion-glow: rgba(233,133,74,.15); }
-[data-motion-section="knowledge"] { --section-motion-accent: #b5ce84; --section-motion-glow: rgba(150,191,95,.13); }
+/* Per-room atmosphere colours come from the section signature (signature.css). */
 
 [data-motion-section]::before {
   position: absolute;
@@ -74,11 +64,12 @@
     box-shadow: inset 0 1px rgba(255,255,255,.035), 0 14px 30px -28px var(--section-motion-accent);
   }
 }
+/* Focus rings are controls: they keep the user's accent in every room. */
 [data-motion-section] :where(button, a, input, select, textarea, [tabindex]):focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--section-motion-accent) 78%, white);
+  outline: 2px solid color-mix(in srgb, var(--accent-fg) 78%, white);
   outline-offset: 3px;
   transition: outline-offset var(--motion-duration-quick) var(--motion-ease-out), box-shadow var(--motion-duration-quick) ease;
-  box-shadow: 0 0 0 5px color-mix(in srgb, var(--section-motion-accent) 15%, transparent);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent-fg) 15%, transparent);
 }
 
 /* Micro-interactions for controls: keep the active hit area stable. */
@@ -87,7 +78,7 @@
 @media (hover: hover) and (pointer: fine) {
   [data-motion-section] :where(button:not(:disabled), [role="button"]:not([aria-disabled="true"])):hover { background-color: color-mix(in srgb, var(--section-motion-accent) 5%, transparent); }
 }
-[data-motion-section] :where(button:not(:disabled), [role="button"]:not([aria-disabled="true"])):active { transform: scale(.975); transition-duration: 80ms; }
+[data-motion-section] :where(button:not(:disabled), [role="button"]:not([aria-disabled="true"])):is(:active, [data-pressed]) { transform: scale(.975); transition-duration: 80ms; }
 [data-motion-section] :where(button:disabled, [aria-disabled="true"]) { cursor: not-allowed; }
 
 /* Meaningful state feedback. Existing text and live-region semantics remain authoritative. */
@@ -112,11 +103,13 @@
 [data-motion-section="dashboard"] .home-greeting,
 [data-motion-section="dashboard"] [data-dashboard-greeting] { animation: dashboard-greeting-in 680ms var(--motion-ease-out) both; }
 [data-motion-section="dashboard"] [data-dashboard-metric] { position: relative; overflow: hidden; }
-[data-motion-section="dashboard"] [data-dashboard-metric]::after { position: absolute; inset-block: 0; inset-inline-start: -55%; width: 38%; content: ""; opacity: .16; pointer-events: none; background: linear-gradient(90deg, transparent, white, transparent); transform: skewX(-18deg); animation: dashboard-glint 1.2s 260ms var(--motion-ease-out) both; }
+[data-motion-section="dashboard"] [data-dashboard-metric]::after { position: absolute; inset-block: 0; inset-inline-start: -55%; width: 38%; content: ""; opacity: .16; pointer-events: none; background: linear-gradient(90deg, transparent, white, transparent); transform: skewX(-18deg); animation: dashboard-glint 1.2s 260ms var(--motion-ease-out) both; --glint-travel: 487%; }
+/* R25: the glint travels by transform (compositor), not by animating its inset (a layout per frame). 487% of its own 38% width = the old 185% of the card. */
+:root[dir="rtl"] [data-motion-section="dashboard"] [data-dashboard-metric]::after { --glint-travel: -487%; }
 [data-motion-section="dashboard"] [data-dashboard-ring] { transform-origin: center; animation: dashboard-ring-land 840ms 120ms var(--motion-ease-spring) both; }
 [data-motion-section="dashboard"] [data-dashboard-today] { border-inline-start: 2px solid color-mix(in srgb, var(--section-motion-accent) 58%, transparent); }
 @keyframes dashboard-greeting-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
-@keyframes dashboard-glint { 0% { inset-inline-start: -55%; opacity: 0; } 25% { opacity: .18; } 100% { inset-inline-start: 130%; opacity: 0; } }
+@keyframes dashboard-glint { 0% { transform: translateX(0) skewX(-18deg); opacity: 0; } 25% { opacity: .18; } 100% { transform: translateX(var(--glint-travel)) skewX(-18deg); opacity: 0; } }
 @keyframes dashboard-ring-land { from { opacity: .4; transform: scale(.82) rotate(-16deg); } to { opacity: 1; transform: scale(1) rotate(0); } }
 [data-motion-section="dashboard"] [data-motion-stagger] > [data-motion-child]:nth-child(1) { --stagger-accent: #e7c27d; }
 [data-motion-section="dashboard"] [data-motion-stagger] > [data-motion-child]:nth-child(2) { --stagger-accent: #85c9ba; }
@@ -213,7 +206,7 @@
 [data-motion-section="motivation"] .motivation-letter::after { position: absolute; z-index: -1; inset: 0; border-radius: inherit; content: ""; pointer-events: none; opacity: .24; background: linear-gradient(125deg, transparent 36%, color-mix(in srgb, var(--section-motion-accent) 11%, transparent) 52%, transparent 68%); background-size: 220% 100%;  }
 [data-motion-section="motivation"] [data-motivation-index] { font-variant-numeric: tabular-nums; letter-spacing: .12em; }
 [data-motion-section="motivation"] [data-motivation-action] { transform-origin: center; transition: color 200ms ease, background-color 240ms ease, transform 200ms var(--motion-ease-out); }
-[data-motion-section="motivation"] [data-motivation-action]:active { transform: scale(.96); }
+[data-motion-section="motivation"] [data-motivation-action]:is(:active, [data-pressed]) { transform: scale(.96); }
 [data-motion-section="motivation"] .civic-power-hero__art { animation: civic-art-settle 1.1s var(--motion-ease-out) both; }
 @keyframes motivation-light-pass { 0%, 56% { background-position: 100% 0; opacity: 0; } 70% { opacity: .28; } 100% { background-position: 0 0; opacity: 0; } }
 @keyframes civic-art-settle { from { transform: scale(1.075); filter: saturate(.72); } to { transform: scale(1.02); filter: saturate(1); } }
@@ -264,7 +257,7 @@
 }
 [data-motion-level="standard"] .motion-atmosphere,
 [data-motion-level="standard"]::before { opacity: 0; }
-[data-motion-level="standard"] :where(button, a, [role="button"]):active { transform: none; }
+[data-motion-level="standard"] :where(button, a, [role="button"]):is(:active, [data-pressed]) { transform: none; }
 [data-motion-level="standard"] .kairos-chart__ripple { display: none; }
 
 /* Standard is the battery-friendly profile: keep state transitions, stop decorative loops. */
@@ -289,7 +282,7 @@
     scroll-behavior: auto !important;
   }
   [data-motion-section]::before, .motion-atmosphere__glow, .motion-atmosphere__veil { opacity: 0 !important; }
-  [data-motion-section] :where(button:not(:disabled), [role="button"]:not([aria-disabled="true"])):active { transform: none; }
+  [data-motion-section] :where(button:not(:disabled), [role="button"]:not([aria-disabled="true"])):is(:active, [data-pressed]) { transform: none; }
 }
 @media (prefers-reduced-transparency: reduce) {
   .motion-atmosphere__grain { display: none; }

@@ -535,16 +535,16 @@ export async function populateStarterWorkspace(todayKey: string = getTodayKey(),
   // Stable namespaced IDs make repeat requests idempotent and keep sample
   // records separate from all previously existing IDs and links.
   const sampleId = (id: string) => `sample-v1:${id}`;
-  const sampleHabits = habits.map((habit) => ({ ...habit, id: sampleId(habit.id), name: `نمونه · ${habit.name}`, reminderTime: null, sample: true as const }));
-  const sampleTasks = tasks.map((task) => ({ ...task, id: sampleId(task.id), title: `نمونه · ${task.title}`, reminderEnabled: false, sample: true as const }));
+  const sampleHabits = habits.map((habit) => ({ ...habit, id: sampleId(habit.id), name: `نمونه، ${habit.name}`, reminderTime: null, sample: true as const }));
+  const sampleTasks = tasks.map((task) => ({ ...task, id: sampleId(task.id), title: `نمونه، ${task.title}`, reminderEnabled: false, sample: true as const }));
   const sampleLogs = habitLogs.map((log) => ({
     ...log, habitId: sampleId(log.habitId), id: makeHabitLogId(sampleId(log.habitId), log.dateKey), sample: true as const,
   }));
   const sampleSessions = focusSessions.map((session) => ({
     ...session, id: sampleId(session.id), taskId: session.taskId ? sampleId(session.taskId) : null,
-    taskTitleSnapshot: session.taskTitleSnapshot ? `نمونه · ${session.taskTitleSnapshot}` : null, sample: true as const,
+    taskTitleSnapshot: session.taskTitleSnapshot ? `نمونه، ${session.taskTitleSnapshot}` : null, sample: true as const,
   }));
-  const sampleGoals = goals.map((goal) => ({ ...goal, id: sampleId(goal.id), title: `نمونه · ${goal.title}`, sample: true as const }));
+  const sampleGoals = goals.map((goal) => ({ ...goal, id: sampleId(goal.id), title: `نمونه، ${goal.title}`, sample: true as const }));
 
   await db.transaction(
     'rw', [db.tasks, db.habits, db.habitLogs, db.focusSessions, db.goals, db.settings, db.projects, db.projectStages], async () => {

@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { isReloadingForStaleBuild } from '@/lib/staleBuild';
 
 interface Props {
   children: ReactNode;
@@ -21,6 +22,8 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   componentDidCatch(error: Error, info: ErrorInfo): void {
+    // A part of an older web build failed to load and the page is already reloading: not an app error.
+    if (isReloadingForStaleBuild()) return;
     // Offline app: keep the trace locally so it survives a restart.
     try {
       const key = 'kairos:last-error';
@@ -35,6 +38,8 @@ export class ErrorBoundary extends Component<Props, State> {
 
   render(): ReactNode {
     if (!this.state.error) return this.props.children;
+    // Reloading into the new build (see lib/staleBuild): a quiet surface, not the error message.
+    if (isReloadingForStaleBuild()) return <div className="min-h-[100dvh] bg-[var(--bg)]" aria-busy="true" />;
 
     return (
       <div className="flex h-full min-h-[100dvh] flex-col items-center justify-center gap-4 overflow-y-auto bg-[var(--bg)] px-8 py-10 text-center">

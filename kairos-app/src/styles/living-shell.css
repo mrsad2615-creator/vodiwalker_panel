@@ -1,0 +1,504 @@
+/* ===========================================================================
+   KAIROS · Living shell
+   The multi-layer backdrop, the glass header, the dock with its glider, the
+   room sheet and the page depth reveal. Contract (enforced by tests):
+   - no star-dust planes and no dot lattice (rejected in R13);
+   - animation only inside @media (prefers-reduced-motion: no-preference) and
+     only for :root:not([data-motion='standard']) — STANDARD (the battery
+     governor's low-power level) is a still picture;
+   - transform/opacity animation only; colours from tokens; text ≥ 12px.
+   =========================================================================== */
+
+/* ---------------------------------------------------------------------------
+   1 · Backdrop
+   --------------------------------------------------------------------------- */
+.living-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  overflow: hidden;
+  pointer-events: none;
+  contain: strict;
+}
+.living-backdrop > span { position: absolute; display: block; pointer-events: none; }
+
+.living-backdrop__aurora { border-radius: 50%; will-change: transform; }
+.living-backdrop__aurora--sig {
+  top: -34vmax;
+  inset-inline-start: -18vmax;
+  width: 86vmax;
+  height: 70vmax;
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--sig) 17%, transparent), color-mix(in oklab, var(--sig) 6%, transparent) 55%, transparent);
+}
+.living-backdrop__aurora--accent {
+  bottom: -30vmax;
+  inset-inline-end: -26vmax;
+  width: 78vmax;
+  height: 64vmax;
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--accent) 13%, transparent), transparent 70%);
+}
+.living-backdrop__aurora--deep {
+  top: 26%;
+  inset-inline-end: -30vmax;
+  width: 64vmax;
+  height: 54vmax;
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--sig-deep) 26%, transparent), transparent 72%);
+}
+
+
+.living-backdrop__sweep {
+  top: -20%;
+  bottom: -20%;
+  left: 0;
+  width: 38%;
+  opacity: 0;
+  background: linear-gradient(100deg, transparent 20%, color-mix(in oklab, var(--sig) 10%, transparent) 50%, transparent 80%);
+  transform: translateX(-140%) skewX(-12deg);
+}
+
+.living-backdrop__bloom {
+  top: -18vmax;
+  left: 50%;
+  width: 72vmax;
+  height: 46vmax;
+  margin-left: -36vmax;
+  border-radius: 50%;
+  opacity: 0;
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--sig) 30%, transparent), transparent);
+}
+
+/* Keeps the reading column calm: the edges carry colour, the centre stays dark. */
+.living-backdrop__vignette {
+  inset: 0;
+  background: radial-gradient(120% 70% at 50% 46%, color-mix(in srgb, var(--bg) 62%, transparent), transparent 78%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion='standard']) .living-backdrop__aurora--sig { animation: living-drift-a 26s ease-in-out infinite alternate; }
+  :root:not([data-motion='standard']) .living-backdrop__aurora--accent { animation: living-drift-b 32s ease-in-out infinite alternate; }
+  :root:not([data-motion='standard']) .living-backdrop__aurora--deep { animation: living-drift-c 38s ease-in-out infinite alternate; }
+  /* One sweep per room change (keyed in LivingBackdrop), not a loop every 13 s. */
+  :root:not([data-motion='standard']) .living-backdrop__sweep { animation: living-sweep 1.6s cubic-bezier(0.45, 0, 0.2, 1) 0.12s 1 both; }
+  :root:not([data-motion='standard']) .living-backdrop__bloom { animation: living-bloom 1.3s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+  /* ULTRA (the governor's top level) adds pace and depth. */
+  :root[data-motion='ultra'] .living-backdrop__aurora--sig { animation-duration: 18s; }
+  :root[data-motion='ultra'] .living-backdrop__aurora--accent { animation-duration: 23s; }
+  :root[data-motion='ultra'] .living-backdrop__aurora--deep { animation-duration: 27s; }
+  :root[data-motion='ultra'] .living-backdrop__sweep { animation-duration: 1.9s; }
+}
+.living-backdrop[data-live='false'] * ,
+.living-backdrop[data-live='false'] > span { animation-play-state: paused !important; }
+
+@keyframes living-drift-a {
+  0% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+  50% { transform: translate3d(9vmax, 5vmax, 0) rotate(14deg) scale(1.08); }
+  100% { transform: translate3d(-5vmax, 9vmax, 0) rotate(-8deg) scale(0.96); }
+}
+@keyframes living-drift-b {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(-10vmax, -6vmax, 0) scale(1.12); }
+  100% { transform: translate3d(4vmax, -11vmax, 0) scale(0.94); }
+}
+@keyframes living-drift-c {
+  0% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  100% { transform: translate3d(-16vmax, 12vmax, 0) rotate(24deg); }
+}
+@keyframes living-sweep {
+  0% { opacity: 0; transform: translateX(-140%) skewX(-12deg); }
+  12% { opacity: 1; }
+  38% { opacity: 1; }
+  52%, 100% { opacity: 0; transform: translateX(360%) skewX(-12deg); }
+}
+@keyframes living-bloom {
+  0% { opacity: 0; transform: scale(0.55); }
+  30% { opacity: 1; }
+  100% { opacity: 0; transform: scale(1.35); }
+}
+
+/* ---------------------------------------------------------------------------
+   2 · Header: glass, room chip, reading progress
+   --------------------------------------------------------------------------- */
+.shell-header { position: relative; }
+.shell-header::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--sig) 55%, transparent) 30%, color-mix(in oklab, var(--sig) 55%, transparent) 70%, transparent);
+  opacity: 0.7;
+}
+.shell-scroll-progress {
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 2px;
+  pointer-events: none;
+  transform-origin: right center;
+  transform: scaleX(var(--scroll-progress, 0));
+  background: linear-gradient(270deg, var(--sig), color-mix(in oklab, var(--sig) 40%, var(--accent-fg)));
+  box-shadow: 0 0 10px var(--sig-glow);
+}
+:root[dir='ltr'] .shell-scroll-progress { transform-origin: left center; }
+
+.shell-section-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 1.75rem;
+  padding: 0.2rem 0.65rem 0.2rem 0.55rem;
+  border: 1px solid color-mix(in oklab, var(--sig) 30%, var(--border));
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--sig) 9%, var(--surface-1));
+  color: var(--sig-ink);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}
+.shell-section-chip::after { content: attr(data-label); }
+.shell-section-chip__dot {
+  position: relative;
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: var(--sig);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--sig) 18%, transparent);
+}
+.shell-section-chip__dot::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  border: 1px solid var(--sig);
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion='standard']) .shell-section-chip { animation: shell-chip-in 520ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+  /* Three pings when you arrive in a room (the chip is keyed by room), then calm. */
+  :root:not([data-motion='standard']) .shell-section-chip__dot::after { animation: shell-chip-ping 2.8s ease-out 3; }
+}
+@keyframes shell-chip-in { from { opacity: 0; transform: translateY(-6px) scale(0.92); } }
+@keyframes shell-chip-ping { 0% { opacity: 0.8; transform: scale(0.6); } 70%, 100% { opacity: 0; transform: scale(2.2); } }
+@media (max-width: 359px) {
+  .shell-section-chip { padding-inline: 0.5rem; }
+  .shell-brand-word { display: none; }
+}
+
+/* ---------------------------------------------------------------------------
+   3 · Dock: floating glass with a glider under the active room
+   --------------------------------------------------------------------------- */
+.kairos-nav-dock { position: relative; isolation: isolate; }
+.kairos-nav-dock::before {
+  content: '';
+  position: absolute;
+  inset: -1px 18% auto;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--sig) 70%, transparent), transparent);
+}
+/* Matches the dock grid: 5 equal columns inside 3px of inline padding. */
+.kairos-nav-glider {
+  position: absolute;
+  z-index: -1;
+  top: 5px;
+  bottom: 6px;
+  inset-inline-start: 3px;
+  width: calc((100% - 6px) / 5);
+  pointer-events: none;
+  transform: translateX(calc(var(--nav-index, 0) * -100%));
+}
+/* The glider is the active plate now; the icon keeps only its accent colour. */
+.kairos-nav-dock .kairos-nav-item[data-active='true'] .kairos-nav-icon {
+  background: transparent;
+  box-shadow: none;
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--accent-fg) 45%, transparent));
+}
+:root[dir='ltr'] .kairos-nav-glider { transform: translateX(calc(var(--nav-index, 0) * 100%)); }
+.kairos-nav-glider::before {
+  content: '';
+  position: absolute;
+  inset: 0 8%;
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--accent-fg) 26%, transparent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 22%, transparent), color-mix(in srgb, var(--accent) 6%, transparent));
+}
+.kairos-nav-glider::after {
+  content: '';
+  position: absolute;
+  left: 22%;
+  right: 22%;
+  bottom: -9px;
+  height: 14px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--sig-glow), transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* R25: decelerating glide, no overshoot — the first answer to a tap must read as settled, not springy. */
+  :root:not([data-motion='standard']) .kairos-nav-glider { transition: transform 300ms cubic-bezier(0.05, 0.7, 0.1, 1), opacity 160ms ease; }
+}
+
+/* ---------------------------------------------------------------------------
+   4 · Room sheet: every section as a tile with its own signature light
+   --------------------------------------------------------------------------- */
+.shell-sheet__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+  padding: 0.25rem 0.25rem 0.5rem;
+}
+.shell-sheet-tile {
+  --tile-sig: oklch(0.74 0.125 var(--tile-h, 292));
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  min-width: 0;
+  min-height: 4.25rem;
+  align-items: center;
+  gap: 0.65rem;
+  overflow: hidden;
+  padding: 0.7rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--surface-1) 88%, transparent);
+  text-align: start;
+  transition: border-color 160ms ease, background-color 160ms ease, transform 160ms ease;
+}
+.shell-sheet-tile::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -40% -30% auto auto;
+  width: 70%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--tile-sig) 22%, transparent), transparent);
+  pointer-events: none;
+}
+.shell-sheet-tile:is(:active, [data-pressed]) { transform: scale(0.97); }
+.shell-sheet-tile[data-active='true'] { border-color: color-mix(in srgb, var(--accent-fg) 55%, var(--border)); background: color-mix(in srgb, var(--accent) 10%, var(--surface-1)); }
+.shell-sheet-tile:focus-visible { outline: 2px solid var(--accent-fg); outline-offset: 2px; }
+.shell-sheet-tile__icon {
+  display: grid;
+  flex: none;
+  width: 2.35rem;
+  height: 2.35rem;
+  place-items: center;
+  border-radius: 12px;
+  color: oklch(0.86 0.07 var(--tile-h, 292));
+  background: radial-gradient(circle at 50% 30%, color-mix(in oklab, var(--tile-sig) 30%, transparent), color-mix(in oklab, var(--tile-sig) 8%, var(--surface-2)));
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--tile-sig) 30%, transparent);
+}
+.shell-sheet-tile__copy { display: block; min-width: 0; }
+.shell-sheet-tile__label { display: block; color: var(--text); font-size: 0.8125rem; font-weight: 700; line-height: 1.4; }
+.shell-sheet-tile__hint {
+  display: -webkit-box;
+  overflow: hidden;
+  margin-top: 0.1rem;
+  color: var(--text-3);
+  font-size: 0.75rem;
+  line-height: 1.45;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion='standard']) .shell-sheet-tile { animation: shell-tile-in 420ms cubic-bezier(0.22, 1, 0.36, 1) both; animation-delay: calc(var(--tile-i, 0) * 28ms); }
+}
+@keyframes shell-tile-in { from { opacity: 0; transform: translateY(10px) scale(0.97); } }
+
+/* ---------------------------------------------------------------------------
+   5 · Depth on scroll (scroll-driven, compositor-only; skipped where the
+   browser has no view timelines). Only decorative art moves:
+   page blocks never get a transform, because inline dialogs inside them use
+   position: fixed and a transformed ancestor would capture them.
+   --------------------------------------------------------------------------- */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    :root:not([data-motion='standard']) .flagship-stage__art {
+      animation: depth-parallax linear both;
+      animation-timeline: view();
+      animation-range: exit 0% exit 100%;
+    }
+  }
+}
+@keyframes depth-parallax {
+  to { opacity: 0.25; transform: translateY(34px) scale(1.08); }
+}
+
+/* ---------------------------------------------------------------------------
+   6 · Settings: the battery governor's live status line
+   --------------------------------------------------------------------------- */
+.motion-governor-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin: 0.35rem 0 0;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--surface-1) 85%, transparent);
+  color: var(--text-2);
+  font-size: 0.75rem;
+  line-height: 1.8;
+}
+.motion-governor-line__dot {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-top: 0.5rem;
+  border-radius: 50%;
+  background: var(--success);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--success) 18%, transparent);
+}
+.motion-governor-line[data-reason='battery-low'] { border-color: color-mix(in srgb, var(--warn) 40%, var(--border)); }
+.motion-governor-line[data-reason='battery-low'] .motion-governor-line__dot { background: var(--warn); box-shadow: 0 0 0 3px color-mix(in srgb, var(--warn) 20%, transparent); }
+.motion-governor-line[data-reason='manual'] .motion-governor-line__dot,
+.motion-governor-line[data-reason='unknown'] .motion-governor-line__dot { background: var(--text-3); box-shadow: 0 0 0 3px color-mix(in srgb, var(--text-3) 18%, transparent); }
+@media (prefers-reduced-motion: no-preference) {
+  /* Three pulses, then a steady dot: the line sits far below the fold, and an endless loop there is wasted work (C-V6). */
+  :root:not([data-motion='standard']) .motion-governor-line[data-reason='charging'] .motion-governor-line__dot { animation: governor-charge 1.8s ease-in-out 3; }
+}
+@keyframes governor-charge { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+/* ---------------------------------------------------------------------------
+   7 · Room heroes: small per-room fittings
+   --------------------------------------------------------------------------- */
+.tasks-flagship .tasks-flagship__add { width: 100%; min-height: 48px; }
+.flagship-icon-btn--quiet[aria-pressed='true'] {
+  color: var(--accent-fg);
+  border-color: color-mix(in srgb, var(--accent-fg) 45%, var(--border));
+}
+
+/* ---------------------------------------------------------------------------
+   7 · Room host (R24): loading skeleton, in-room failure card
+   Rooms stay mounted behind <Activity>; only the visible one is in the flow.
+   The entrance is played by RoomHost (Web Animations, transform/opacity only).
+   --------------------------------------------------------------------------- */
+.room-frame { position: relative; }
+
+.room-loading { padding-block: 0.25rem 1rem; }
+.room-loading__frame { display: grid; gap: 0.75rem; }
+.room-loading__line,
+.room-loading__block {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: linear-gradient(165deg, var(--surface-2), var(--surface-1));
+}
+.room-loading__line { width: 6.5rem; height: 0.75rem; border-radius: 999px; border: 0; background: var(--surface-2); }
+.room-loading__block { height: 5.5rem; border-radius: var(--r-card); }
+.room-loading__block--hero { height: 9.5rem; border-color: color-mix(in srgb, var(--sig) 22%, var(--border)); }
+.room-loading__block--wide { height: 7rem; }
+.room-loading__grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+.room-loading__line::after,
+.room-loading__block::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(110%);
+  background: linear-gradient(100deg, transparent 20%, color-mix(in srgb, var(--text) 6%, transparent) 50%, transparent 80%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion='standard']) .room-loading__line::after,
+  :root:not([data-motion='standard']) .room-loading__block::after { animation: room-loading-shimmer 1.4s cubic-bezier(0.4, 0, 0.2, 1) infinite; }
+}
+@keyframes room-loading-shimmer { from { transform: translateX(110%); } to { transform: translateX(-110%); } }
+
+/* Rows still being read (components/ui/RowsLoading): the list's own rhythm,
+   never an empty state that would vanish a moment later. */
+.rows-loading { display: grid; gap: 0.5rem; }
+.rows-loading__row {
+  position: relative;
+  overflow: hidden;
+  height: 3.75rem;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: linear-gradient(165deg, var(--surface-2), var(--surface-1));
+}
+.rows-loading__row:nth-child(2) { opacity: 0.75; }
+.rows-loading__row:nth-child(3) { opacity: 0.5; }
+.rows-loading__row::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(110%);
+  background: linear-gradient(100deg, transparent 20%, color-mix(in srgb, var(--text) 6%, transparent) 50%, transparent 80%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion='standard']) .rows-loading__row::after { animation: room-loading-shimmer 1.4s cubic-bezier(0.4, 0, 0.2, 1) infinite; }
+}
+
+.room-fault {
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+  padding: 1.75rem 1.25rem;
+  border: 1px solid color-mix(in srgb, var(--danger-fg) 28%, var(--border));
+  border-radius: var(--r-card);
+  background:
+    radial-gradient(90% 70% at 50% 0%, color-mix(in srgb, var(--danger-fg) 9%, transparent), transparent 70%),
+    linear-gradient(165deg, var(--surface-2), var(--surface-1));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .05), 0 18px 40px -28px rgb(0 0 0 / .8);
+  text-align: center;
+}
+.room-fault__mark {
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--danger-fg) 45%, transparent);
+  background: radial-gradient(circle, color-mix(in srgb, var(--danger-fg) 30%, transparent) 0 22%, transparent 24%);
+}
+.room-fault__title { font-size: 15px; font-weight: 700; color: var(--text); }
+.room-fault__body { max-width: 30ch; font-size: 13px; line-height: 1.9; color: var(--text-2); }
+.room-fault__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; margin-top: 0.25rem; }
+
+/* ---------------------------------------------------------------------------
+   8 · Ambient rest (R24, lib/ambientRest)
+   Decorative loops hold still where they are after a few seconds without
+   interaction (and in the background), and resume from the same point on the
+   next touch. Loading and live indicators are deliberately NOT listed: the
+   spinners, skeleton shimmers, indeterminate progress, the running-timer dot,
+   and the audio visuals that only run while a sound plays (.is-playing,
+   .is-live). Every other infinite loop must be listed here (guarded by
+   test/ambientRest.test.ts).
+   --------------------------------------------------------------------------- */
+:root[data-ambient='rest'] :is(
+  .living-backdrop__aurora,
+  .flagship-hero__orbit,
+  .room-scene .scene-twinkle,
+  .empty-state__icon,
+  .companion-studio__spark,
+  .companion-studio__light-rake,
+  .companion-studio__art--kai,
+  .sound-console__field-line,
+  .sound-console__field-trace,
+  .sound-console__field-area,
+  .sound-console__field-node,
+  .sound-console__orbit--one,
+  .sound-console__orbit--two,
+  .soundscape-visual__aurora,
+  .soundscape-visual__light-ribbon,
+  .soundscape-visual__glow,
+  .soundscape-visual__star,
+  .soundscape-visual__orb--one,
+  .soundscape-visual__orb--two,
+  .soundscape-visual__orb--three,
+  .civic-power-hero__nebula,
+  .civic-power-hero__core,
+  .civic-power-hero__shard,
+  .civic-power-hero__fracture,
+  .weekly-orbit__halo,
+  .motivation-page .civic-cover__folio,
+  .vault-resurface__glow,
+  .day-timeline__now
+),
+:root[data-ambient='rest'] .kairos-ambient-bg::before,
+:root[data-ambient='rest'] .assistant-hero__mark::after,
+:root[data-ambient='rest'] .empty-state__icon::before,
+:root[data-ambient='rest'] .companion-studio--kai::before,
+:root[data-ambient='rest'] .tasks-hero::before,
+:root[data-ambient='rest'] .tasks-hero__progress-track span::after,
+:root[data-ambient='rest'] .motivation-page .civic-cover__rule::after {
+  animation-play-state: paused !important;
+}

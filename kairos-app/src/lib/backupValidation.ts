@@ -2,7 +2,7 @@ import type { KairosBackupPayload } from '@/types/domain';
 
 /** Supported historical JSON backup formats, independent of Dexie's schema version. */
 const REQUIRED = ['tasks', 'habits', 'habitLogs', 'focusSessions', 'goals'] as const;
-const OPTIONAL = ['journal', 'projects', 'projectStages', 'assistantHistory', 'knowledgeNotes'] as const;
+const OPTIONAL = ['journal', 'projects', 'projectStages', 'assistantHistory', 'knowledgeNotes', 'journalMoments', 'reminders'] as const;
 export const BACKUP_COLLECTIONS = [...REQUIRED, ...OPTIONAL] as const;
 export type BackupCollection = (typeof BACKUP_COLLECTIONS)[number];
 
@@ -17,6 +17,8 @@ const REQUIRED_STRINGS: Record<BackupCollection, readonly string[]> = {
   projectStages: ['id', 'projectId', 'title', 'kind'],
   assistantHistory: ['id', 'createdAt', 'intent', 'title'],
   knowledgeNotes: ['id', 'title', 'content', 'createdAt', 'updatedAt'],
+  journalMoments: ['id', 'dateKey', 'at', 'kind', 'text'],
+  reminders: ['id', 'title', 'dateKey', 'time', 'repeat', 'priority'],
 };
 
 const STRING_FIELDS: Record<BackupCollection, readonly string[]> = {
@@ -30,6 +32,8 @@ const STRING_FIELDS: Record<BackupCollection, readonly string[]> = {
   projectStages: ['createdAt', 'updatedAt'],
   assistantHistory: [],
   knowledgeNotes: [],
+  journalMoments: ['createdAt', 'updatedAt'],
+  reminders: ['note', 'createdAt', 'updatedAt'],
 };
 const NUMBER_FIELDS: Record<BackupCollection, readonly string[]> = {
   tasks: ['reminderOffsetMin', 'postponeCount'],
@@ -42,10 +46,13 @@ const NUMBER_FIELDS: Record<BackupCollection, readonly string[]> = {
   projectStages: ['order', 'weight'],
   assistantHistory: [],
   knowledgeNotes: [],
+  journalMoments: [],
+  reminders: [],
 };
 const BOOLEAN_FIELDS: Record<BackupCollection, readonly string[]> = {
   tasks: ['reminderEnabled', 'archived'], habits: ['archived'], habitLogs: [],
   focusSessions: ['completedNaturally'], goals: ['completed'], journal: [], projects: [], projectStages: ['done'], assistantHistory: ['sample'], knowledgeNotes: ['pinned'],
+  journalMoments: ['important'], reminders: ['active'],
 };
 
 const CATEGORIES = ['work', 'personal', 'health', 'learning', 'finance', 'creative'];
@@ -53,6 +60,7 @@ const DATE_FIELDS: Record<BackupCollection, readonly string[]> = {
   tasks: ['dueDate', 'completedDate'], habits: ['startDate'], habitLogs: ['dateKey'],
   focusSessions: ['dateKey'], goals: ['deadline'], journal: ['dateKey'],
   projects: ['startDate', 'dueDate'], projectStages: ['dueDate'], assistantHistory: [], knowledgeNotes: [],
+  journalMoments: ['dateKey'], reminders: ['dateKey'],
 };
 function validDay(value: unknown): boolean {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -73,7 +81,7 @@ function validOptionalTime(value: unknown): boolean {
 export function validateBackup(value: unknown): asserts value is KairosBackupPayload {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('invalid-backup');
   const data = value as Record<string, unknown>;
-  if (data.app !== 'KAIROS' || !Number.isInteger(data.version) || ![1, 2, 3, 4, 5, 6].includes(data.version as number)) {
+  if (data.app !== 'KAIROS' || !Number.isInteger(data.version) || ![1, 2, 3, 4, 5, 6, 7].includes(data.version as number)) {
     throw new Error('invalid-backup');
   }
   for (const name of BACKUP_COLLECTIONS) {
@@ -127,6 +135,25 @@ export function validateBackup(value: unknown): asserts value is KairosBackupPay
       if (name === 'habitLogs' && !['completed', 'partial', 'missed'].includes(row.status as string)) throw new Error('invalid-backup');
       if (name === 'projects' && !['active', 'paused', 'done', 'archived'].includes(row.status as string)) throw new Error('invalid-backup');
       if (name === 'projectStages' && !['stage', 'milestone'].includes(row.kind as string)) throw new Error('invalid-backup');
+      if (name === 'journalMoments') {
+        const links = row.links as Record<string, unknown> | undefined;
+        const scale = (value: unknown) => value === undefined || value === null || (Number.isInteger(value) && (value as number) >= 1 && (value as number) <= 5);
+        if (!['moment', 'win', 'gratitude', 'reflection', 'idea', 'note'].includes(row.kind as string) ||
+            !Number.isFinite(Date.parse(row.at as string)) || (row.text as string).length > 20_000 ||
+            !scale(row.mood) || !scale(row.energy) ||
+            (links !== undefined && (!links || typeof links !== 'object' || Array.isArray(links) ||
+              ['taskIds', 'habitIds', 'focusSessionIds'].some((key) => links[key] !== undefined &&
+                (!Array.isArray(links[key]) || (links[key] as unknown[]).length > 50 || (links[key] as unknown[]).some((ref) => typeof ref !== 'string')))) ) ||
+            (row.revisions !== undefined && (!Array.isArray(row.revisions) || row.revisions.length > 50 || row.revisions.some((rev: unknown) =>
+              !rev || typeof rev !== 'object' || typeof (rev as Record<string, unknown>).at !== 'string' || typeof (rev as Record<string, unknown>).text !== 'string')))) throw new Error('invalid-backup');
+      }
+      if (name === 'reminders' && (
+        !['none', 'daily', 'weekdays', 'weekly', 'monthly'].includes(row.repeat as string) ||
+        !['high', 'normal', 'low'].includes(row.priority as string) ||
+        !validOptionalTime(row.time) || (row.title as string).length > 300 ||
+        (row.snoozedUntil !== undefined && row.snoozedUntil !== null && (typeof row.snoozedUntil !== 'string' || !Number.isFinite(Date.parse(row.snoozedUntil)))) ||
+        ['postponeCount', 'doneCount'].some((key) => row[key] !== undefined && (!Number.isInteger(row[key]) || (row[key] as number) < 0))
+      )) throw new Error('invalid-backup');
       if (name === 'assistantHistory') {
         const action = row.action;
         if (!Number.isFinite(Date.parse(row.createdAt as string)) ||

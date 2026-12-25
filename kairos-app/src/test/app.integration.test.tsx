@@ -1,12 +1,19 @@
 import { completeFirstRun } from '@/test/helpers/firstRun';
+import { openSettingsCategory } from '@/test/helpers/settings';
 import { useState } from 'react';
-import { beforeEach, describe, expect, it } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import App from '@/App';
 import { NumericInput } from '@/components/ui/NumericInput';
 import { db } from '@/lib/db';
+import { visibleRoom } from '@/test/helpers/rooms';
 
 describe('KAIROS Full Application End-to-End Flow', () => {
+  // One long flow through every room: each step waits on live queries, so on a
+  // loaded CI runner the 1 s default is too tight. The assertions are unchanged.
+  beforeAll(() => configure({ asyncUtilTimeout: 5000 }));
+  afterAll(() => configure({ asyncUtilTimeout: 1000 }));
+
   beforeEach(async () => {
     window.localStorage.clear();
     await db.transaction(
@@ -60,8 +67,12 @@ describe('KAIROS Full Application End-to-End Flow', () => {
       expect(screen.getByRole('button', { name: 'جزئی' })).toHaveAttribute('aria-pressed', 'true');
       expect(screen.getByText('کارهای مهم امروز')).toBeInTheDocument();
     });
-    expect(await screen.findByText('عادت‌های امروز')).toBeInTheDocument();
-    expect(await screen.findByText('اهداف فعال')).toBeInTheDocument();
+    // Re-queried inside waitFor: the ledgers re-render as their live queries
+    // settle, and a node found a moment earlier can already be replaced.
+    await waitFor(() => {
+      expect(screen.getByText('عادت‌های امروز')).toBeInTheDocument();
+      expect(screen.getByText('اهداف فعال')).toBeInTheDocument();
+    });
 
     // Back to the default board for the rest of the run.
     fireEvent.click(screen.getByRole('button', { name: 'سینمایی' }));
@@ -92,7 +103,8 @@ describe('KAIROS Full Application End-to-End Flow', () => {
     fireEvent.click(screen.getByRole('button', { name: 'ثبت وظیفه' }));
 
     await waitFor(() => {
-      expect(screen.getByText('انتشار نسخه نهایی کایروس')).toBeInTheDocument();
+      // The list row, not only the priority field's pick (R21), shows the new task.
+      expect(screen.getAllByText('انتشار نسخه نهایی کایروس').some((node) => !node.closest('.pf-field'))).toBe(true);
     });
 
     // Navigate to Pro Habits -> test Vertical/Horizontal Heatmap & Compact/Grid views
@@ -103,7 +115,7 @@ describe('KAIROS Full Application End-to-End Flow', () => {
     expect(screen.getByText('تقویم حرارتی سالانه')).toBeInTheDocument();
     expect(screen.getByTestId('habit-day-status')).toBeInTheDocument();
     expect(screen.getByRole('img', { name: /0 از 0 عادت کامل شده/ })).toBeInTheDocument();
-    expect(screen.getByText('انجام‌شده')).toBeInTheDocument();
+    expect(within(visibleRoom()).getByText('انجام‌شده')).toBeInTheDocument();
 
     // The touch-friendly portrait view is the upgraded default; panorama remains available.
     expect(screen.getByRole('button', { name: 'نمای عمودی تقویم' })).toHaveAttribute('aria-pressed', 'true');
@@ -148,13 +160,12 @@ describe('KAIROS Full Application End-to-End Flow', () => {
 
     // Navigate to Settings
     await openSecondary(/^بخش تنظیمات$/);
-    await waitFor(() => {
-      expect(screen.getByText('ذخیره‌سازی آفلاین و پشتیبان‌گیری')).toBeInTheDocument();
-    });
+    await openSettingsCategory('داده‌های من');
 
     // Appearance Studio is wired into the real settings page and recolours the
     // product through tokens (no layout change, no second palette).
-    expect(screen.getByRole('heading', { name: /استودیوی ظاهر/ })).toBeInTheDocument();
+    await openSettingsCategory('ظاهر');
+    expect(screen.getByRole('heading', { name: /^ظاهر/ })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'فیروزه‌ای' }));
     await waitFor(() => {
       expect(document.documentElement.style.getPropertyValue('--accent')).toBe('#0FB5A6');
@@ -163,7 +174,11 @@ describe('KAIROS Full Application End-to-End Flow', () => {
     await waitFor(() => {
       expect(document.documentElement.style.getPropertyValue('--accent')).toBe('#6D4AFF');
     });
-  });
+  // The longest flow in the suite: every room, start to finish. The limit only
+  // guards against a hang. The flow takes about 45 s on a 2-core machine, the same
+  // at fb35ee71 and now (45.1 s and 44.5 s). Under a full parallel run on a CI
+  // runner it went over 60 s in 2 of 3 runs at c039442f.
+  }, 120_000);
 
   it('NumericInput allows full backspace clearing and converts Persian digits cleanly', () => {
     let latest = 25;

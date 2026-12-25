@@ -4,6 +4,17 @@ name: Build KAIROS Android APK
 # public APK until signing-key custody and continuity are resolved.
 on:
   workflow_dispatch:
+    inputs:
+      publish_direct:
+        description: 'Publish the APK as a direct-download GitHub Release asset (for this run only)'
+        required: false
+        default: false
+        type: boolean
+      side_by_side:
+        description: 'Install next to the regular app: own package id (app.kairos.productivity.preview), launcher name "KAIROS 3.21" and data'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -13,8 +24,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  VERSION: '3.20.2'
-  TAG: 'kairos-v3.20.2'
+  VERSION: '3.21.0'
+  TAG: 'kairos-v3.21.0'
 
 jobs:
   build-android-apk:
@@ -98,9 +109,11 @@ jobs:
         working-directory: kairos-app/android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          SIDE=""
+          if [ "${{ inputs.side_by_side == true }}" = "true" ]; then SIDE="-side-by-side"; fi
+          ./gradlew assembleDebug --no-daemon -PkairosSideBySide=${{ inputs.side_by_side == true }}
           SHORT_SHA="${GITHUB_SHA::7}"
-          BUILD_FILE="KAIROS-${VERSION}-b${GITHUB_RUN_NUMBER}-${SHORT_SHA}"
+          BUILD_FILE="KAIROS-${VERSION}-b${GITHUB_RUN_NUMBER}-${SHORT_SHA}${SIDE}"
           mkdir -p ../artifacts
           python3 - <<'PYCODE'
           import zipfile
@@ -112,9 +125,10 @@ jobs:
           echo "APK size: ${APK_SIZE} bytes (limit: 400000000 bytes)"
           if [ "$APK_SIZE" -gt 400000000 ]; then echo "APK exceeds 400 MB limit" >&2; exit 1; fi
           cp app/build/outputs/apk/debug/app-debug.apk "../artifacts/${BUILD_FILE}.apk"
-          cp app/build/outputs/apk/debug/app-debug.apk "../artifacts/KAIROS-v${VERSION}.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "../artifacts/KAIROS-v${VERSION}${SIDE}.apk"
           ls -lh ../artifacts/
           echo "BUILD_FILE=${BUILD_FILE}" >> "$GITHUB_ENV"
+          echo "SIDE=${SIDE}" >> "$GITHUB_ENV"
           {
             echo "### KAIROS ${VERSION} · build ${GITHUB_RUN_NUMBER} · ${SHORT_SHA}"
             echo ""
@@ -135,10 +149,10 @@ jobs:
       # One release per build (tag = kairos-v<version>-b<run>). The create path is
       # the reliable one, and it gives every build an immutable, unique URL — no
       # overwriting a shared asset, no stale download.
+      # Feature-branch publishing stays disabled unless explicitly requested for
+      # this manual run, so ordinary builds never become public releases.
       - name: Publish to GitHub Release
-        # Feature branches produce the downloadable workflow artifact only.
-        # Public GitHub releases are reserved for the main branch.
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' || inputs.publish_direct == true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -146,7 +160,7 @@ jobs:
           BUILD_TAG="kairos-v${VERSION}-b${GITHUB_RUN_NUMBER}"
           REPO="$GITHUB_REPOSITORY"
           UNIQUE="kairos-app/artifacts/${BUILD_FILE}.apk"
-          STABLE="kairos-app/artifacts/KAIROS-v${VERSION}.apk"
+          STABLE="kairos-app/artifacts/KAIROS-v${VERSION}${SIDE}.apk"
           ls -lh kairos-app/artifacts/
           if gh release view "$BUILD_TAG" --repo "$REPO" > /dev/null 2>&1; then
             echo "release $BUILD_TAG exists → uploading"
@@ -158,11 +172,11 @@ jobs:
               --repo "$REPO" \
               --target "$GITHUB_SHA" \
               --title "KAIROS ${VERSION} · build ${GITHUB_RUN_NUMBER}" \
-              --notes "نسخهٔ ${VERSION} — بیلد ${GITHUB_RUN_NUMBER} (${GITHUB_SHA::7}). فایل نام‌گذاری‌شده با شمارهٔ بیلد یکتاست؛ KAIROS-v${VERSION}.apk همان بیلد با نام ثابت است."
+              --notes "نسخهٔ ${VERSION} — بیلد ${GITHUB_RUN_NUMBER} (${GITHUB_SHA::7}). فایل نام‌گذاری‌شده با شمارهٔ بیلد یکتاست؛ KAIROS-v${VERSION}${SIDE}.apk همان بیلد با نام ثابت است."
           fi
           {
             echo ""
             echo "**دانلود:** https://github.com/$REPO/releases/download/$BUILD_TAG/${BUILD_FILE}.apk"
             echo ""
-            echo "**لینک ثابت:** https://github.com/$REPO/releases/download/$BUILD_TAG/KAIROS-v${VERSION}.apk"
+            echo "**لینک ثابت:** https://github.com/$REPO/releases/download/$BUILD_TAG/KAIROS-v${VERSION}${SIDE}.apk"
           } >> "$GITHUB_STEP_SUMMARY"

@@ -1,8 +1,8 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
+import { configure, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterAll, beforeAll, beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { AppProvider, useApp } from '@/context/AppContext';
 import { DashboardPage } from '@/features/dashboard/DashboardPage';
-import { createHabit, db, ensureSettings } from '@/lib/db';
+import { createHabit, db, ensureSettings, upsertHabitLog } from '@/lib/db';
 import { getTodayKey } from '@/lib/date';
 
 function HomeHarness() {
@@ -20,6 +20,11 @@ beforeEach(async () => {
 afterEach(() => vi.restoreAllMocks());
 
 describe('dashboard habit data integrity', () => {
+  // Renders the whole dashboard and waits on live queries; on a loaded CI runner the
+  // 1 s default is too tight. The assertions are unchanged.
+  beforeAll(() => configure({ asyncUtilTimeout: 5000 }));
+  afterAll(() => configure({ asyncUtilTimeout: 1000 }));
+
   it('increments a numerical habit instead of marking 1 as a completed target of 20', async () => {
     const habit = await makeHabit();
     render(<AppProvider><HomeHarness /></AppProvider>);
@@ -29,6 +34,21 @@ describe('dashboard habit data integrity', () => {
     const updated = await screen.findByRole('button', { name: /آب؛ امروز/ });
     fireEvent.click(updated);
     await waitFor(async () => expect(await db.habitLogs.get(`${habit.id}::${getTodayKey()}`)).toMatchObject({ status: 'partial', value: 10 }));
+  });
+
+  it('adds a quick second tap to what is stored, even before the card redraws', async () => {
+    const habit = await makeHabit();
+    const logId = `${habit.id}::${getTodayKey()}`;
+    render(<AppProvider><HomeHarness /></AppProvider>);
+    fireEvent.click(await screen.findByRole('button', { name: /آب؛ امروز/ }));
+    // The card redraws as partial (5 of 20) …
+    await screen.findByRole('button', { name: /آب؛ امروز نیمه‌کاره/ });
+    // … then the stored value moves on (a tap still being drawn, or another
+    // screen) and the next tap lands before the card can redraw.
+    await upsertHabitLog(habit.id, getTodayKey(), 'partial', 10);
+    fireEvent.click(screen.getByRole('button', { name: /آب؛ امروز نیمه‌کاره/ }));
+    await waitFor(async () => expect(await db.habitLogs.get(logId)).toMatchObject({ status: 'partial', value: 15 }));
+    expect(screen.queryByText('ثبت عادت انجام نشد')).not.toBeInTheDocument();
   });
 
   it('reports an unsuccessful write and leaves the habit log unchanged', async () => {

@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { m } from 'framer-motion';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Brain, Sparkles } from '@/components/ui/icons';
-import { useApp } from '@/context/AppContext';
+import { ArrowUUpLeft, Brain, ChevronLeft, Sparkles } from '@/components/ui/icons';
+import { FlagshipHero } from '@/components/ui/FlagshipHero';
+import { Numeric } from '@/components/ui/Numeric';
+import { useActiveTab, useAppActions, useAppStores } from '@/context/AppContext';
 import { readAssistantSnapshot, type AssistantSnapshot } from '@/lib/assistantSnapshot';
 import { needsSpecialistSupport } from '@/lib/assistantSafety';
 import { buildAssistantSuggestions } from '@/lib/assistantSuggestions';
@@ -33,6 +35,10 @@ const EMPTY_SNAPSHOT: AssistantSnapshot = { tasks: [], habits: [], habitLogs: []
 const CINEMATIC_VIEWS = ['full', 'portrait', 'face-soft', 'profile', 'back', 'details'] as const;
 const PRIVATE_GALLERY_PAGE_SIZE = 36;
 const PRIVATE_GALLERY_DECRYPT_CONCURRENCY = 6;
+/** Commands behind «فرمان‌های بیشتر»; one list feeds the buttons and SHOWN_COMMANDS. */
+const MORE_COMMANDS = ['وظیفه را تکمیل کن', 'وظیفه را به فردا منتقل کن', 'پروژه را متوقف کن', 'برو به تنظیمات', 'وظایف فردا چیست؟', 'تمرکز امروز چقدر بود؟', 'تمرکز دیروز چقدر بود؟', 'تمرکز هفته قبل چقدر بود؟', ...QUICK_COMMANDS.slice(4)];
+/** Every command that already renders as a button (quick four + more). */
+const SHOWN_COMMANDS: readonly string[] = [...QUICK_COMMANDS.slice(0, 4), ...MORE_COMMANDS];
 
 async function mapSettledInBatches<T, R>(
   items: T[],
@@ -53,9 +59,6 @@ const CHANGE_LABELS = {
   'task.complete': 'تکمیل وظیفه', 'task.today': 'انتقال موعد به امروز', 'task.tomorrow': 'انتقال موعد به فردا',
   'task.high': 'اولویت بالای وظیفه', 'project.pause': 'مکث پروژه', 'project.resume': 'فعال‌کردن پروژه',
 } as const;
-
-const prefersReducedMotion = () =>
-  typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export function CommandCenter() {
   const [query, setQuery] = useState('');
@@ -104,8 +107,7 @@ export function CommandCenter() {
   } as const;
   useEffect(() => {
     if (!cinematicPlay) return;
-    // Reduced motion is honored at the call sites that start the sequence
-    // (never play it); the effect only drives the timing.
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { setCinematicPlay(false); return; }
     const timer = window.setInterval(() => {
       setCompanionPose((current) => {
         const index = CINEMATIC_VIEWS.indexOf(current as (typeof CINEMATIC_VIEWS)[number]);
@@ -140,13 +142,17 @@ export function CommandCenter() {
   const [preview, setPreview] = useState<{ titles: string[]; dateKey: string } | null>(null);
   const [draftError, setDraftError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [recallIndex, setRecallIndex] = useState(-1);
   const savingRef = useRef(false);
 
   const snapshot = useLiveQuery(readAssistantSnapshot);
   const { tasks, habits, habitLogs, goals, projects, stages, sessions, lastChange, lastBatch } = snapshot ?? EMPTY_SNAPSHOT;
-  const { activeTab, setActiveTab, pushToast, focus } = useApp();
+  const { setActiveTab, pushToast } = useAppActions();
+  const activeTab = useActiveTab();
+  const appStores = useAppStores();
   useEffect(() => {
     let active = true;
+    setGalleryPageLoading(true);
     void Promise.all([
       db.companionMedia.count(),
       db.companionMedia.orderBy('createdAt').reverse().offset(galleryPage * PRIVATE_GALLERY_PAGE_SIZE).limit(PRIVATE_GALLERY_PAGE_SIZE).toArray(),
@@ -155,9 +161,6 @@ export function CommandCenter() {
       setGalleryCount(count);
       setUserGallery(rows);
       setGalleryReady(true);
-      // Page data is live — figures render and pagination enables now. Image
-      // decoding continues in the background; the placeholders keep showing progress.
-      if (active) setGalleryPageLoading(false);
       if (!modelRevealed) return;
 
       // Keep memory bounded: fetch one page of ciphertext at a time, decode at
@@ -221,9 +224,8 @@ export function CommandCenter() {
     activationHoldTimer.current = window.setTimeout(() => {
       activationHoldTimer.current = null;
       setActivationHolding(false);
-      setGalleryPageLoading(true);
       setModelRevealed(true);
-      setCinematicPlay(!hasCustomGallery && !prefersReducedMotion());
+      setCinematicPlay(!hasCustomGallery);
       void triggerHaptic('light');
     }, 2000);
   };
@@ -344,16 +346,12 @@ export function CommandCenter() {
 
   // Keep pending messages visible until the live query has observed the write.
   // Removing them on add() resolution can briefly erase an answer from the UI.
-  // Adjusted during render, never in an effect.
-  const [prevSnapshot, setPrevSnapshot] = useState(historySnapshot);
-  if (prevSnapshot !== historySnapshot) {
-    setPrevSnapshot(historySnapshot);
-    if (historySnapshot) {
-      const ids = new Set(historySnapshot.rows.map((row) => row.id));
-      setPendingHistory((rows) => rows.some((row) => !row.failed && ids.has(row.entry.id))
-        ? rows.filter((row) => row.failed || !ids.has(row.entry.id)) : rows);
-    }
-  }
+  useEffect(() => {
+    if (!historySnapshot) return;
+    const ids = new Set(historySnapshot.rows.map((row) => row.id));
+    setPendingHistory((rows) => rows.some((row) => !row.failed && ids.has(row.entry.id))
+      ? rows.filter((row) => row.failed || !ids.has(row.entry.id)) : rows);
+  }, [historySnapshot]);
 
   const persistHistory = (entry: AssistantHistoryEntry) => {
     void db.assistantHistory.add(entry).catch(() => {
@@ -384,6 +382,15 @@ export function CommandCenter() {
       }),
     [tasks, habits, habitLogs, sessions, goals, projects, stages, todayKey]
   );
+  // Today's pulse for the hero: the same visibility-filtered rows the commands read.
+  const pulse = useMemo(() => {
+    const today = buildDailySeries({ focusSessions: sessions, tasks, habitLogs }, todayKey, 1)[0];
+    return {
+      openToday: tasks.filter((task) => !task.archived && task.status !== 'completed' && task.dueDate === todayKey).length,
+      habitsDone: today?.habitsDone ?? 0,
+      focusMinutes: Math.round(today?.focusMinutes ?? 0),
+    };
+  }, [tasks, habitLogs, sessions, todayKey]);
 
   const ask = async (text: string) => {
     const trimmed = text.trim();
@@ -517,7 +524,7 @@ export function CommandCenter() {
     if (!batchReview || savingRef.current || !lastBatch || batchReview.id !== lastBatch.id) return;
     savingRef.current = true; setSaving(true); setChangeError('');
     try {
-      await archiveAssistantBatch(batchReview, true, focus.linkedTaskId);
+      await archiveAssistantBatch(batchReview, true, appStores.focus.get().linkedTaskId);
       setBatchReview(null);
       recordHistory({ intent: 'help', title: 'فهرست بایگانی شد', lines: ['وظایف حذف نشده‌اند. از بخش وظایف یا بازگردانی عمومی می‌توانی آن‌ها را بازیابی کنی.'] });
     } catch (error) {
@@ -549,24 +556,68 @@ export function CommandCenter() {
 
   const submit = (text: string) => {
     if (!snapshot || !text.trim() || savingRef.current) return;
+    setRecallIndex(-1);
     void ask(text);
+  };
+
+  // Recent questions: distinct prompts from the visible history, newest first.
+  // Prompts that already exist as command buttons are left out (no duplicate
+  // button names), and hidden sample rows never reach this list.
+  const promptTrail: string[] = [];
+  for (const entry of history) {
+    const prompt = entry.prompt?.trim();
+    if (prompt && !promptTrail.includes(prompt)) promptTrail.push(prompt);
+    if (promptTrail.length === 30) break;
+  }
+  const recentPrompts = promptTrail.filter((prompt) => prompt.length <= 80 && !SHOWN_COMMANDS.includes(prompt)).slice(0, 4);
+  // Terminal-style recall on keyboards: ↑ older, ↓ newer, Esc clears.
+  const recallPrompt = (event: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (event.nativeEvent.isComposing || !promptTrail.length) return;
+    if (event.key === 'ArrowUp' && (!query || recallIndex >= 0)) {
+      event.preventDefault();
+      const next = Math.min(promptTrail.length - 1, recallIndex + 1);
+      setRecallIndex(next);
+      setQuery(promptTrail[next]);
+    } else if (event.key === 'ArrowDown' && recallIndex >= 0) {
+      event.preventDefault();
+      const next = recallIndex - 1;
+      setRecallIndex(next);
+      setQuery(next >= 0 ? promptTrail[next] : '');
+    } else if (event.key === 'Escape' && recallIndex >= 0) {
+      setRecallIndex(-1);
+      setQuery('');
+    }
   };
 
   if (!snapshot) return <section className="p-4"><p role="status" className="text-sm text-[var(--text-2)]">در حال خواندن داده‌های محلی دستیار…</p></section>;
 
   return (
-    <section role="region" aria-label="مرکز فرمان" data-testid="assistant-page" className="pb-5">
-      <header className="assistant-hero">
-        <div className="assistant-hero__mark" aria-hidden="true"><Sparkles size={22} /></div>
-        <div className="min-w-0">
-          <p className="eyebrow">KAIROS ASSISTANT</p>
-          <h1 className="assistant-hero__title">دستیار کایروس</h1>
-          <p className="assistant-hero__subtitle">برنامه‌ات را مرور کن و برای قدم بعدی تصمیم بگیر.</p>
+    <section role="region" aria-label="مرکز فرمان" data-testid="assistant-page" className="assistant-flagship grid gap-4 pb-5">
+      <FlagshipHero
+        section="assistant"
+        icon={Sparkles}
+        eyebrow="KAIROS ASSISTANT"
+        title="دستیار کایروس"
+        meta="برنامه‌ات را مرور کن و برای قدم بعدی تصمیم بگیر."
+        badge="محلی · بدون اینترنت"
+        action={<button type="button" className="assistant-hero__secret-trigger" aria-label="نمایش خصوصی؛ دکمه را دو ثانیه نگه دارید. با صفحه‌کلید، فاصله یا ورود را نگه دارید." aria-describedby="assistant-secret-help" aria-pressed={modelRevealed} disabled={cinematicPlay} onPointerDown={(event) => { if (event.button === 0 || event.button === undefined) beginActivationHold(); }} onPointerUp={cancelActivationHold} onPointerLeave={cancelActivationHold} onPointerCancel={cancelActivationHold} onKeyDown={(event) => { if ((event.key === ' ' || event.key === 'Enter') && !event.repeat) beginActivationHold(); }} onKeyUp={(event) => { if (event.key === ' ' || event.key === 'Enter') cancelActivationHold(); }} onBlur={cancelActivationHold}><span aria-hidden="true">X</span></button>}
+        stats={[
+          { label: 'کار باز امروز', value: <Numeric value={pulse.openToday} />, tone: 'accent' },
+          { label: 'عادت انجام‌شده', value: <Numeric value={pulse.habitsDone} /> },
+          { label: 'دقیقه تمرکز', value: <Numeric value={pulse.focusMinutes} /> },
+        ]}
+      >
+        <div className="assistant-safety-note">
+          <span className="assistant-safety-note__dot" aria-hidden="true" />
+          <span>فرمان‌های محلی · تغییرهای پشتیبانی‌شده با تأیید تو</span>
+          <details>
+            <summary>جزئیات</summary>
+            <p>فرمان‌ها با قواعد محلی و داده‌های برنامه پاسخ می‌دهند. پرسش و پاسخ فرمان‌ها روی دستگاه و در پشتیبان ذخیره می‌شوند؛ پاسخ‌های قدیمی وضعیت همان زمان‌اند. دستیار مدل زبانی یا سرویس بیرونی ندارد و پاسخ آزاد تولید نمی‌کند.</p>
+          </details>
         </div>
-        <button type="button" className="assistant-hero__secret-trigger" aria-label="نمایش خصوصی؛ دکمه را دو ثانیه نگه دارید. با صفحه‌کلید، فاصله یا ورود را نگه دارید." aria-describedby="assistant-secret-help" aria-pressed={modelRevealed} disabled={cinematicPlay} onPointerDown={(event) => { if (event.button === 0 || event.button === undefined) beginActivationHold(); }} onPointerUp={cancelActivationHold} onPointerLeave={cancelActivationHold} onPointerCancel={cancelActivationHold} onKeyDown={(event) => { if ((event.key === ' ' || event.key === 'Enter') && !event.repeat) beginActivationHold(); }} onKeyUp={(event) => { if (event.key === ' ' || event.key === 'Enter') cancelActivationHold(); }} onBlur={cancelActivationHold}><span aria-hidden="true">X</span></button>
-        <span id="assistant-secret-help" className="sr-only">برای لغو، دکمه را رها کنید یا فوکوس را جابه‌جا کنید. در حالت نمایش خصوصی عکس‌ها فقط تا یک دقیقه نمایش داده می‌شوند.</span>
-        <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">{activationHolding ? 'برای نمایش خصوصی نگه دارید؛ با رها کردن لغو می‌شود.' : modelRevealed ? 'نمایش مخفی شخصیت برای یک دور فعال شد.' : ''}</span>
-      </header>
+      </FlagshipHero>
+      <span id="assistant-secret-help" className="sr-only">برای لغو، دکمه را رها کنید یا فوکوس را جابه‌جا کنید. در حالت نمایش خصوصی عکس‌ها فقط تا یک دقیقه نمایش داده می‌شوند.</span>
+      <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">{activationHolding ? 'برای نمایش خصوصی نگه دارید؛ با رها کردن لغو می‌شود.' : modelRevealed ? 'نمایش مخفی شخصیت برای یک دور فعال شد.' : ''}</span>
       {modelRevealed && <section className="companion-studio companion-studio--kai" aria-label="گالری شخصیت کای" data-expanded={companionExpanded} data-cinematic={cinematicPlay}>
         <div className="companion-studio__art companion-studio__art--kai">
           <span className="companion-studio__art-caption">{hasCustomGallery ? 'PRIVATE USER GALLERY' : 'KAI · CHARACTER STUDY'}</span>
@@ -623,50 +674,42 @@ export function CommandCenter() {
               {userGallery.some((row) => row.isHidden) && <details><summary>عکس‌های پنهان این صفحه ({userGallery.filter((row) => row.isHidden).length})</summary>{userGallery.filter((row) => row.isHidden).map((row) => <button key={row.id} type="button" onClick={() => void toggleGalleryHidden(row)}>نمایش عکس</button>)}</details>}
             </div>
             {galleryCount > PRIVATE_GALLERY_PAGE_SIZE && <nav className="flex items-center justify-between gap-3" aria-label="صفحه‌های گالری خصوصی">
-              <button type="button" className="companion-studio__expand" disabled={galleryPage === 0 || galleryPageLoading} onClick={() => { setGalleryPageLoading(true); setGalleryPage((page) => Math.max(0, page - 1)); }}>عکس‌های جدیدتر</button>
+              <button type="button" className="companion-studio__expand" disabled={galleryPage === 0 || galleryPageLoading} onClick={() => setGalleryPage((page) => Math.max(0, page - 1))}>عکس‌های جدیدتر</button>
               <span className="companion-studio__note" aria-live="polite">صفحهٔ {(galleryPage + 1).toLocaleString('fa-IR')} از {galleryPageCount.toLocaleString('fa-IR')} · {galleryCount.toLocaleString('fa-IR')} عکس{galleryPageLoading ? ' · در حال بارگیری' : ''}</span>
-              <button type="button" className="companion-studio__expand" disabled={galleryPage + 1 >= galleryPageCount || galleryPageLoading} onClick={() => { setGalleryPageLoading(true); setGalleryPage((page) => Math.min(galleryPageCount - 1, page + 1)); }}>عکس‌های قدیمی‌تر</button>
+              <button type="button" className="companion-studio__expand" disabled={galleryPage + 1 >= galleryPageCount || galleryPageLoading} onClick={() => setGalleryPage((page) => Math.min(galleryPageCount - 1, page + 1))}>عکس‌های قدیمی‌تر</button>
             </nav>}
           </div>
           {galleryReady && !hasCustomGallery && <>
-          <button type="button" className="companion-studio__cinema" aria-pressed={cinematicPlay} onClick={() => cinematicPlay ? stopCinematic() : setCinematicPlay(!prefersReducedMotion())}>
+          <button type="button" className="companion-studio__cinema" aria-pressed={cinematicPlay} onClick={() => cinematicPlay ? stopCinematic() : setCinematicPlay(true)}>
             <span aria-hidden="true">{cinematicPlay ? 'Ⅱ' : '▶'}</span>{cinematicPlay ? 'توقف حرکت سینمایی قاب‌ها' : 'اجرای حرکت سینمایی قاب‌ها'}
           </button>
           <p className="companion-studio__cinema-note" aria-live="polite">{cinematicPlay ? 'قاب‌های اصلی تصویر مرجع با حرکت نرم در حال نمایش‌اند.' : 'حرکت سینمایی، جابه‌جایی نرم میان قاب‌های اصلی تصویر است؛ انیمیشن بدنی نیست.'}</p>
           </>}
           <button type="button" className="companion-studio__start" onClick={() => { setQuery(QUICK_COMMANDS[0] ?? ''); commandInputRef.current?.focus(); }}>
-            شروع با یک پرسش <span aria-hidden="true">←</span>
+            شروع با یک پرسش <ChevronLeft aria-hidden="true" className="inline h-3.5 w-3.5 align-[-2px]" weight="bold" />
           </button>
           {!hasCustomGallery && <p className="companion-studio__note">این نماها از تصویر ارسالی بریده شده‌اند؛ فعلاً تصویر ثابت است و ریگ یا انیمیشن چهره/بدن ساخته نشده.</p>}
         </div>
       </section>}
-      <div className="assistant-safety-note">
-        <span className="assistant-safety-note__dot" aria-hidden="true" />
-        <span>فرمان‌های محلی · تغییرهای پشتیبانی‌شده با تأیید تو</span>
-        <details>
-          <summary>جزئیات</summary>
-          <p>فرمان‌ها با قواعد محلی و داده‌های برنامه پاسخ می‌دهند. پرسش و پاسخ فرمان‌ها روی دستگاه و در پشتیبان ذخیره می‌شوند؛ پاسخ‌های قدیمی وضعیت همان زمان‌اند. دستیار مدل زبانی یا سرویس بیرونی ندارد و پاسخ آزاد تولید نمی‌کند.</p>
-        </details>
-      </div>
-      <section aria-label="پیشنهادهای دستیار" className="assistant-insight">
-        <div className="assistant-insight__top"><span className="assistant-insight__signal" aria-hidden="true" /><p className="assistant-insight__eyebrow">یک قدم پیشنهادی</p><span className="assistant-insight__basis">بر پایهٔ دادهٔ محلی</span></div>
-        {(() => { const suggestions = buildAssistantSuggestions({ tasks, habits, habitLogs, todayKey }); const lead = suggestions[0]; return <>
-          <h2 className="assistant-insight__title">{lead.title}</h2>
-          <div className="assistant-insight__actions"><button type="button" onClick={() => setActiveTab(lead.tab)} className="assistant-insight__action">{lead.action} ←</button></div>
-          <details className="assistant-insight__more"><summary>جزئیات پیشنهاد{suggestions.length > 1 ? ` · ${suggestions.length - 1} پیشنهاد دیگر` : ''}</summary><div className="assistant-insight__detail"><p className="assistant-insight__reason">{lead.reason}</p><p className="assistant-insight__next">{lead.nextStep}</p>{suggestions.length > 1 && <div className="assistant-insight__alternatives">{suggestions.slice(1).map(item => <article key={item.id}><h3>{item.title}</h3><p>{item.reason}</p><button type="button" onClick={() => setActiveTab(item.tab)}>{item.action} ←</button></article>)}</div>}</div></details>
-        </>; })()}
-      </section>
       <section className="assistant-composer" aria-label="پرسش از داده‌های کایروس">
         <div className="assistant-composer__heading">
           <div><h2>از برنامه‌ات بپرس</h2><p>گزارش بگیر یا تغییر پشتیبانی‌شده را پیش‌نمایش کن.</p></div>
           <Brain aria-hidden="true" size={20} />
         </div>
         <form onSubmit={(event) => { event.preventDefault(); submit(query); }} className="assistant-composer__form">
-          <input ref={commandInputRef} value={query} maxLength={4000} disabled={saving} onChange={(event) => setQuery(event.target.value)}
-            placeholder="مثلاً: وظایف امروز من چیست؟" aria-label="فرمان" className="luxury-input assistant-composer__input" />
+          <input ref={commandInputRef} value={query} maxLength={4000} disabled={saving} onChange={(event) => { setQuery(event.target.value); setRecallIndex(-1); }} onKeyDown={recallPrompt}
+            placeholder="مثلاً: وظایف امروز من چیست؟" aria-label="فرمان" aria-keyshortcuts="ArrowUp ArrowDown" className="luxury-input assistant-composer__input" />
           <button type="submit" disabled={saving || !query.trim()} className="btn-royal assistant-composer__submit">بپرس</button>
         </form>
         {readError && <p role="alert" className="mt-2 text-xs leading-6 text-[var(--danger)]">{readError}</p>}
+        {recentPrompts.length > 0 && (
+          <div className="assistant-recent" role="group" aria-label="پرسش‌های اخیر">
+            <span className="assistant-recent__label" aria-hidden="true"><ArrowUUpLeft size={14} weight="bold" />پرسش‌های اخیر</span>
+            {recentPrompts.map((prompt) => (
+              <button key={prompt} type="button" disabled={saving} onClick={() => submit(prompt)} className="assistant-recent__chip">{prompt}</button>
+            ))}
+          </div>
+        )}
         <div className="assistant-examples" aria-label="فرمان‌های پیشنهادی">
           {QUICK_COMMANDS.slice(0, 4).map((command) => (
             <button key={command} type="button" disabled={saving} onClick={() => submit(command)} className="assistant-example">{command}</button>
@@ -675,13 +718,21 @@ export function CommandCenter() {
         <details className="assistant-more-commands">
           <summary>فرمان‌های بیشتر</summary>
           <div className="assistant-more-commands__list">
-            {['وظیفه را تکمیل کن', 'وظیفه را به فردا منتقل کن', 'پروژه را متوقف کن', 'برو به تنظیمات', 'وظایف فردا چیست؟', 'تمرکز امروز چقدر بود؟', 'تمرکز دیروز چقدر بود؟', 'تمرکز هفته قبل چقدر بود؟', ...QUICK_COMMANDS.slice(4)].map((command) => (
+            {MORE_COMMANDS.map((command) => (
               <button key={command} type="button" disabled={saving} onClick={() => submit(command)} className="assistant-example">{command}</button>
             ))}
           </div>
         </details>
       </section>
-        <div ref={resultRef} className="assistant-results space-y-3 py-4">
+      <section aria-label="پیشنهادهای دستیار" className="assistant-insight">
+        <div className="assistant-insight__top"><span className="assistant-insight__signal" aria-hidden="true" /><p className="assistant-insight__eyebrow">یک قدم پیشنهادی</p><span className="assistant-insight__basis">بر پایهٔ دادهٔ محلی</span></div>
+        {(() => { const suggestions = buildAssistantSuggestions({ tasks, habits, habitLogs, todayKey }); const lead = suggestions[0]; return <>
+          <h2 className="assistant-insight__title">{lead.title}</h2>
+          <div className="assistant-insight__actions"><button type="button" onClick={() => setActiveTab(lead.tab)} className="assistant-insight__action">{lead.action}<ChevronLeft aria-hidden="true" className="h-3.5 w-3.5" weight="bold" /></button></div>
+          <details className="assistant-insight__more"><summary>جزئیات پیشنهاد{suggestions.length > 1 ? ` · ${suggestions.length - 1} پیشنهاد دیگر` : ''}</summary><div className="assistant-insight__detail"><p className="assistant-insight__reason">{lead.reason}</p><p className="assistant-insight__next">{lead.nextStep}</p>{suggestions.length > 1 && <div className="assistant-insight__alternatives">{suggestions.slice(1).map(item => <article key={item.id}><h3>{item.title}</h3><p>{item.reason}</p><button type="button" onClick={() => setActiveTab(item.tab)}>{item.action}<ChevronLeft aria-hidden="true" className="h-3.5 w-3.5" weight="bold" /></button></article>)}</div>}</div></details>
+        </>; })()}
+      </section>
+        <div ref={resultRef} className="assistant-results space-y-3">
           {draftOpen && (
             <section aria-label="ساخت فهرست وظایف امروز" className="space-y-3 rounded-[var(--r-rail)] border border-[var(--accent-fg)]/35 bg-[var(--surface-1)] p-4">
               <div><h3 className="text-sm font-bold text-[var(--text)]">چه کارهایی باید انجام شوند؟</h3>
@@ -756,14 +807,14 @@ export function CommandCenter() {
             </div> : <button type="button" disabled={saving || pendingHistory.length > 0} onClick={() => setClearHistorySnapshot([...savedHistory])} className="rounded-xl border border-[var(--border)] px-3 py-2 disabled:opacity-50">پاک‌کردن تاریخچهٔ گفت‌وگو</button>}
           </div>}
           {history.length === 0 ? (
-            <div className="rounded-[var(--r-rail)] border border-[var(--border)] bg-[var(--surface-1)] p-3">
-              <p className="text-sm font-semibold leading-7 text-[var(--text)]">
-                <Brain className="me-1 inline h-3.5 w-3.5 text-[var(--accent-fg)]" />
-                فقط چیزهایی را می‌گویم که در داده‌ات هست
-              </p>
-              <p className="mt-1 text-xs leading-6 text-[var(--text-2)]">
-                اگر جمله‌ای را نفهمم، صریح می‌گویم. عدد از خودم نمی‌سازم و هیچ‌چیز از گوشی بیرون نمی‌رود.
-              </p>
+            <div className="assistant-empty-history">
+              <span className="assistant-empty-history__icon" aria-hidden="true"><Brain size={18} weight="duotone" /></span>
+              <div className="min-w-0">
+                <p className="assistant-empty-history__title">فقط چیزهایی را می‌گویم که در داده‌ات هست</p>
+                <p className="assistant-empty-history__text">
+                  اگر جمله‌ای را نفهمم، صریح می‌گویم. عدد از خودم نمی‌سازم و هیچ‌چیز از گوشی بیرون نمی‌رود.
+                </p>
+              </div>
             </div>
           ) : (
             history.slice(0, showHistoryCount).map((answer) => (
@@ -792,31 +843,32 @@ export function CommandCenter() {
                     onClick={() => {
                       setActiveTab(answer.action!.tab);
                       }}
-                    className="mt-2 min-h-11 text-xs font-medium text-[var(--accent-fg)]"
+                    className="mt-2 inline-flex min-h-11 items-center gap-1 text-xs font-medium text-[var(--accent-fg)]"
                   >
-                    {answer.action.label} ←
+                    {answer.action.label}
+                    <ChevronLeft aria-hidden="true" className="h-3.5 w-3.5" weight="bold" />
                   </button>
                 )}
               </m.div>
             ))
           )}
           {history.length > showHistoryCount && <button type="button" onClick={() => setShowHistoryCount((count) => count + 30)} className="min-h-11 rounded-xl border border-[var(--border)] px-3 py-2 text-xs text-[var(--accent-fg)]">نمایش گفت‌وگوهای قدیمی‌تر</button>}
-          <details className="rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] p-3">
-            <summary className="cursor-pointer text-xs font-semibold text-[var(--text)]">دسترسی به بخش‌های کایروس</summary>
-            <p className="mt-2 text-xs leading-6 text-[var(--text-2)]">برای کارهایی که دستیار هنوز مستقیماً انجام نمی‌دهد، بخش مربوط را باز کن.</p>
-            <div className="mt-2 flex flex-wrap gap-2">
+          <details className="assistant-shortcuts">
+            <summary>دسترسی به بخش‌های کایروس</summary>
+            <p className="assistant-shortcuts__hint">برای کارهایی که دستیار هنوز مستقیماً انجام نمی‌دهد، بخش مربوط را باز کن.</p>
+            <div className="assistant-shortcuts__grid">
               {([
                 ['خانه', 'dashboard'], ['وظایف', 'tasks'], ['عادت‌ها', 'habits'], ['پروژه‌ها', 'projects'],
                 ['تقویم', 'calendar'], ['تمرکز', 'focus'], ['تحلیل عملکرد', 'analytics'], ['انگیزه', 'motivation'], ['تنظیمات', 'settings'],
-              ] as [string, NavTab][]).map(([label, tab]) => <button key={tab} type="button" onClick={() => setActiveTab(tab)} className="min-h-11 rounded-xl border border-[var(--border)] px-3 py-2 text-xs text-[var(--accent-fg)]">{label}</button>)}
+              ] as [string, NavTab][]).map(([label, tab]) => <button key={tab} type="button" onClick={() => setActiveTab(tab)} className="assistant-shortcut">{label}</button>)}
             </div>
           </details>
           {/* The manager gives a decision and its evidence. */}
           <div
             data-testid="manager-brief"
-            className="rounded-[var(--r-rail)] border border-[var(--accent-fg)]/25 bg-[color-mix(in_srgb,var(--accent)_10%,var(--surface-1))] p-4"
+            className="assistant-coach"
           >
-            <p className="mb-2 text-xs font-bold text-[var(--accent-fg)]">پیشنهاد مربی · بر اساس داده‌های ثبت‌شده</p>
+            <p className="assistant-coach__label"><Sparkles size={14} weight="fill" aria-hidden="true" />پیشنهاد مربی · بر اساس داده‌های ثبت‌شده</p>
             <p className="text-sm font-semibold leading-7 text-[var(--text)]">
               {brief.headline}
             </p>
@@ -840,9 +892,10 @@ export function CommandCenter() {
                   onClick={() => {
                     setActiveTab(brief.recommendation!.tab);
                   }}
-                  className="mt-1 min-h-11 text-xs font-medium text-[var(--accent-fg)]"
+                  className="mt-1 inline-flex min-h-11 items-center gap-1 text-xs font-medium text-[var(--accent-fg)]"
                 >
-                  انجامش بده ←
+                  انجامش بده
+                  <ChevronLeft aria-hidden="true" className="h-3.5 w-3.5" weight="bold" />
                 </button>
               </div>
             )}

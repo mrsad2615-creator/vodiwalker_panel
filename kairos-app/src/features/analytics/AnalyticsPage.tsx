@@ -11,8 +11,9 @@ import {
   Flame,
   Sparkles,
   TrendingUp,
+  ChartLineUp,
 } from '@/components/ui/icons';
-import { useFocusSessions, useHabitLogs, useHabits, useTasks } from '@/lib/queries';
+import { rowsReady, useFocusSessions, useHabitLogs, useHabits, useTasks, useSettings } from '@/lib/queries';
 import { ShareReportCard } from '@/components/analytics/ShareReportCard';
 import {
   computeAnnualHeatmap,
@@ -32,10 +33,10 @@ import {
   shiftJalaaliMonth,
 } from '@/lib/date';
 import { formatDurationShort } from '@/lib/format';
-import { useApp } from '@/context/AppContext';
+import {  } from '@/context/AppContext';
 import { LuxuryCard } from '@/components/ui/LuxuryCard';
 import { Numeric } from '@/components/ui/Numeric';
-import { SectionHeader } from '@/components/ui/SectionHeader';
+import { FlagshipHero } from '@/components/ui/FlagshipHero';
 import { sectionEyebrow } from '@/lib/sections';
 import { ActivityHeatmap } from '@/components/charts/ActivityHeatmap';
 import { LuxuryBarChart } from '@/components/charts/LuxuryBarChart';
@@ -43,6 +44,7 @@ import { WeeklyTrendChart } from '@/components/charts/WeeklyTrendChart';
 import { WeeklyOrbit } from '@/components/analytics/WeeklyOrbit';
 import { LuxuryAreaChart } from '@/components/charts/LuxuryAreaChart';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { RowsLoading } from '@/components/ui/RowsLoading';
 
 type AnalyticsTab = 'overview' | 'monthly' | 'annual';
 
@@ -72,7 +74,7 @@ function DeltaBadge({ value, suffix = '%' }: { value: number; suffix?: string })
 }
 
 export function AnalyticsPage() {
-  const { settings } = useApp();
+  const settings = useSettings();
   const todayKey = getTodayKey();
   const todayJ = dateKeyToJalaali(todayKey);
 
@@ -86,6 +88,8 @@ export function AnalyticsPage() {
   const habits = useHabits();
   const habitLogs = useHabitLogs();
   const focusSessions = useFocusSessions();
+  // Still reading is not empty: the reports wait for every table they count.
+  const reportsReady = rowsReady('tasks', 'habits', 'habitLogs', 'focusSessions');
 
   const activeHabits = useMemo(() => habits.filter((h) => !h.archived), [habits]);
 
@@ -176,6 +180,20 @@ export function AnalyticsPage() {
     [annualYear, activeHabits, habitLogs, tasks, focusSessions, todayKey]
   );
 
+  // Spectrum: real focus minutes of each of the last 14 days (today last).
+  const spectrum = useMemo(() => {
+    const days = Array.from({ length: 14 }, (_, index) => addDays(todayKey, index - 13));
+    const focus = days.map((day) => Math.round(sumFocusMinutes(focusSessions.filter((session) => session.dateKey === day))));
+    const since = days[0];
+    const tasksDone = tasks.filter((task) => task.status === 'completed' && task.completedDate && task.completedDate >= since && task.completedDate <= todayKey).length;
+    const activeDays = days.filter((day, index) =>
+      focus[index] > 0 ||
+      tasks.some((task) => task.status === 'completed' && task.completedDate === day) ||
+      habitLogs.some((log) => log.dateKey === day && log.status === 'completed')
+    ).length;
+    return { focus, focusTotal: focus.reduce((sum, minutes) => sum + minutes, 0), tasksDone, activeDays };
+  }, [focusSessions, tasks, habitLogs, todayKey]);
+
   const shiftReviewMonth = (delta: number) => {
     const next = shiftJalaaliMonth(reviewYear, reviewMonth, delta);
     setReviewYear(next.jy);
@@ -184,10 +202,17 @@ export function AnalyticsPage() {
 
   return (
     <div className="space-y-4">
-      <SectionHeader
+      <FlagshipHero
+        section="analytics"
+        icon={ChartLineUp}
         eyebrow={sectionEyebrow('analytics')}
         title="تحلیل و گزارش عملکرد"
-        meta={<span>آمار واقعی از داده‌های ثبت‌شدهٔ شما · مرور ماهانه و سالانه</span>}
+        meta="آمار واقعی از داده‌های ثبت‌شدهٔ شما · مرور ماهانه و سالانه"
+        stats={[
+          { label: 'تمرکز دو هفته', value: <Numeric value={formatDurationShort(spectrum.focusTotal)} />, tone: 'accent' },
+          { label: 'کار انجام‌شده', value: <Numeric value={spectrum.tasksDone} /> },
+          { label: 'روز پرکار', value: <><Numeric value={spectrum.activeDays} /><span className="flagship-unit">از ۱۴</span></> },
+        ]}
       />
 
       {/* Sub-Navigation Switcher */}
@@ -401,7 +426,9 @@ export function AnalyticsPage() {
             </button>
           </LuxuryCard>
 
-          {!monthlyReport.hasAnyData ? (
+          {!reportsReady ? (
+            <RowsLoading />
+          ) : !monthlyReport.hasAnyData ? (
             <EmptyState
               icon={<BarChart3 className="h-5 w-5" />}
               title={`داده‌ای در ${monthlyReport.monthLabel} ثبت نشده است`}
@@ -645,7 +672,9 @@ export function AnalyticsPage() {
             </div>
           </LuxuryCard>
 
-          {!annualReport.hasAnyData ? (
+          {!reportsReady ? (
+            <RowsLoading />
+          ) : !annualReport.hasAnyData ? (
             <EmptyState
               icon={<Calendar className="h-5 w-5" />}
               title={`گزارشی برای سال ${annualYear} ثبت نشده است`}

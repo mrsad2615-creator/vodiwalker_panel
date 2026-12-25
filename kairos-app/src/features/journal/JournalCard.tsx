@@ -3,11 +3,11 @@ import { BookOpen, ChevronLeft } from '@/components/ui/icons';
 import { LuxuryCard } from '@/components/ui/LuxuryCard';
 import { Numeric } from '@/components/ui/Numeric';
 import { upsertJournalEntry } from '@/lib/db';
-import { useJournal } from '@/lib/queries';
+import { useJournal, useSettings } from '@/lib/queries';
 import { MOODS, computeJournalStats } from '@/lib/journal';
 import { formatJalaaliFull, getTodayKey } from '@/lib/date';
 import { triggerHaptic } from '@/lib/native';
-import { useApp } from '@/context/AppContext';
+import { useAppActions } from '@/context/AppContext';
 import type { JournalEntry } from '@/types/domain';
 import { JournalSheet } from './JournalSheet';
 
@@ -21,8 +21,10 @@ import { JournalSheet } from './JournalSheet';
  * The streak line is the reason this card earns its space: it turns a note-taking
  * feature into a habit with a visible chain.
  */
-export function JournalCard() {
-  const { settings, pushToast } = useApp();
+/** Home's «ژورنال امروز» card; «لحظه‌ها و تاریخچه» opens the full journal over Home. */
+export function JournalCard({ onOpenJournal }: { onOpenJournal: () => void }) {
+  const { pushToast } = useAppActions();
+  const settings = useSettings();
   const entries = useJournal();
   const [sheetOpen, setSheetOpen] = useState(false);
   const [quickEntry, setQuickEntry] = useState<JournalEntry | null>(null);
@@ -117,13 +119,22 @@ export function JournalCard() {
               </>
             )}
           </span>
-          <button
-            type="button"
-            onClick={() => setSheetOpen(true)}
-            className="min-h-11 px-2 text-xs font-semibold text-[var(--accent-fg)]"
-          >
-            {todayEntry ? 'ویرایش' : 'نوشتن'}
-          </button>
+          <span className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={onOpenJournal}
+              className="min-h-11 px-2 text-xs font-semibold text-[var(--text-2)]"
+            >
+              لحظه‌ها و تاریخچه
+            </button>
+            <button
+              type="button"
+              onClick={() => setSheetOpen(true)}
+              className="min-h-11 px-2 text-xs font-semibold text-[var(--accent-fg)]"
+            >
+              {todayEntry ? 'ویرایش' : 'نوشتن'}
+            </button>
+          </span>
         </div>
       </LuxuryCard>
 

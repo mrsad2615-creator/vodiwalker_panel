@@ -95,7 +95,7 @@ const KIND_LABEL: Record<LayerKind, string> = {
  * Source attribution appears below; headphones requirements are explicit.
  */
 export function SoundStudio() {
-  const persisted = useMemo(() => loadPersisted(), []);
+  const persisted = useMemo(loadPersisted, []);
   const [mix, setMix] = useState<SoundMix>(persisted.mix);
   const [master, setMaster] = useState(persisted.master);
   const [playing, setPlaying] = useState(false);
@@ -104,6 +104,7 @@ export function SoundStudio() {
   const visualCanvasRef = useRef<HTMLCanvasElement>(null);
   const visualEnergyRef = useRef(0);
   const visualSpectrumRef = useRef<number[]>(Array(36).fill(0));
+  const auroraEnergyRef = useRef(0);
   const [sleepMinutes, setSleepMinutes] = useState(0);
   const [sleepLeft, setSleepLeft] = useState(0);
 
@@ -130,18 +131,11 @@ export function SoundStudio() {
     }
   }, [mix, master, patternId]);
 
-  // A new play session starts from a clean error state — adjusted during render,
-  // never in an effect. The effect still owns the graph's lifetime.
-  const [prevPlaying, setPrevPlaying] = useState(playing);
-  if (prevPlaying !== playing) {
-    setPrevPlaying(playing);
-    if (playing) setPlaybackError(false);
-  }
-
   // ── engine ────────────────────────────────────────────────────────────────
   // Start/stop owns the graph's lifetime…
   useEffect(() => {
     if (!playing) return;
+    setPlaybackError(false);
     void audioController.start(mix, master).catch(() => { setPlaybackError(true); setPlaying(false); });
     return () => {
       void audioController.stop();
@@ -230,6 +224,15 @@ export function SoundStudio() {
 
   // A dense cinematic aurora field: broad volumetric curtains, layered colour
   // blooms and airborne motes follow live energy and frequency-band movement.
+  //
+  // R25: the field animates only while it has something to follow. Each frame
+  // costs five blurred curtains and 34 glowing motes; without sound its drift
+  // (a minute-long period) is imperceptible, so once the energy has settled the
+  // last frame simply stays on the canvas, and off screen nothing is drawn.
+  // Before, it repainted at 36 fps whenever the Focus room was open — on a
+  // software-rendered WebView each of those frames held the GPU for about a
+  // second and delayed every tap made while leaving the room.
+  const visualPalette = paletteForMix(mix);
   useEffect(() => {
     const canvas = visualCanvasRef.current;
     if (!canvas) return;
@@ -238,29 +241,40 @@ export function SoundStudio() {
     let frame = 0;
     let width = 1;
     let height = 1;
-    let energy = 0;
     let lastPaint = 0;
+    let onScreen = true;
+    // The bitmap needs a paint: first run, a real size change (which clears
+    // it) or a new palette (the effect re-runs). Observers report the initial
+    // size and visibility too; neither may trigger a second, identical paint.
+    let dirty = true;
     const resize = () => {
       const rect = canvas.getBoundingClientRect();
       const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       width = Math.max(1, rect.width);
       height = Math.max(1, rect.height);
-      canvas.width = Math.round(width * dpr);
-      canvas.height = Math.round(height * dpr);
+      const pixelWidth = Math.round(width * dpr);
+      const pixelHeight = Math.round(height * dpr);
+      if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
+        canvas.width = pixelWidth;
+        canvas.height = pixelHeight;
+        dirty = true;
+      }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (dirty) kick();
     };
-    resize();
-    const observer = new ResizeObserver(resize);
-    observer.observe(canvas);
     const draw = (time: number) => {
+      frame = 0;
       if (time - lastPaint < 1000 / 36) { frame = window.requestAnimationFrame(draw); return; }
       lastPaint = time;
+      dirty = false;
       const target = playing ? visualEnergyRef.current : 0;
+      let energy = auroraEnergyRef.current;
       energy += (target - energy) * (target > energy ? 0.16 : 0.035);
+      auroraEnergyRef.current = energy;
       const t = time * 0.00015;
       ctx.clearRect(0, 0, width, height);
       ctx.globalCompositeOperation = 'screen';
-      const palette = AURORA_PALETTES[canvas.dataset.palette ?? 'forest'];
+      const palette = AURORA_PALETTES[visualPalette] ?? AURORA_PALETTES.forest;
       const wash = ctx.createRadialGradient(width * (0.48 + Math.sin(t) * 0.06), height * 0.5, 2, width * 0.5, height * 0.55, width * 0.7);
       wash.addColorStop(0, `rgba(${palette.wash.join(',')},${0.18 + energy * 0.15})`);
       wash.addColorStop(0.48, 'rgba(82,54,112,.10)');
@@ -327,24 +341,35 @@ export function SoundStudio() {
       }
       ctx.shadowBlur = 0;
       ctx.globalCompositeOperation = 'source-over';
-      frame = window.requestAnimationFrame(draw);
+      if (onScreen && (playing || energy > 0.004)) frame = window.requestAnimationFrame(draw);
     };
-    frame = window.requestAnimationFrame(draw);
-    return () => { window.cancelAnimationFrame(frame); observer.disconnect(); };
-  }, [playing]);
+    function kick() {
+      if (!frame) frame = window.requestAnimationFrame(draw);
+    }
+    resize();
+    const observer = new ResizeObserver(resize);
+    observer.observe(canvas);
+    const visibility = typeof IntersectionObserver === 'function'
+      ? new IntersectionObserver((entries) => {
+          onScreen = entries.some((entry) => entry.isIntersecting);
+          if (onScreen && (dirty || playing || auroraEnergyRef.current > 0.004)) kick();
+        })
+      : null;
+    visibility?.observe(canvas);
+    return () => {
+      if (frame) window.cancelAnimationFrame(frame);
+      observer.disconnect();
+      visibility?.disconnect();
+    };
+  }, [playing, visualPalette]);
 
   // ── sleep timer ───────────────────────────────────────────────────────────
-  // Re-arm the countdown when the session or the duration changes — adjusted
-  // during render, never in an effect. The effect only runs the tick clock.
-  const sleepKey = `${playing}|${sleepMinutes}`;
-  const [prevSleepKey, setPrevSleepKey] = useState(sleepKey);
-  if (prevSleepKey !== sleepKey) {
-    setPrevSleepKey(sleepKey);
-    setSleepLeft(playing && sleepMinutes > 0 ? sleepMinutes * 60 : 0);
-  }
-
   useEffect(() => {
-    if (!playing || sleepMinutes <= 0) return;
+    if (!playing || sleepMinutes <= 0) {
+      setSleepLeft(0);
+      return;
+    }
+    setSleepLeft(sleepMinutes * 60);
     const timer = window.setInterval(() => {
       setSleepLeft((left) => {
         if (left <= 1) {
@@ -458,10 +483,10 @@ export function SoundStudio() {
             {layerCount > 0 && <button type="button" className="sound-console__clear" onClick={clearAll}>پاک‌سازی</button>}
           </div>
         </div>
-        <div ref={visualRef} data-palette={paletteForMix(mix)} className="sound-console__visual soundscape-visual" aria-hidden="true">
+        <div ref={visualRef} data-palette={visualPalette} className="sound-console__visual soundscape-visual" aria-hidden="true">
           <div className="soundscape-visual__aurora soundscape-visual__aurora--mint" /><div className="soundscape-visual__aurora soundscape-visual__aurora--violet" />
           <div className="soundscape-visual__meta"><span>{playing ? 'SOUND IN MOTION / LIVE' : 'SOUND IN MOTION / READY'}</span><i>{String(layerCount).padStart(2,'0')} LAYERS</i></div>
-          <canvas ref={visualCanvasRef} data-palette={paletteForMix(mix)} className="soundscape-visual__field" aria-hidden="true" />
+          <canvas ref={visualCanvasRef} data-palette={visualPalette} className="soundscape-visual__field" aria-hidden="true" />
           <div className="soundscape-visual__grain" />
           <div className="soundscape-visual__foot"><span>AMBIENT · LIVE RESPONSE</span></div>
         </div>
@@ -525,7 +550,7 @@ export function SoundStudio() {
         باران، موج، باد، پرندگان، آتش و کافه ضبط‌شده و همراه برنامه‌اند؛ نویز و تُن ساخته می‌شوند. «بیت دوگوشی» به هدفون نیاز دارد و اثر درمانی ثابت‌شده‌ای ادعا نمی‌شود. با صدای کم شروع کنید. تایمر خواب به صفحه وابسته است و در پس‌زمینه ممکن است دیر متوقف کند. منابع و مجوزها در گزارش نسخه و بخش منابع صدا ثبت شده‌اند.
       </p>
 
-      <details className="text-xs leading-5 text-[var(--text-3)]"><summary className="cursor-pointer text-[var(--text-2)]">منابع صداها</summary><p>ضبط‌ها از پروژهٔ Blanket هستند: باران alex36917 و موج Luftrum با مجوز CC BY؛ باد felix.blume و پرندگان kvgarlic با CC0؛ آتش ezwa و کافه stephan بنا بر فهرست Blanket در مالکیت عمومی‌اند. نسخهٔ دقیق مجوز CC BY در فهرست Blanket مشخص نشده و صفحات اصلی در این محیط مستقل بررسی نشده‌اند.</p><p dir="ltr" className="mt-2 break-all">https://github.com/rafaelmardojai/blanket/blob/2eaca9ba5a1b624adf90b6ccee1008efc46f0273/SOUNDS_LICENSING.md</p><p dir="ltr" className="break-all">https://freesound.org/people/alex36917/sounds/524605/ · https://freesound.org/people/Luftrum/sounds/48412/</p><p>فهرست کامل منابع و هش فایل‌ها در sounds/CREDITS.txt همراه برنامه است.</p></details>
+      <details className="text-xs leading-5 text-[var(--text-3)]"><summary className="min-h-11 cursor-pointer py-3 text-[var(--text-2)]">منابع صداها</summary><p>ضبط‌ها از پروژهٔ Blanket هستند: باران alex36917 و موج Luftrum با مجوز CC BY؛ باد felix.blume و پرندگان kvgarlic با CC0؛ آتش ezwa و کافه stephan بنا بر فهرست Blanket در مالکیت عمومی‌اند. نسخهٔ دقیق مجوز CC BY در فهرست Blanket مشخص نشده و صفحات اصلی در این محیط مستقل بررسی نشده‌اند.</p><p dir="ltr" className="mt-2 break-all">https://github.com/rafaelmardojai/blanket/blob/2eaca9ba5a1b624adf90b6ccee1008efc46f0273/SOUNDS_LICENSING.md</p><p dir="ltr" className="break-all">https://freesound.org/people/alex36917/sounds/524605/ · https://freesound.org/people/Luftrum/sounds/48412/</p><p>فهرست کامل منابع و هش فایل‌ها در sounds/CREDITS.txt همراه برنامه است.</p></details>
       {/* Breathing pacer */}
       <div className="border-t border-[var(--border)] pt-3">
         <div className="flex items-center justify-between">

@@ -19,7 +19,8 @@ import {
 } from '@/lib/date';
 import { clearHabitLog, upsertHabitLog } from '@/lib/db';
 import { triggerHaptic } from '@/lib/native';
-import { useApp } from '@/context/AppContext';
+import {  } from '@/context/AppContext';
+import { useSettings } from '@/lib/queries';
 import { LuxuryCard } from '@/components/ui/LuxuryCard';
 import { Numeric } from '@/components/ui/Numeric';
 import { HabitIcon } from '@/components/ui/KairosMark';
@@ -44,7 +45,7 @@ export function HabitDetailView({
   onBack,
   onEdit,
 }: HabitDetailViewProps) {
-  const { settings } = useApp();
+  const settings = useSettings();
   const todayKey = getTodayKey();
   const currentJYear = dateKeyToJalaali(todayKey).jy;
   const [selectedYear, setSelectedYear] = useState(currentJYear);
@@ -141,7 +142,7 @@ export function HabitDetailView({
               variant="display"
               className="text-4xl font-extrabold text-[var(--accent-fg)]"
             />
-            <span className="block text-[10px] text-[var(--text-2)]">نرخ پایبندی</span>
+            <span className="block text-xs text-[var(--text-2)]">نرخ پایبندی</span>
           </div>
         </div>
 
@@ -233,7 +234,7 @@ export function HabitDetailView({
                 {selectedDateInfo.weekday}، <Numeric value={selectedDateInfo.day} />{' '}
                 {selectedDateInfo.month} <Numeric value={selectedDateInfo.year} className="text-[var(--text-2)]" />
               </p>
-              <p className="mt-0.5 text-[10.5px] text-[var(--text-2)]">
+              <p className="mt-0.5 text-xs text-[var(--text-2)]">
                 وضعیت فعلی:{' '}
                 <span className="text-[var(--accent-fg)]">
                   {!selectedLog
@@ -331,7 +332,7 @@ export function HabitDetailView({
             return (
               <div
                 key={dk}
-                className="flex items-center justify-between rounded-xl border border-[var(--accent-fg)]/8 bg-[var(--surface-input)] px-3 py-2"
+                className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-xl border border-[var(--accent-fg)]/8 bg-[var(--surface-input)] px-3 py-2"
               >
                 <div className="text-xs">
                   <span className="font-medium text-[var(--text)]">{info.weekday}</span>
@@ -340,12 +341,12 @@ export function HabitDetailView({
                   <span className="text-[var(--text-2)]">{info.month}</span>
                 </div>
 
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-1" role="group" aria-label={`${info.weekday} ${info.day} ${info.month}`}>
                   <button
                     type="button"
                     onClick={() => setDayStatus(dk, 'completed')}
-                    aria-label="ثبت انجام شد"
-                    className={`rounded-lg px-2 py-1 text-[10px] font-medium ${
+                    aria-pressed={log?.status === 'completed'}
+                    className={`min-h-11 rounded-lg px-3 text-xs font-medium ${
                       log?.status === 'completed'
                         ? 'bg-[var(--accent)] text-[var(--accent-on)]'
                         : 'bg-[var(--surface-2)] text-[var(--text-3)]'
@@ -356,8 +357,8 @@ export function HabitDetailView({
                   <button
                     type="button"
                     onClick={() => setDayStatus(dk, 'missed')}
-                    aria-label="ثبت انجام نشد"
-                    className={`rounded-lg px-2 py-1 text-[10px] font-medium ${
+                    aria-pressed={log?.status === 'missed'}
+                    className={`min-h-11 rounded-lg px-3 text-xs font-medium ${
                       log?.status === 'missed'
                         ? 'bg-[var(--danger)]/25 text-[var(--danger-fg)]'
                         : 'bg-[var(--surface-2)] text-[var(--text-3)]'
@@ -368,8 +369,8 @@ export function HabitDetailView({
                   <button
                     type="button"
                     onClick={() => setDayStatus(dk, 'unlogged')}
-                    aria-label="بدون ثبت"
-                    className={`rounded-lg px-2 py-1 text-[10px] font-medium ${
+                    aria-pressed={!log}
+                    className={`min-h-11 rounded-lg px-3 text-xs font-medium ${
                       !log
                         ? 'bg-[var(--surface-3)] text-[var(--accent-fg)]'
                         : 'bg-[var(--surface-2)] text-[var(--text-3)]'

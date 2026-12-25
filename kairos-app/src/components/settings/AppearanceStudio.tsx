@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Palette, RotateCcw, Sparkles } from '@/components/ui/icons';
-import { useApp } from '@/context/AppContext';
+import { Check, Palette, RotateCcw, Waves, Lightning } from '@/components/ui/icons';
+import { useAppActions } from '@/context/AppContext';
+import { useSettings } from '@/lib/queries';
 import { updateSettings } from '@/lib/db';
 import { triggerHaptic } from '@/lib/native';
 import {
   ACCENT_PRESETS,
   BACKGROUND_PRESETS,
-  DEFAULT_ACCENT,
   DEFAULT_APPEARANCE,
   MOTION_LABELS,
   applyAppearance,
@@ -17,20 +17,49 @@ import {
   normalizeAppearance,
   normalizeHex,
   readCachedAppearance,
+  worstSurfaceContrast,
   type MotionLevel,
 } from '@/lib/theme';
+import { BATTERY_LOW_LEVEL, describeMotion, motionPreferenceOf, resolveMotion, type MotionPreference } from '@/lib/motionGovernor';
+import { useBatteryStatus } from '@/lib/battery';
+import { Segmented, SettingList, SettingRow, type SegmentOption } from './kit';
+
+const MOTION_CHOICES: SegmentOption<MotionPreference>[] = [
+  { id: 'auto', label: 'خودکار' },
+  { id: 'ultra', label: MOTION_LABELS.ultra.label },
+  { id: 'cinematic', label: MOTION_LABELS.cinematic.label },
+  { id: 'standard', label: MOTION_LABELS.standard.label },
+];
+
+/** The chosen level's description, shown once under the row title. */
+const MOTION_HINTS: Record<MotionPreference, string> = {
+  auto: `بر اساس باتری؛ از ${(BATTERY_LOW_LEVEL * 100).toLocaleString('fa-IR')}٪ به پایین سبک می‌شود`,
+  ultra: MOTION_LABELS.ultra.hint,
+  cinematic: MOTION_LABELS.cinematic.hint,
+  standard: MOTION_LABELS.standard.hint,
+};
+
+/** WCAG 2.2 AA for normal-size text. */
+const AA = 4.5;
+
+interface AppearanceStudioProps {
+  /** Called after a change has reached the database. */
+  onSaved?: () => void;
+}
 
 /**
  * Appearance Studio — the only place in the app that writes the accent.
  *
- * Everything here is real: the swatch recolours the whole product instantly
- * (CSS custom properties on :root), the preview card is painted with the same
- * tokens as the live UI (so it can never lie), the contrast line is computed
- * from the actual WCAG formula, and the choice is persisted to Dexie + a
- * synchronous cache so the next cold start paints with it immediately.
+ * Everything here is real: a swatch recolours the whole product instantly (CSS
+ * custom properties on :root), so the room itself is the preview; both contrast
+ * figures are computed with the WCAG formula against real colours (text on the
+ * accent fill, and accent text on the lightest surface it can appear on) and
+ * shown on the accent row only when one fails AA; and the choice is persisted
+ * to Dexie plus a synchronous cache, so the next cold start paints with it.
  */
-export function AppearanceStudio() {
-  const { settings, pushToast } = useApp();
+export function AppearanceStudio({ onSaved }: AppearanceStudioProps) {
+  const { pushToast } = useAppActions();
+  const settings = useSettings();
   const persisted = useMemo(
     () =>
       normalizeAppearance({
@@ -43,41 +72,53 @@ export function AppearanceStudio() {
 
   const [accent, setAccent] = useState(persisted.accent);
   const [hexDraft, setHexDraft] = useState(persisted.accent);
-  const [motion, setMotion] = useState<MotionLevel>(persisted.motionLevel);
+  const persistedPreference = motionPreferenceOf({ motionLevel: settings.motionLevel, motionAuto: settings.motionAuto });
+  const [motion, setMotion] = useState<MotionPreference>(persistedPreference);
+  const battery = useBatteryStatus();
+  const effective = useMemo(() => resolveMotion(motion, battery), [motion, battery]);
   const [backgroundId, setBackgroundId] = useState(persisted.backgroundId);
   const saveTimer = useRef<number | null>(null);
+  const onSavedRef = useRef(onSaved);
+  useEffect(() => {
+    onSavedRef.current = onSaved;
+  }, [onSaved]);
 
-  // Keep local controls in sync when the DB row changes (other device/tab) —
-  // adjust during render, never in an effect.
-  const [prevPersisted, setPrevPersisted] = useState(persisted);
-  if (prevPersisted.accent !== persisted.accent || prevPersisted.motionLevel !== persisted.motionLevel || prevPersisted.backgroundId !== persisted.backgroundId) {
-    setPrevPersisted(persisted);
+  // Keep local controls in sync when the DB row changes (other device/tab, restore).
+  useEffect(() => {
     setAccent(persisted.accent);
     setHexDraft(persisted.accent);
-    setMotion(persisted.motionLevel);
+    setMotion(persistedPreference);
     setBackgroundId(persisted.backgroundId);
-  }
+  }, [persisted.accent, persistedPreference, persisted.backgroundId]);
 
   const derived = useMemo(() => deriveAccent(accent), [accent]);
-  const onInk = contrastRatio(derived.fg, 'var(--bg)');
   const onFill = contrastRatio(derived.on, derived.accent);
-  const isBrand = accent.toUpperCase() === DEFAULT_ACCENT.toUpperCase();
+  const onSurfaces = worstSurfaceContrast(derived.fg);
+  const preset = ACCENT_PRESETS.find((item) => item.hex.toUpperCase() === accent.toUpperCase());
+  const lowContrast = onFill < AA || onSurfaces < AA;
 
   const persist = useCallback(
-    (next: { accent: string; backgroundId: typeof backgroundId; motionLevel: MotionLevel }) => {
-      const appearance = normalizeAppearance(next);
+    (next: { accent: string; backgroundId: typeof backgroundId; motion: MotionPreference }) => {
+      const auto = next.motion === 'auto';
+      const stored: MotionLevel = auto ? 'cinematic' : next.motion as MotionLevel;
+      // Paint with the level the governor would pick right now; store the preference.
+      const appearance = normalizeAppearance({ accent: next.accent, backgroundId: next.backgroundId, motionLevel: resolveMotion(next.motion, battery).level });
       applyAppearance(appearance);
       cacheAppearance(appearance);
       if (saveTimer.current) window.clearTimeout(saveTimer.current);
       saveTimer.current = window.setTimeout(() => {
-        void updateSettings({
+        updateSettings({
           accentColor: appearance.accent,
           backgroundId: appearance.backgroundId,
-          motionLevel: appearance.motionLevel,
-        });
+          motionLevel: stored,
+          motionAuto: auto,
+        }).then(
+          () => onSavedRef.current?.(),
+          () => pushToast({ title: 'ظاهر ذخیره نشد', description: 'روی همین صفحه اعمال شد، اما ممکن است پس از بستن برنامه برگردد.', tone: 'warning' }),
+        );
       }, 240);
     },
-    []
+    [battery, pushToast]
   );
 
   useEffect(() => {
@@ -91,19 +132,19 @@ export function AppearanceStudio() {
     if (!normalized) return;
     setAccent(normalized);
     setHexDraft(normalized);
-    persist({ accent: normalized, backgroundId, motionLevel: motion });
+    persist({ accent: normalized, backgroundId, motion });
     if (!silent) void triggerHaptic('light', settings.hapticsEnabled);
   };
 
   const chooseBackground = (id: typeof backgroundId) => {
     setBackgroundId(id);
-    persist({ accent, backgroundId: id, motionLevel: motion });
+    persist({ accent, backgroundId: id, motion });
     void triggerHaptic('light', settings.hapticsEnabled);
   };
 
-  const chooseMotion = (level: MotionLevel) => {
+  const chooseMotion = (level: MotionPreference) => {
     setMotion(level);
-    persist({ accent, backgroundId, motionLevel: level });
+    persist({ accent, backgroundId, motion: level });
     void triggerHaptic('light', settings.hapticsEnabled);
   };
 
@@ -111,225 +152,139 @@ export function AppearanceStudio() {
     setAccent(DEFAULT_APPEARANCE.accent);
     setHexDraft(DEFAULT_APPEARANCE.accent);
     setBackgroundId(DEFAULT_APPEARANCE.backgroundId);
-    setMotion(DEFAULT_APPEARANCE.motionLevel);
-    persist(DEFAULT_APPEARANCE);
+    setMotion('auto');
+    persist({ accent: DEFAULT_APPEARANCE.accent, backgroundId: DEFAULT_APPEARANCE.backgroundId, motion: 'auto' });
     void triggerHaptic('success', settings.hapticsEnabled);
     pushToast({ title: 'ظاهر به برند اصلی کایروس برگشت', tone: 'default' });
   };
 
   // If the cache disagrees with the DB (fresh install), trust the DB row.
+  const persistedLevel = resolveMotion(persistedPreference, battery).level;
   useEffect(() => {
     const cached = readCachedAppearance();
     if (cached.accent !== persisted.accent || cached.backgroundId !== persisted.backgroundId) {
-      applyAppearance(persisted);
-      cacheAppearance(persisted);
+      const appearance = { ...persisted, motionLevel: persistedLevel };
+      applyAppearance(appearance);
+      cacheAppearance(appearance);
     }
-  }, [persisted]);
+  }, [persisted, persistedLevel]);
 
-  const previewSurface = 'var(--surface-2)';
+  const activeBackground = BACKGROUND_PRESETS.find((bg) => bg.id === backgroundId) ?? BACKGROUND_PRESETS[0];
 
   return (
-    <section aria-labelledby="appearance-title" className="space-y-3">
-      <header className="flex items-baseline justify-between gap-2">
-        <h2 id="appearance-title" className="flex items-center gap-1.5 text-[13px] font-bold text-[var(--text)]">
-          <Palette className="h-4 w-4 text-[var(--accent-fg)]" strokeWidth={1.9} />
-          استودیوی ظاهر
-        </h2>
-        <span className="font-display-caps text-[9px] text-[var(--text-3)]">THEME</span>
-      </header>
-
-      {/* ---------- Live preview: same tokens as the product ---------- */}
-      <div
-        className="overflow-hidden rounded-[var(--r-hero)] border border-[var(--border-strong)]"
-        style={{ background: previewSurface }}
-      >
-        <div className="flex items-center justify-between gap-3 px-3.5 pb-2.5 pt-3">
-          <div>
-            <p className="text-[10px] font-medium text-[var(--text-2)]">پیش‌نمایش زنده</p>
-            <p className="font-display mt-0.5 text-[19px] font-semibold leading-none text-[var(--text)]">
-              {isBrand ? 'KAIROS' : derived.accent}
-            </p>
-          </div>
-          <span
-            className="grid h-10 w-10 place-items-center rounded-full text-[11px] font-bold"
-            style={{ background: derived.accent, color: derived.on }}
-          >
-            <Sparkles className="h-4 w-4" strokeWidth={2} />
-          </span>
-        </div>
-
-        <div className="grid grid-cols-3 gap-1.5 px-3.5">
-          {[38, 62, 84].map((h, i) => (
-            <div key={h} className="flex h-[54px] items-end">
-              <span
-                className="w-full rounded-t-[4px]"
-                style={{
-                  height: `${h}%`,
-                  background:
-                    i === 2
-                      ? `linear-gradient(180deg, ${derived.fg} 0%, ${derived.accent} 100%)`
-                      : 'color-mix(in srgb, var(--text) 12%, transparent)',
-                }}
-              />
-            </div>
-          ))}
-        </div>
-
-        <div className="flex items-center justify-between gap-2 px-3.5 pb-3.5 pt-2.5">
-          <button
-            type="button"
-            tabIndex={-1}
-            aria-hidden="true"
-            className="pointer-events-none min-h-11 rounded-[var(--r-field)] px-3 py-2 text-[11px] font-bold"
-            style={{ background: derived.accent, color: derived.on }}
-          >
-            شروع تمرکز
-          </button>
-          <span className="text-[9.5px] text-[var(--text-3)]">
-            خوانایی متن روی اکسنت: <span className="num-geo">{onFill.toFixed(1)}:1</span>
-          </span>
-        </div>
-      </div>
-
-      {/* ---------- Accent swatches ---------- */}
-      <div className="grid grid-cols-4 gap-2" role="group" aria-label="رنگ‌های آماده">
-        {ACCENT_PRESETS.map((preset) => {
-          const active = preset.hex.toUpperCase() === accent.toUpperCase();
-          return (
-            <button
-              key={preset.id}
-              type="button"
-              onClick={() => chooseAccent(preset.hex)}
-              aria-label={preset.label}
-              aria-pressed={active}
-              className="relative grid h-11 w-11 place-items-center rounded-full transition-transform active:scale-[.97] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--text)]"
-              style={{
-                background: preset.hex,
-                boxShadow: active
-                  ? '0 0 0 2px var(--bg), 0 0 0 3.5px var(--text)'
-                  : 'inset 0 0 0 1px rgba(255,255,255,0.14)',
-              }}
-            >
-              {active && <Check className="h-3 w-3 text-white" strokeWidth={3} />}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* ---------- Custom colour ---------- */}
-      <div className="flex items-center gap-2">
-        <label
-          className="relative grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-[12px] border border-[var(--border-strong)]"
-          style={{ background: derived.accent }}
-        >
-          <input
-            type="color"
-            value={accent}
-            onChange={(event) => chooseAccent(event.target.value, true)}
-            aria-label="انتخاب رنگ سفارشی"
-            className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-          />
-        </label>
-        <input
-          type="text"
-          value={hexDraft}
-          onChange={(event) => {
-            const next = event.target.value.toUpperCase();
-            setHexDraft(next);
-            if (isHexColor(next)) chooseAccent(next, true);
-          }}
-          onBlur={() => setHexDraft(accent)}
-          dir="ltr"
-          spellCheck={false}
-          aria-label="کد رنگ"
-          className="num-geo min-h-11 min-w-0 flex-1 rounded-[var(--r-field)] border border-[var(--border)] bg-[var(--surface-input)] px-2.5 py-2 text-[12px] tracking-wider text-[var(--text)] outline-none focus:border-[var(--accent)]"
-        />
-        <button
-          type="button"
-          onClick={resetAll}
-          className="flex min-h-11 items-center gap-1 rounded-[var(--r-field)] border border-[var(--border)] px-2.5 py-2 text-[10.5px] font-medium text-[var(--text-2)] transition hover:text-[var(--text)]"
-        >
-          <RotateCcw className="h-3 w-3" strokeWidth={2} />
-          برند
-        </button>
-      </div>
-      <p className="text-[9.5px] leading-4 text-[var(--text-3)]">
-        رنگ متن روی بنفش/اکسنت به‌صورت خودکار انتخاب می‌شود؛ خوانایی متن‌های روی پس‌زمینه{' '}
-        <span className="num-geo">{onInk.toFixed(1)}:1</span> است (حد استاندارد ۴٫۵:۱).
-      </p>
-
-      {/* ---------- Background environments ---------- */}
-      <div className="space-y-1.5 pt-1">
-        <p className="text-[11px] font-semibold text-[var(--text-2)]">محیط پس‌زمینه</p>
-        <div className="grid grid-cols-3 gap-1.5">
-          {BACKGROUND_PRESETS.map((bg) => {
-            const active = bg.id === backgroundId;
-            return (
-              <button
-                key={bg.id}
-                type="button"
-                onClick={() => chooseBackground(bg.id)}
-                aria-pressed={active}
-                className="group relative min-h-11 overflow-hidden rounded-[12px] border text-start transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-fg)]"
-                style={{
-                  borderColor: active ? 'var(--accent-fg)' : 'var(--border)',
-                  boxShadow: active ? '0 0 0 1px var(--accent-fg)' : 'none',
-                }}
-              >
-                <span
-                  aria-hidden="true"
-                  data-bg={bg.id}
-                  className="block h-11 w-full"
-                  style={{ background: 'var(--bg)' }}
-                >
-                  <span
-                    className="block h-full w-full"
-                    style={{ background: 'var(--atmosphere)', backgroundSize: 'cover' }}
+    <div className="kz-studio">
+      <SettingList>
+        {/* ---------- Accent ---------- */}
+        <SettingRow
+          anchor="accent"
+          icon={Palette}
+          title="رنگ اصلی"
+          hint={preset ? preset.label : 'رنگ سفارشی'}
+          note={lowContrast ? (
+            <>
+              کنتراست کم: متن روی دکمه <span className="num-geo" dir="ltr">{onFill.toFixed(1)}:1</span> · متن رنگی روی زمینه{' '}
+              <span className="num-geo" dir="ltr">{onSurfaces.toFixed(1)}:1</span> (حداقل <span className="num-geo" dir="ltr">4.5:1</span>)؛ رنگ روشن‌تر یا تیره‌تری امتحان کن.
+            </>
+          ) : undefined}
+          noteTone="danger"
+          layout="stack"
+          control={
+            <div className="kz-accent">
+              <div className="kz-swatches" role="group" aria-label="رنگ‌های آماده">
+                {ACCENT_PRESETS.map((item) => {
+                  const active = item.hex.toUpperCase() === accent.toUpperCase();
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => chooseAccent(item.hex)}
+                      aria-label={item.label}
+                      aria-pressed={active}
+                      className="kz-swatch"
+                      style={{ background: item.hex }}
+                    >
+                      {active && <Check size={14} weight="bold" aria-hidden="true" style={{ color: deriveAccent(item.hex).on }} />}
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="kz-custom">
+                <label className="kz-custom__picker" style={{ background: derived.accent }}>
+                  <input
+                    type="color"
+                    value={accent}
+                    onChange={(event) => chooseAccent(event.target.value, true)}
+                    aria-label="انتخاب رنگ سفارشی"
                   />
-                </span>
-                <span className="block px-2 py-1.5">
-                  <span className="block text-[10px] font-semibold text-[var(--text)]">{bg.label}</span>
-                  <span className="block truncate text-[8.5px] text-[var(--text-3)]">{bg.hint}</span>
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
+                </label>
+                <input
+                  type="text"
+                  value={hexDraft}
+                  onChange={(event) => {
+                    const next = event.target.value.toUpperCase();
+                    setHexDraft(next);
+                    if (isHexColor(next)) chooseAccent(next, true);
+                  }}
+                  onBlur={() => setHexDraft(accent)}
+                  dir="ltr"
+                  spellCheck={false}
+                  autoComplete="off"
+                  aria-label="کد رنگ"
+                  className="kz-custom__hex num-geo"
+                />
+                <button type="button" onClick={resetAll} className="kz-custom__reset">
+                  <RotateCcw size={14} weight="bold" aria-hidden="true" />
+                  رنگ برند
+                </button>
+              </div>
+            </div>
+          }
+        />
 
-      {/* ---------- Motion level ---------- */}
-      <div className="space-y-1.5 pt-1">
-        <p className="text-[11px] font-semibold text-[var(--text-2)]">سطح موشن</p>
-        <div className="grid grid-cols-3 gap-1.5">
-          {(Object.keys(MOTION_LABELS) as MotionLevel[]).map((level) => {
-            const active = level === motion;
-            return (
-              <button
-                key={level}
-                type="button"
-                onClick={() => chooseMotion(level)}
-                aria-pressed={active}
-                className={`rounded-[12px] border px-2 py-2 text-center transition ${
-                  active
-                    ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
-                    : 'border-[var(--border)] bg-[var(--surface-1)]'
-                }`}
-              >
-                <span
-                  className={`font-display-caps block text-[9px] font-bold ${
-                    active ? 'text-[var(--accent-fg)]' : 'text-[var(--text-2)]'
-                  }`}
-                >
-                  {MOTION_LABELS[level].label}
-                </span>
-                <span className="mt-0.5 block text-[8px] leading-3 text-[var(--text-3)]">
-                  {MOTION_LABELS[level].hint}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-    </section>
+        {/* ---------- Environment ---------- */}
+        <SettingRow
+          anchor="background"
+          icon={Waves}
+          title="محیط پس‌زمینه"
+          hint={activeBackground.hint}
+          layout="stack"
+          control={
+            <div className="kz-envs" role="group" aria-label="محیط‌های پس‌زمینه">
+              {BACKGROUND_PRESETS.map((bg) => {
+                const active = bg.id === backgroundId;
+                return (
+                  <button key={bg.id} type="button" onClick={() => chooseBackground(bg.id)} aria-pressed={active} className="kz-env">
+                    <span className="kz-env__preview" data-bg={bg.id} aria-hidden="true">
+                      <span className="kz-env__atmo" />
+                      <span className="kz-env__ui"><i /><i /><i style={{ background: derived.accent }} /></span>
+                      {active && <span className="kz-env__check"><Check size={12} weight="bold" /></span>}
+                    </span>
+                    <span className="kz-env__label">{bg.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          }
+        />
+
+        {/* ---------- Motion ---------- */}
+        <SettingRow
+          anchor="motion"
+          icon={Lightning}
+          title="سطح موشن"
+          hint={MOTION_HINTS[motion]}
+          layout="stack"
+          control={
+            <div className="kz-motion">
+              <Segmented label="سطح موشن" options={MOTION_CHOICES} value={motion} onChange={chooseMotion} columns={4} dataKey="motion-choice" />
+              <p className="motion-governor-line" data-reason={effective.reason} data-level={effective.level}>
+                <span className="motion-governor-line__dot" aria-hidden="true" />
+                <span>{describeMotion(effective)}</span>
+              </p>
+            </div>
+          }
+        />
+      </SettingList>
+    </div>
   );
 }

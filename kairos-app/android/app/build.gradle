@@ -3,12 +3,22 @@ apply plugin: 'com.android.application'
 android {
     namespace = "app.kairos.productivity"
     compileSdk = rootProject.ext.compileSdkVersion
+    /*
+     * A side-by-side build (APK workflow input `side_by_side`, Gradle property
+     * kairosSideBySide=true) installs next to the regular app instead of
+     * replacing it: its own package id, its own launcher name and therefore its
+     * own data. Same signing key, so the next side-by-side build updates it.
+     * A different versionCode alone would not do this: Android treats the same
+     * package id as an upgrade.
+     */
+    def sideBySide = (project.findProperty('kairosSideBySide') ?: 'false').toString() == 'true'
     defaultConfig {
-        applicationId "app.kairos.productivity"
+        applicationId = sideBySide ? "app.kairos.productivity.preview" : "app.kairos.productivity"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 61
-        versionName "3.20.2"
+        versionCode 62
+        versionName "3.21.0"
+        manifestPlaceholders = [kairosLabel: sideBySide ? "KAIROS 3.21" : "@string/app_name"]
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

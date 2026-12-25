@@ -85,7 +85,12 @@ describe('design system standards', () => {
     expect(CSS).toContain('button.rail-row::after');
     expect(CSS).toContain('.kairos-nav-item:hover .kairos-nav-icon');
     expect(CSS).toContain('.focus-live-dot');
-    expect(CSS).toContain("[data-motion='ultra'] .app-safe-content > div:not([hidden])");
+    // Room entrances are owned by RoomFrame (R24); a stylesheet rule on the room
+    // wrappers would replay on every reveal of a kept-alive room.
+    expect(CSS).not.toContain('.app-safe-content > div');
+    // The live dot pulses with transform and opacity only (no per-frame repaint).
+    expect(CSS).toMatch(/@keyframes kairos-live-ring \{[^}]*transform:scale\(1\)/);
+    expect(CSS).not.toMatch(/@keyframes kairos-live-ring[\s\S]{0,200}box-shadow/);
     expect(CSS).toContain('prefers-reduced-motion:reduce');
   });
 

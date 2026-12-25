@@ -1,5 +1,35 @@
 import 'fake-indexeddb/auto';
 import '@testing-library/jest-dom/vitest';
+import { cleanup, configure } from '@testing-library/react';
+import { afterEach } from 'vitest';
+import { resetLiveTablesForTests } from '@/lib/liveTable';
+import { resetRoomScrollForTests } from '@/lib/roomScroll';
+import { resetRoomPrefetchForTests } from '@/lib/roomPrefetch';
+
+// Every room is a lazy chunk (components/layout/RoomHost), and the assistant has
+// its own since R24: the first visit in a test imports and transforms the module,
+// which can take more than the default second on a CI runner (a findBy on the
+// assistant's input timed out in the APK workflow while passing everywhere else).
+// Waits still require the element; only the patience changes.
+configure({ asyncUtilTimeout: 5000 });
+
+// Shared live tables (lib/liveTable) keep their last rows between readers; each
+// test starts from a clean cache, after its components have unmounted.
+afterEach(() => {
+  cleanup();
+  resetLiveTablesForTests();
+  // Per-room scroll positions and the learnt navigation graph live in modules (R25).
+  resetRoomScrollForTests();
+  resetRoomPrefetchForTests();
+});
+
+// The device the app tests model: a typical capable phone (lib/deviceTier reads
+// these; jsdom reports the CI machine's cores and no memory). Tests of the
+// device tiers pass their own signals.
+if (typeof navigator !== 'undefined') {
+  Object.defineProperty(navigator, 'deviceMemory', { configurable: true, value: 8 });
+  Object.defineProperty(navigator, 'hardwareConcurrency', { configurable: true, value: 8 });
+}
 
 // Mock scrollTo and matchMedia for JSDOM
 if (typeof window !== 'undefined') {

@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { requestRoomLink, revealLinkedControl, useRoomLink, type RoomLink } from '@/lib/roomLinks';
 import { m } from 'framer-motion';
-import { AlertCircle, ArrowUpLeft, Check, ChevronLeft, Plus, Timer } from '@/components/ui/icons';
+import { AlertCircle, ArrowUpLeft, Check, ChevronLeft, Planet, Plus, Timer } from '@/components/ui/icons';
 import type { Goal, Habit, HabitLog, Task } from '@/types/domain';
 import {
   clearHabitLog,
+  getStoredHabitLog,
   setTaskStatus,
   updateGoal,
   updateSettings,
@@ -15,9 +17,12 @@ import {
   useHabitLogs,
   useHabits,
   useJournal,
+  useJournalMoments,
   useProjectStages,
+  useReminders,
   useProjects,
   useTasks,
+  useSettings,
 } from '@/lib/queries';
 import {
   computeDailyDashboardSummary,
@@ -32,7 +37,7 @@ import {
 } from '@/lib/date';
 import { formatDurationShort, PRIORITY_META } from '@/lib/format';
 import { triggerHaptic } from '@/lib/native';
-import { useApp } from '@/context/AppContext';
+import { useAppActions } from '@/context/AppContext';
 import { useMotionLevel } from '@/lib/useAppearance';
 import { Numeric } from '@/components/ui/Numeric';
 import { SampleDataControl } from '@/components/settings/SampleDataControl';
@@ -56,6 +61,11 @@ import {
 } from '@/lib/homeMetrics';
 import type { HomeMode } from '@/types/domain';
 import { SectionHeader } from '@/components/ui/SectionHeader';
+import { FlagshipHero } from '@/components/ui/FlagshipHero';
+import { CommandStage } from '@/components/gl/CommandStage';
+import { clearJournalDay, JOURNAL_DAY_EVENT, peekJournalDay } from '@/lib/journalFocus';
+import { ModalSheet } from '@/components/ui/ModalSheet';
+import { FunctionOverview, SystemStatusPanel } from './HomeOverview';
 import { sectionEyebrow } from '@/lib/sections';
 import { GoalModal } from './GoalModal';
 import { MotionProgress } from '@/components/motion/SectionMotion';
@@ -66,9 +76,15 @@ import { nextDataStep, pickInsights } from '@/lib/insights';
 import { buildDayPlan } from '@/lib/planner';
 import { DayPlanSheet } from './DayPlanSheet';
 import { RecentTimeChanges } from './RecentTimeChanges';
+import { readStoredMode, storeMode } from '@/lib/homeMode';
+
+const HOME_LINKS: readonly RoomLink[] = ['home-layout'];
+// «ژورنال امروز» opens over Home; its code loads only when it is first opened.
+const JournalView = lazy(() => import('@/features/journal/JournalView').then((module) => ({ default: module.JournalView })));
 
 export function DashboardPage() {
-  const { setActiveTab, openCreateTask, openEditTask, settings, pushToast } = useApp();
+  const { setActiveTab, openCreateTask, openEditTask, pushToast } = useAppActions();
+  const settings = useSettings();
   const motionEnabled = useMotionLevel() !== 'standard';
   const [clock, setClock] = useState(() => formatClockHHMM());
   const [planOpen, setPlanOpen] = useState(false);
@@ -94,6 +110,34 @@ export function DashboardPage() {
 
   const todayKey = getTodayKey();
   const dateInfo = useMemo(() => formatJalaaliFull(todayKey), [todayKey]);
+
+  // «ژورنال امروز» (R22: part of Home, opened from its card). A day requested
+  // before Home mounted (global search) is taken here; later requests arrive
+  // as an event. The day survives closing so the sheet does not empty while
+  // it slides away.
+  const [journalOpen, setJournalOpen] = useState(() => peekJournalDay() !== null);
+  const [journalDay, setJournalDay] = useState(() => peekJournalDay() ?? todayKey);
+  useEffect(() => {
+    clearJournalDay();
+    const onDay = (event: Event) => {
+      const next = (event as CustomEvent<string>).detail;
+      if (typeof next !== 'string') return;
+      setJournalDay(next);
+      setJournalOpen(true);
+      clearJournalDay();
+    };
+    window.addEventListener(JOURNAL_DAY_EVENT, onDay);
+    return () => window.removeEventListener(JOURNAL_DAY_EVENT, onDay);
+  }, []);
+  const openJournalDay = (dateKey: string) => {
+    setJournalDay(dateKey);
+    setJournalOpen(true);
+  };
+  // Reminders live in Settings → «روی گوشی»; the link opens that card.
+  const openReminders = () => {
+    requestRoomLink('reminders');
+    setActiveTab('settings');
+  };
 
   const tasks = useTasks();
   const habits = useHabits();
@@ -170,6 +214,15 @@ export function DashboardPage() {
   // data supports, and the plan the measured capacity allows. Both are pure
   // functions over the same rows the cards already show, so nothing can disagree.
   const journal = useJournal();
+  const moments = useJournalMoments();
+  const reminders = useReminders();
+  const stageSources = useMemo(
+    () => ({
+      tasks, habits, habitLogs, focusSessions, journal, moments,
+      settings: { dailyTaskGoal: settings.dailyTaskGoal, dailyFocusGoalMinutes: settings.dailyFocusGoalMinutes },
+    }),
+    [tasks, habits, habitLogs, focusSessions, journal, moments, settings.dailyTaskGoal, settings.dailyFocusGoalMinutes]
+  );
   const projects = useProjects();
   const stages = useProjectStages();
   const insights = useMemo(
@@ -224,6 +277,9 @@ export function DashboardPage() {
     if (habit) void handleQuickHabitAction(habit, log);
   };
 
+  // Settings search hands over here for «چیدمان صفحهٔ خانه» (R19).
+  useRoomLink(HOME_LINKS, () => revealLinkedControl('home-layout-switch'));
+
   const chooseMode = (mode: HomeMode) => {
     setBoardMode(mode);
     storeMode(mode);
@@ -260,10 +316,14 @@ export function DashboardPage() {
         await upsertHabitLog(habit.id, todayKey, 'completed', habit.targetValue, undefined, expected);
         void triggerHaptic('success', settings.hapticsEnabled);
       } else {
+        // A step adds to what is stored now, not to what was last drawn: a quick
+        // second tap must count instead of being refused as a conflict.
+        const stored = await getStoredHabitLog(habit.id, todayKey);
+        if (stored?.status === 'completed') return;
         const step = habit.targetValue >= 20 ? Math.max(5, Math.round(habit.targetValue / 4)) : 1;
-        const next = Math.min(habit.targetValue, (log?.value ?? 0) + step);
+        const next = Math.min(habit.targetValue, (stored?.value ?? 0) + step);
         const done = next >= habit.targetValue;
-        await upsertHabitLog(habit.id, todayKey, done ? 'completed' : 'partial', next, undefined, expected);
+        await upsertHabitLog(habit.id, todayKey, done ? 'completed' : 'partial', next, undefined, { habit, log: stored });
         void triggerHaptic(done ? 'success' : 'light', settings.hapticsEnabled);
       }
     } catch {
@@ -299,45 +359,51 @@ export function DashboardPage() {
     // `home-ready` is the stable hook the suite waits on: the visual language has
     // changed twice behind it, and tests should not care which one is current.
     <div className="space-y-5 pb-2" data-testid="home-ready">
-      {/* ── PAGE HEADER ───────────────────────────────────────────────────── */}
-      <div
-        className="relative -mx-4 px-4 pb-1 pt-1"
-        style={{
-          background:
-            'linear-gradient(180deg, color-mix(in srgb, var(--accent) 9%, transparent) 0%, transparent 78%)',
-        }}
+      {/* ── PAGE HEADER ─────────────────────────────────────────────────────
+          The command stage (R21): today as three lit orbits, the last 7 or 30
+          days as a 3D field, all drawn from the user's own rows. Its legend is
+          the hero's numbers; the board level sets how much of it unfolds. */}
+      <FlagshipHero
+        section="dashboard"
+        icon={Planet}
+        eyebrow={sectionEyebrow('dashboard')}
+        title={`${getPersianGreeting()}، ${settings.displayName}`}
+        meta={
+          <>
+            <span>{dateInfo.weekday}</span>
+            <span className="opacity-50"> · </span>
+            <Numeric value={dateInfo.day} variant="geo" className="text-[var(--text-2)]" />{' '}
+            <span>{dateInfo.month}</span>{' '}
+            <Numeric value={dateInfo.year} variant="geo" />
+            <span className="opacity-50"> · </span>
+            <span className="num-geo tabular-nums text-[var(--text-2)]">{clock}</span>
+          </>
+        }
+        action={
+          <button
+            type="button"
+            onClick={() => openCreateTask({ defaultDueDate: todayKey })}
+            aria-label="افزودن سریع کار"
+            className="flagship-icon-btn"
+          >
+            <Plus className="h-4 w-4" strokeWidth={2} />
+          </button>
+        }
       >
-        <SectionHeader
-          eyebrow={sectionEyebrow('dashboard')}
-          title={`${getPersianGreeting()}، ${settings.displayName}`}
-          meta={
-            <>
-              <span>{dateInfo.weekday}</span>
-              <span className="opacity-50">·</span>
-              <Numeric value={dateInfo.day} variant="geo" className="text-[var(--text-2)]" />
-              <span>{dateInfo.month}</span>
-              <Numeric value={dateInfo.year} variant="geo" />
-              <span className="opacity-50">·</span>
-              <span className="num-geo tabular-nums text-[var(--text-2)]">{clock}</span>
-            </>
-          }
-          action={
-            <button
-              type="button"
-              onClick={() => openCreateTask({ defaultDueDate: todayKey })}
-              aria-label="افزودن سریع کار"
-              className="grid h-11 min-w-11 place-items-center rounded-[var(--r-field)] border border-[var(--border-strong)] text-[var(--accent-fg)] transition-colors hover:border-[var(--accent-fg)]/45"
-            >
-              <Plus className="h-4 w-4" strokeWidth={2} />
-            </button>
-          }
+        <CommandStage
+          sources={stageSources}
+          accent={settings.accentColor}
+          level={boardMode}
+          onOpenRoom={setActiveTab}
+          onOpenJournal={openJournalDay}
         />
-      </div>
+      </FlagshipHero>
 
       {/* ── BOARD MODE ─────────────────────────────────────────────────────
           The first screen is a board, not a fixed page: three honest layouts
-          over the same data. */}
-      <div className="flex items-center gap-1.5">
+          over the same data. The only place to choose it (settings search
+          links here, R19). */}
+      <div id="home-layout-switch" role="group" aria-label="چیدمان خانه" className="flex items-center gap-1.5">
         {(
           [
             { id: 'cinematic', label: 'سینمایی' },
@@ -362,7 +428,7 @@ export function DashboardPage() {
             </button>
           );
         })}
-        <span className="ms-auto font-display-caps text-[8px] text-[var(--text-3)]">BOARD</span>
+        <span className="ms-auto text-xs text-[var(--text-3)]" aria-hidden="true">چیدمان خانه</span>
       </div>
 
       {/* ── TODAY ─────────────────────────────────────────────────────────── */}
@@ -444,8 +510,30 @@ export function DashboardPage() {
         </span>
       </button>
 
+      {/* ── EVERY ROOM AT A GLANCE — counted, never estimated ─────────────── */}
+      <FunctionOverview
+        tasks={tasks}
+        habits={habits}
+        habitLogs={habitLogs}
+        focusSessions={focusSessions}
+        goals={goals}
+        moments={moments}
+        reminders={reminders}
+        settings={settings}
+        dense={boardMode === 'compact'}
+        onOpen={setActiveTab}
+        onOpenJournal={() => openJournalDay(todayKey)}
+        onOpenReminders={openReminders}
+        onOpenGoals={() => setActiveTab('analytics')}
+      />
+
       {/* ── JOURNAL — the day, in your own words ────────────────────────────── */}
-      <JournalCard />
+      <JournalCard onOpenJournal={() => openJournalDay(todayKey)} />
+      <ModalSheet open={journalOpen} onClose={() => setJournalOpen(false)} title="ژورنال" subtitle="روزهایت به زبان خودت؛ فقط روی همین دستگاه.">
+        <Suspense fallback={<p className="jr-muted">در حال باز کردن ژورنال…</p>}>
+          <JournalView dateKey={journalDay} onDateKeyChange={setJournalDay} />
+        </Suspense>
+      </ModalSheet>
       <RecentTimeChanges />
 
       {/* ── OVERDUE — clear, calm, and large enough to act on ─────────────── */}
@@ -476,6 +564,19 @@ export function DashboardPage() {
           </span>
         </m.button>
       )}
+
+      {/* ── SYSTEM — measured on this device; open by default on the detailed board ── */}
+      <SystemStatusPanel
+        key={`status-${boardMode}`}
+        settings={settings}
+        tasks={tasks}
+        habits={habits}
+        habitLogs={habitLogs}
+        reminders={reminders}
+        defaultOpen={boardMode === 'detailed'}
+        onOpen={setActiveTab}
+        onOpenReminders={openReminders}
+      />
 
       {!settings.hasSampleData && <SampleDataControl />}
 
@@ -862,22 +963,4 @@ export function DashboardPage() {
    reload even before Dexie opens), while the settings row is what backup, restore
    and cross-device import carry. localStorage wins only when Dexie has no opinion. */
 
-const HOME_MODE_KEY = 'kairos:home-mode';
-
-function readStoredMode(fromSettings: HomeMode | undefined): HomeMode {
-  try {
-    const raw = window.localStorage.getItem(HOME_MODE_KEY);
-    if (raw === 'cinematic' || raw === 'compact' || raw === 'detailed') return raw;
-  } catch {
-    // storage blocked: fall through to the settings row
-  }
-  return fromSettings ?? 'cinematic';
-}
-
-function storeMode(mode: HomeMode): void {
-  try {
-    window.localStorage.setItem(HOME_MODE_KEY, mode);
-  } catch {
-    // the DB write still carries it
-  }
-}
+// The helpers live in lib/homeMode.ts so Settings writes the same two places.

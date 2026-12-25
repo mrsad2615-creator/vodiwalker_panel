@@ -97,12 +97,12 @@ export function previewChange(kind: ChangeKind, row: Task | Project, today = get
     } else if (kind === 'task.high') {
       if (task.priority === 'high') throw new Error('اولویت این وظیفه از قبل بالا است.');
       after = { ...task, priority: 'high', updatedAt: now };
-      description = `اولویت: ${task.priority === 'low' ? 'کم' : 'متوسط'} ← بالا.`;
+      description = `اولویت: ${task.priority === 'low' ? 'کم' : 'متوسط'} › بالا.`;
     } else {
       const date = kind === 'task.today' ? today : addDays(today, 1);
       if (task.dueDate === date) throw new Error('موعد این وظیفه از قبل همین تاریخ است.');
       after = { ...task, dueDate: date, postponeCount: task.dueDate && date > task.dueDate ? task.postponeCount + 1 : task.postponeCount, updatedAt: now };
-      description = `موعد: ${task.dueDate ? formatJalaaliFull(task.dueDate).compact : 'بدون تاریخ'} ← ${formatJalaaliFull(date).compact}؛ ساعت و یادآوری قبلی حفظ می‌شوند.`;
+      description = `موعد: ${task.dueDate ? formatJalaaliFull(task.dueDate).compact : 'بدون تاریخ'} › ${formatJalaaliFull(date).compact}؛ ساعت و یادآوری قبلی حفظ می‌شوند.`;
     }
     return { kind, entity: 'task', before: task, after, description, preparedDay: today };
   }
@@ -110,7 +110,7 @@ export function previewChange(kind: ChangeKind, row: Task | Project, today = get
   if (project.status === 'archived' || project.status === 'done') throw new Error('این پروژه بایگانی یا تمام شده است؛ از بخش پروژه‌ها تغییرش بده.');
   const status = kind === 'project.pause' ? 'paused' : 'active';
   if (project.status === status) throw new Error('وضعیت پروژه از قبل همین است.');
-  return { kind, entity: 'project', before: project, after: { ...project, status, updatedAt: now }, description: status === 'paused' ? 'وضعیت پروژه: فعال ← متوقف.' : 'وضعیت پروژه: متوقف ← فعال.', preparedDay: today };
+  return { kind, entity: 'project', before: project, after: { ...project, status, updatedAt: now }, description: status === 'paused' ? 'وضعیت پروژه: فعال › متوقف.' : 'وضعیت پروژه: متوقف › فعال.', preparedDay: today };
 }
 
 /** Checks the full snapshot and visibility inside the write transaction. */

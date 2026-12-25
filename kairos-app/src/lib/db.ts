@@ -12,8 +12,11 @@ import type {
   HabitLog,
   HabitLogStatus,
   JournalEntry,
+  JournalMoment,
   KairosBackupPayload,
+  KairosReminder,
   KnowledgeNote,
+  ReminderLogEntry,
   Project,
   ProjectStage,
   Task,
@@ -34,6 +37,8 @@ export const DEFAULT_SETTINGS: UserSettings = {
   accentColor: DEFAULT_APPEARANCE.accent,
   backgroundId: DEFAULT_APPEARANCE.backgroundId,
   motionLevel: DEFAULT_APPEARANCE.motionLevel,
+  // motionAuto is deliberately absent: a row without the flag and with the
+  // default level reads as the automatic, battery-driven mode (motionGovernor).
   homeMode: 'cinematic',
   displayName: 'کاربر کایروس',
   dailyFocusGoalMinutes: 120,
@@ -85,6 +90,9 @@ class KairosDatabase extends Dexie {
   knowledgeNotes!: Table<KnowledgeNote, string>;
   companionMedia!: Table<CompanionMediaRecord, string>;
   companionVaultKeys!: Table<{ id: 'gallery'; key: CryptoKey }, string>;
+  journalMoments!: Table<JournalMoment, string>;
+  reminders!: Table<KairosReminder, string>;
+  reminderLog!: Table<ReminderLogEntry, string>;
 
   constructor() {
     super('KairosLuxuryProductivityDB');
@@ -222,6 +230,16 @@ class KairosDatabase extends Dexie {
     // v9 — user-owned companion images are stored only as encrypted ciphertext.
     // A device-local, non-extractable CryptoKey is structured-cloned by IndexedDB.
     this.version(9).stores({ companionMedia: 'id, createdAt, isHidden, isFeatured', companionVaultKeys: 'id' });
+
+    // v10 — the journal timeline, custom reminders and the device's reminder
+    // history. Purely additive: no existing row is read or rewritten, and the
+    // new optional fields (habit category/goal, journal energy, quiet hours)
+    // need no index. Booleans are never indexed (IndexedDB cannot key them).
+    this.version(10).stores({
+      journalMoments: 'id, dateKey, at, kind',
+      reminders: 'id, dateKey',
+      reminderLog: 'id, at, entityId',
+    });
   }
 }
 
@@ -647,6 +665,15 @@ export async function deleteHabit(id: string, expected?: Habit): Promise<void> {
  * Sets a habit log for a specific dateKey.
  * Uses deterministic composite key `${habitId}::${dateKey}` so duplicate records are impossible.
  */
+/**
+ * The log stored right now for one habit and day (null when nothing is
+ * recorded). Relative steps start from this, not from what a screen last
+ * drew, so a quick second tap adds again instead of hitting a conflict.
+ */
+export async function getStoredHabitLog(habitId: string, dateKey: string): Promise<HabitLog | null> {
+  return (await db.habitLogs.get(makeHabitLogId(habitId, dateKey))) ?? null;
+}
+
 export async function upsertHabitLog(
   habitId: string,
   dateKey: string,
@@ -926,8 +953,8 @@ export async function exportBackup(): Promise<KairosBackupPayload> {
   // Initialise before opening the readonly transaction; all exported tables
   // must be read in one snapshot so concurrent edits cannot mix two states.
   await ensureSettings();
-  const [tasks, habits, habitLogs, focusSessions, goals, settingsRow, journal, projects, projectStages, assistantHistory, knowledgeNotes] =
-    await db.transaction('r', [db.tasks, db.habits, db.habitLogs, db.focusSessions, db.goals, db.settings, db.journal, db.projects, db.projectStages, db.assistantHistory, db.knowledgeNotes],
+  const [tasks, habits, habitLogs, focusSessions, goals, settingsRow, journal, projects, projectStages, assistantHistory, knowledgeNotes, journalMoments, reminders] =
+    await db.transaction('r', [db.tasks, db.habits, db.habitLogs, db.focusSessions, db.goals, db.settings, db.journal, db.projects, db.projectStages, db.assistantHistory, db.knowledgeNotes, db.journalMoments, db.reminders],
       () => Promise.all([
         db.tasks.toArray(),
         db.habits.toArray(),
@@ -940,12 +967,16 @@ export async function exportBackup(): Promise<KairosBackupPayload> {
         db.projectStages.toArray(),
         db.assistantHistory.toArray(),
         db.knowledgeNotes.toArray(),
+        db.journalMoments.toArray(),
+        db.reminders.toArray(),
       ]));
   const settings = settingsRow ?? { ...DEFAULT_SETTINGS };
   const companionImages = await exportCompanionImagesForEncryptedBackup();
   return {
     // v6 adds private companion images; SettingsPage requires encrypted export when present.
-    version: 6,
+    // v7 adds the journal timeline and custom reminders. The reminder delivery
+    // history is device-local (like lastBackupAt) and is not exported.
+    version: 7,
     exportedAt: new Date().toISOString(),
     app: 'KAIROS',
     tasks,
@@ -961,6 +992,8 @@ export async function exportBackup(): Promise<KairosBackupPayload> {
     projectStages,
     assistantHistory,
     knowledgeNotes,
+    journalMoments,
+    reminders,
     ...(companionImages.length ? { companionImages } : {}),
   };
 }
@@ -1014,7 +1047,7 @@ export async function importBackup(payload: KairosBackupPayload, options?: { res
     (sampleEligibleRows.length > 0 && payload.settings?.hasSampleData === true);
   await db.transaction(
     'rw',
-    [db.tasks, db.habits, db.habitLogs, db.focusSessions, db.goals, db.journal, db.projects, db.projectStages, db.assistantHistory, db.knowledgeNotes, db.companionMedia, db.settings, db.activeRun],
+    [db.tasks, db.habits, db.habitLogs, db.focusSessions, db.goals, db.journal, db.projects, db.projectStages, db.assistantHistory, db.knowledgeNotes, db.companionMedia, db.settings, db.activeRun, db.journalMoments, db.reminders],
     async () => {
       if (preferences && await db.activeRun.get('active')) throw new Error('focus-session-active');
       await addMissing(db.tasks, payload.tasks);
@@ -1027,6 +1060,8 @@ export async function importBackup(payload: KairosBackupPayload, options?: { res
       await addMissing(db.projectStages, payload.projectStages);
       await addMissing(db.assistantHistory, payload.assistantHistory);
       await addMissing(db.knowledgeNotes, payload.knowledgeNotes);
+      await addMissing(db.journalMoments, payload.journalMoments);
+      await addMissing(db.reminders, payload.reminders);
       await addMissing(db.companionMedia, encryptedCompanionImages);
       if (containsSamples || preferences) {
         const current = await db.settings.get('default');
@@ -1067,6 +1102,9 @@ export async function clearAllUserData(): Promise<void> {
       db.knowledgeNotes,
       db.companionMedia,
       db.companionVaultKeys,
+      db.journalMoments,
+      db.reminders,
+      db.reminderLog,
     ],
     async () => {
       // The UI can be stale, or another context may have persisted a session
@@ -1091,6 +1129,9 @@ export async function clearAllUserData(): Promise<void> {
         db.knowledgeNotes.clear(),
         db.companionMedia.clear(),
         db.companionVaultKeys.clear(),
+        db.journalMoments.clear(),
+        db.reminders.clear(),
+        db.reminderLog.clear(),
       ]);
       await db.settings.put({
         ...current,
@@ -1111,7 +1152,7 @@ export async function clearAllUserData(): Promise<void> {
  */
 export async function upsertJournalEntry(
   dateKey: string,
-  patch: { mood?: number; note?: string; highlight?: string },
+  patch: { mood?: number; energy?: number; note?: string; highlight?: string },
   expected?: JournalEntry | null
 ): Promise<JournalEntry> {
   const entry = await db.transaction('rw', [db.journal, db.undoHistory, db.eventHistory], async () => {
@@ -1121,6 +1162,7 @@ export async function upsertJournalEntry(
     const now = new Date().toISOString();
     const next: JournalEntry = {
       id, dateKey, mood: patch.mood ?? existing?.mood ?? 3,
+      ...((patch.energy ?? existing?.energy) !== undefined ? { energy: patch.energy ?? existing?.energy } : {}),
       note: patch.note ?? existing?.note ?? '', highlight: patch.highlight ?? existing?.highlight ?? '',
       createdAt: existing?.createdAt ?? now, updatedAt: now,
     };

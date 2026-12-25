@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { toEnDigits } from '@/lib/format';
 
 interface NumericInputProps {
@@ -9,6 +9,11 @@ interface NumericInputProps {
   fallback?: number;
   className?: string;
   ariaLabel?: string;
+  /** Read-only while a dependent process runs (for example a live focus session). */
+  disabled?: boolean;
+  id?: string;
+  /** Extra description (for example the allowed range). */
+  describedBy?: string;
 }
 
 /**
@@ -25,17 +30,18 @@ export function NumericInput({
   fallback,
   className = '',
   ariaLabel,
+  disabled = false,
+  id,
+  describedBy,
 }: NumericInputProps) {
   const [draft, setDraft] = useState(String(value));
   const [focused, setFocused] = useState(false);
 
-  // Sync the external value into the draft whenever the control is not focused
-  // — adjusted during render, never in an effect.
-  const [prevValue, setPrevValue] = useState(value);
-  if (!focused && prevValue !== value) {
-    setPrevValue(value);
-    setDraft(String(value));
-  }
+  useEffect(() => {
+    if (!focused) {
+      setDraft(String(value));
+    }
+  }, [value, focused]);
 
   const handleChange = (raw: string) => {
     const normalized = toEnDigits(raw).replace(/[^0-9]/g, '');
@@ -62,7 +68,10 @@ export function NumericInput({
       inputMode="numeric"
       pattern="[0-9]*"
       dir="ltr"
+      id={id}
       aria-label={ariaLabel}
+      aria-describedby={describedBy}
+      disabled={disabled}
       value={draft}
       onFocus={() => setFocused(true)}
       onBlur={handleBlur}

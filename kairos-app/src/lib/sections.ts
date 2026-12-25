@@ -4,14 +4,21 @@ import { applyAppearance, type Appearance } from './theme';
 /**
  * Section identity.
  *
- * The product is built on ONE accent and ONE canvas. Rooms are not told apart by
- * colour — that made the app feel like seven different apps stitched together,
- * and it fought the user's own colour choice. Rooms are told apart by
- * composition: the shape of the screen, and the uppercase Latin voice that
- * announces it.
+ * The product keeps ONE interactive accent and ONE canvas. Every control in
+ * every room (buttons, inputs, toggles, selected states, focus rings, links)
+ * wears the user's own accent, so a room never fights the user's colour choice
+ * and the app never feels like separate apps stitched together.
+ *
+ * Rooms are told apart by composition (the shape of the screen and its living
+ * scene), by the uppercase Latin voice that announces them, and by a decorative
+ * signature hue that lives only in art: scenes, the backdrop, glows, seams and
+ * eyebrow ink. Those hues are defined in lib/sectionSignature.ts and
+ * styles/signature.css, scoped by `data-sig` attributes (each room frame
+ * carries its own; the shell surfaces carry the active room's); they never
+ * reach the accent tokens of controls.
  *
  * This module therefore owns exactly two facts per section: its eyebrow, and the
- * `data-section` attribute used for structural CSS. Nothing else is per-section.
+ * `data-section` marker on <html>. Nothing else is computed per section here.
  */
 export interface SectionIdentity {
   id: NavTab;
@@ -42,8 +49,12 @@ export function sectionEyebrow(section: NavTab): string {
 
 /**
  * Applies the user's appearance unchanged and marks which room we are standing
- * in. The accent, environment and motion level are never touched here — that is
- * the whole point: one product, one palette.
+ * in. The accent, environment and motion level are never touched here: one
+ * interactive palette everywhere.
+ *
+ * `data-section` is a marker only (R25): no colour or layout rule may key on it
+ * from the root, because a style change on <html> re-styles the whole document
+ * on every room switch. The signature hue is scoped by `data-sig` instead.
  */
 export function applySectionAppearance(base: Appearance, section: NavTab): void {
   applyAppearance(base);

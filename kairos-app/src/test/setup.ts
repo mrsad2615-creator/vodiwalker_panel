@@ -1,8 +1,15 @@
 import 'fake-indexeddb/auto';
 import '@testing-library/jest-dom/vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { afterEach } from 'vitest';
 import { resetLiveTablesForTests } from '@/lib/liveTable';
+
+// Every room is a lazy chunk (components/layout/RoomHost), and the assistant has
+// its own since R24: the first visit in a test imports and transforms the module,
+// which can take more than the default second on a CI runner (a findBy on the
+// assistant's input timed out in the APK workflow while passing everywhere else).
+// Waits still require the element; only the patience changes.
+configure({ asyncUtilTimeout: 5000 });
 
 // Shared live tables (lib/liveTable) keep their last rows between readers; each
 // test starts from a clean cache, after its components have unmounted.

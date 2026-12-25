@@ -174,7 +174,11 @@ describe('KAIROS Full Application End-to-End Flow', () => {
     await waitFor(() => {
       expect(document.documentElement.style.getPropertyValue('--accent')).toBe('#6D4AFF');
     });
-  }, 60_000); // the longest flow in the suite: every room, start to finish
+  // The longest flow in the suite: every room, start to finish. The limit only
+  // guards against a hang. The flow takes about 45 s on a 2-core machine, the same
+  // at fb35ee71 and now (45.1 s and 44.5 s). Under a full parallel run on a CI
+  // runner it went over 60 s in 2 of 3 runs at c039442f.
+  }, 120_000);
 
   it('NumericInput allows full backspace clearing and converts Persian digits cleanly', () => {
     let latest = 25;

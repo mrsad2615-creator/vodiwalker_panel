@@ -26,6 +26,7 @@ import { noteRoomScroll } from '@/lib/roomScroll';
 import { sheetHost } from '@/lib/sheetHost';
 import { installPressFeedback } from '@/lib/pressFeedback';
 import { DESTINATIONS } from './destinations';
+import { liveEffectsEnabled } from '@/lib/liveEffects';
 
 
 const DOCK_LINKS: readonly RoomLink[] = ['dock'];
@@ -120,7 +121,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       const node = mainRef.current;
       if (node && node.scrollTop > 0) {
         const smooth = typeof window.matchMedia === 'function' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        if (typeof node.scrollTo === 'function') node.scrollTo({ top: 0, behavior: smooth ? 'smooth' : 'auto' });
+        if (typeof node.scrollTo === 'function') node.scrollTo({ top: 0, behavior: smooth && liveEffectsEnabled() ? 'smooth' : 'auto' });
         else node.scrollTop = 0;
       }
       return;

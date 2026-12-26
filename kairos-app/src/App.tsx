@@ -19,11 +19,11 @@ const LAUNCH = {
   /** Minimum on-screen time = the length of the logo motion itself (ms).
    *  It is not padding: the sweep lands at ~960 ms, so exiting earlier would
    *  cut the shot. As soon as data + fonts are in, we hand over immediately. */
-  splashHoldMs: 1000,
+  splashHoldMs: 0,
   /** Cross-fade into the shell (ms) — mirrors .kairos-launch in the CSS. */
-  exitFadeMs: 240,
+  exitFadeMs: 0,
   /** Font loading may delay reveal, but a slow local font must never trap the user on splash. */
-  fontGateFallbackMs: 1800,
+  fontGateFallbackMs: 600,
   /** Above this the app shows the recovery screen instead of an endless splash. */
   bootFailsafeMs: 4000,
 } as const;

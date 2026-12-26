@@ -21,6 +21,7 @@ import {
   patternDuration,
   type BreathState,
 } from '@/lib/audio/breathing';
+import { liveEffectsEnabled } from '@/lib/liveEffects';
 
 const STORAGE_KEY = 'kairos:sound:v1';
 
@@ -341,7 +342,8 @@ export function SoundStudio() {
       }
       ctx.shadowBlur = 0;
       ctx.globalCompositeOperation = 'source-over';
-      if (onScreen && (playing || energy > 0.004)) frame = window.requestAnimationFrame(draw);
+      // R28: no live effects → one still picture per change, no animation loop.
+      if (liveEffectsEnabled() && onScreen && (playing || energy > 0.004)) frame = window.requestAnimationFrame(draw);
     };
     function kick() {
       if (!frame) frame = window.requestAnimationFrame(draw);

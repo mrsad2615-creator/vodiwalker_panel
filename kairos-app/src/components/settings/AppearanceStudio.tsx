@@ -23,6 +23,7 @@ import {
 import { BATTERY_LOW_LEVEL, describeMotion, motionPreferenceOf, resolveMotion, type MotionPreference } from '@/lib/motionGovernor';
 import { useBatteryStatus } from '@/lib/battery';
 import { Segmented, SettingList, SettingRow, type SegmentOption } from './kit';
+import { liveEffectsEnabled } from '@/lib/liveEffects';
 
 const MOTION_CHOICES: SegmentOption<MotionPreference>[] = [
   { id: 'auto', label: 'خودکار' },
@@ -267,8 +268,8 @@ export function AppearanceStudio({ onSaved }: AppearanceStudioProps) {
           }
         />
 
-        {/* ---------- Motion ---------- */}
-        <SettingRow
+        {/* ---------- Motion (R28: hidden while the app runs without live effects) ---------- */}
+        {liveEffectsEnabled() && <SettingRow
           anchor="motion"
           icon={Lightning}
           title="سطح موشن"
@@ -283,7 +284,7 @@ export function AppearanceStudio({ onSaved }: AppearanceStudioProps) {
               </p>
             </div>
           }
-        />
+        />}
       </SettingList>
     </div>
   );

@@ -13,6 +13,7 @@ import { ArrowLeftRight, Calendar, Check, RotateCcw, Timer, X } from '@/componen
 import { hueOf, oklchLinear } from '@/components/gl/palette';
 import { createTaskFieldRenderer, type TaskFieldPalette, type TaskFieldRenderer } from '@/components/gl/taskFieldRenderer';
 import { afterNextPaint, attachHostedRenderer, releaseRenderer } from '@/components/gl/glKeeper';
+import { liveEffectsEnabled } from '@/lib/liveEffects';
 // One empty list for every render: a fresh [] default would rebuild the field
 // (and re-upload it to the GPU) on each render of a caller that passes no goals.
 const NO_GOALS: Goal[] = [];
@@ -104,7 +105,8 @@ export function TaskConstellation({
   const [pickedId, setSelectedId] = useState<string | null>(null);
   const [moveOpen, setMoveOpen] = useState(false);
   const [showAll, setShowAll] = useState(false);
-  const [glState, setGlState] = useState<'pending' | 'webgl' | 'svg'>('pending');
+  // R28: no live effects → the static SVG picture, no WebGL context at all.
+  const [glState, setGlState] = useState<'pending' | 'webgl' | 'svg'>(() => (liveEffectsEnabled() ? 'pending' : 'svg'));
   const [attached, setAttached] = useState(0);
   const [orbited, setOrbited] = useState(false);
   const [announcement, setAnnouncement] = useState('');
@@ -183,7 +185,7 @@ export function TaskConstellation({
   // Create the renderer once; fall back to SVG when WebGL is missing or lost.
   useEffect(() => {
     const host = canvasHostRef.current;
-    if (!host) return undefined;
+    if (!host || !liveEffectsEnabled()) return undefined;
     let renderer: TaskFieldRenderer | null = null;
     let canvas: HTMLCanvasElement | null = null;
     let observer: ResizeObserver | null = null;

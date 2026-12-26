@@ -14,6 +14,7 @@ import { Check, Minus, Plus, RotateCcw, X } from '@/components/ui/icons';
 import { hueOf, oklchLinear, wrapHue } from '@/components/gl/palette';
 import { createHabitFieldRenderer, type BeadKind, type HabitFieldPalette, type HabitFieldRenderer } from '@/components/gl/habitFieldRenderer';
 import { afterNextPaint, attachHostedRenderer, releaseRenderer } from '@/components/gl/glKeeper';
+import { liveEffectsEnabled } from '@/lib/liveEffects';
 // One empty list for every render: a fresh [] default would rebuild the field
 // (and re-upload it to the GPU) on each render of a caller that passes no goals.
 const NO_GOALS: Goal[] = [];
@@ -106,7 +107,8 @@ function HabitFieldPanel({ habits, logs, goals = NO_GOALS, todayKey, accent, onS
   const [range, setRange] = useState<HabitFieldRange>(readRange);
   const [pickedId, setSelectedId] = useState<string | null>(null);
   const [pickedDay, setSelectedDay] = useState<number | null>(null);
-  const [glState, setGlState] = useState<'pending' | 'webgl' | 'svg'>('pending');
+  // R28: no live effects → the static SVG picture, no WebGL context at all.
+  const [glState, setGlState] = useState<'pending' | 'webgl' | 'svg'>(() => (liveEffectsEnabled() ? 'pending' : 'svg'));
   const [attached, setAttached] = useState(0);
   const [orbited, setOrbited] = useState(false);
   const [announcement, setAnnouncement] = useState('');
@@ -180,7 +182,7 @@ function HabitFieldPanel({ habits, logs, goals = NO_GOALS, todayKey, accent, onS
 
   useEffect(() => {
     const host = canvasHostRef.current;
-    if (!host) return undefined;
+    if (!host || !liveEffectsEnabled()) return undefined;
     let renderer: HabitFieldRenderer | null = null;
     let canvas: HTMLCanvasElement | null = null;
     let observer: ResizeObserver | null = null;

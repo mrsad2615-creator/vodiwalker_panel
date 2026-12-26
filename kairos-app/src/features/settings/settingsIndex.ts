@@ -1,4 +1,5 @@
 import type { RoomLink } from '@/lib/roomLinks';
+import { liveEffectsEnabled } from '@/lib/liveEffects';
 
 /**
  * Searchable map of the settings room — the single source of truth for its
@@ -153,6 +154,8 @@ export function searchSettings(query: string, { limit = 6, native = false }: Sea
   const scored: Array<[SettingsEntry, number]> = [];
   for (const entry of SETTINGS_INDEX) {
     if (entry.nativeOnly && !native) continue;
+    // R28: the motion-level row is hidden while the app runs without live effects.
+    if (entry.id === 'motion' && !liveEffectsEnabled()) continue;
     const label = normalizeSearch(entry.label);
     const words = label.split(' ');
     let score = 0;

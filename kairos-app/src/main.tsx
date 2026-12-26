@@ -2,6 +2,11 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Capacitor } from '@capacitor/core';
 
+// First on purpose: no live motion (Request 28). Its cascade layer must be the
+// bundle's first so its !important rules win over every later stylesheet.
+import '@/styles/instant.css';
+import { applyLiveEffectsPolicy } from '@/lib/liveEffects';
+
 // Typography: variable fonts, bundled offline — one file per family covers
 // every weight (no 8 static faces to download, smoother interpolation).
 import '@fontsource-variable/estedad';
@@ -34,6 +39,7 @@ import App from './App';
 
 // Theme before the first paint: the accent, background and motion level are
 // read from the synchronous cache, so a custom accent never flashes violet.
+applyLiveEffectsPolicy();
 bootstrapAppearance();
 
 // Publish notch / status-bar / gesture-bar insets before the first paint so the

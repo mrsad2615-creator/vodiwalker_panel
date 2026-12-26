@@ -1,3 +1,4 @@
+import { liveEffectsEnabled } from '@/lib/liveEffects';
 /**
  * Scrolling inside the settings room.
  *
@@ -46,7 +47,7 @@ export function openFolds(target: HTMLElement): void {
  */
 export function revealInScroller(target: HTMLElement, block: 'start' | 'center'): void {
   openFolds(target);
-  const behavior: ScrollBehavior = prefersCalmScroll() ? 'auto' : 'smooth';
+  const behavior: ScrollBehavior = prefersCalmScroll() || !liveEffectsEnabled() ? 'auto' : 'smooth';
   const scroller = findScroller(target);
   if (!scroller || typeof scroller.scrollTo !== 'function') {
     target.scrollIntoView?.({ block, behavior });

@@ -1,6 +1,7 @@
 import { useState, type PointerEvent, type ReactNode } from 'react';
 import { m, useMotionValue, useReducedMotion, useSpring, useTransform } from 'framer-motion';
 import { useMotionLevel } from '@/lib/useAppearance';
+import { liveEffectsEnabled } from '@/lib/liveEffects';
 
 interface DepthStageProps {
   children: ReactNode;
@@ -18,7 +19,7 @@ interface DepthStageProps {
 export function DepthStage({ children, className = '', intensity = 4, perspective = 1100 }: DepthStageProps) {
   const reduced = useReducedMotion();
   const level = useMotionLevel();
-  const interactive = !reduced && level !== 'standard';
+  const interactive = liveEffectsEnabled() && !reduced && level !== 'standard';
   const [active, setActive] = useState(false);
   const pointerX = useMotionValue(0);
   const pointerY = useMotionValue(0);

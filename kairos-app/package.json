@@ -1,7 +1,7 @@
 {
   "name": "kairos-android-app",
   "private": true,
-  "version": "3.21.0",
+  "version": "3.21.1",
   "description": "KAIROS — Luxury Minimal Cinematic Productivity Android App (Persian RTL)",
   "type": "module",
   "scripts": {
@@ -16,6 +16,8 @@
     "audit:design": "node tools/design-audit.mjs",
     "audit:design:gate": "node tools/design-audit-gate.mjs",
     "audit:lighthouse": "node tools/lighthouse-audit.mjs",
+    "bench:switch": "node tools/room-switch-bench.cjs",
+    "bench:compare": "node tools/room-switch-compare.mjs",
     "test:tooling": "node --test tools/*.test.mjs",
     "audit:design:score": "node --test tools/design-score.test.mjs",
     "audit:widgets": "python3 tools/widget-design-audit.py"

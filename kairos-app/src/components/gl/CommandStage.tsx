@@ -100,6 +100,11 @@ export function CommandStage({ sources, accent, level = 'detailed', onOpenRoom, 
   const motionLevel = useMotionLevel();
   const systemReduced = useReducedMotion();
   const reduced = motionLevel === 'standard' || systemReduced === true;
+  // Read when the renderer is built (after the first paint): its buffer is sized for this setting once.
+  const reducedRef = useRef(reduced);
+  useEffect(() => {
+    reducedRef.current = reduced;
+  }, [reduced]);
 
   const data = useMemo(() => buildStageData(range, sources, todayKey), [range, sources, todayKey]);
   const hue = useMemo(() => hueOf(accent), [accent]);
@@ -138,7 +143,7 @@ export function CommandStage({ sources, accent, level = 'detailed', onOpenRoom, 
     // once. Handed back when the room was only hidden: no new context per visit.
     const cancel = afterNextPaint(() => {
       try {
-        renderer = acquireRenderer(canvas, () => createStageRenderer(canvas, { onLost: () => setGlState('svg'), onFrame: placeTip }));
+        renderer = acquireRenderer(canvas, () => createStageRenderer(canvas, { onLost: () => setGlState('svg'), onFrame: placeTip, reducedMotion: reducedRef.current }));
       } catch {
         renderer = null;
       }

@@ -282,7 +282,7 @@ function playPlan(frame: HTMLElement, plan: EntrancePlan): { animations: Animati
         // positioned by a transform never jumps. Explicit keyframes, no style
         // read; top-level blocks are opaque, and `backwards` fill hands the
         // block back to its own styles when the entrance ends.
-        animations.push(block.animate([{ transform: step.transform }, { transform: 'translate3d(0, 0, 0)' }], { ...timing, composite: 'add' }));
+        if (step.transform) animations.push(block.animate([{ transform: step.transform }, { transform: 'translate3d(0, 0, 0)' }], { ...timing, composite: 'add' }));
         animations.push(block.animate([{ opacity: 0 }, { opacity: 1 }], timing));
         length = Math.max(length, step.delay + step.duration);
       });

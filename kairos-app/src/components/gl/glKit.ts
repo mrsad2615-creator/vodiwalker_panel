@@ -121,6 +121,65 @@ export interface ProgramSpec {
 }
 
 /**
+ * Sizes a canvas's drawing buffer from its laid-out box (CSS pixels × the capped
+ * pixel ratio) before its context is created (R26). A context made on an unsized
+ * canvas allocates 300×150 and reallocates on the first resize — width, then
+ * height — and every allocation costs synchronous GPU round trips
+ * (CheckFramebufferStatus, GetError). A canvas with no box yet keeps the default.
+ */
+export function presizeCanvas(canvas: HTMLCanvasElement, dprCap: number): void {
+  const w = canvas.clientWidth;
+  const h = canvas.clientHeight;
+  if (!(w > 0) || !(h > 0)) return;
+  const dpr = Math.min((typeof window !== 'undefined' && window.devicePixelRatio) || 1, dprCap);
+  canvas.width = Math.max(1, Math.round(w * dpr));
+  canvas.height = Math.max(1, Math.round(h * dpr));
+}
+
+/**
+ * The canvas's laid-out size in CSS pixels, unaffected by transforms (R26). The
+ * drawing buffer follows the layout box: getBoundingClientRect() also scales with
+ * any transform on the way up — a room's entrance (Habits scale(0.97), Home
+ * scale(0.985)) — so a renderer that measured itself mid-entrance reallocated its
+ * buffer to the scaled size, and the ResizeObserver (layout size) reallocated it
+ * back: two reallocations, 8 synchronous GPU round trips each (measured 4.8–9.5 s
+ * of main-thread wait on the Habits revisit, software GL at 2× CPU). Whole pixels:
+ * under one device pixel from the observer's fractional size, which
+ * bufferNeedsResize treats as the same size.
+ */
+export function layoutSize(canvas: { clientWidth: number; clientHeight: number }): { width: number; height: number } {
+  return { width: canvas.clientWidth, height: canvas.clientHeight };
+}
+
+/**
+ * Whether the buffer must be reallocated for a wanted size. Two device pixels
+ * either way is rounding (a box measured in whole CSS pixels before the context
+ * existed, in fractional ones by the ResizeObserver), not a new size: the
+ * picture is stretched by under 0.3 % instead of paying a reallocation.
+ */
+export function bufferNeedsResize(canvas: { width: number; height: number }, w: number, h: number): boolean {
+  return Math.abs(canvas.width - w) > 2 || Math.abs(canvas.height - h) > 2;
+}
+
+/**
+ * Resizes a WebGL canvas's drawing buffer, writing only the dimension that
+ * changed: each write reallocates the buffer, with its synchronous GPU round
+ * trips (writing both, as before, reallocated twice even when one had changed).
+ */
+export function setBufferSize(canvas: { width: number; height: number }, w: number, h: number): void {
+  if (canvas.width !== w) canvas.width = w;
+  if (canvas.height !== h) canvas.height = h;
+}
+
+/**
+ * Gives a parked WebGL canvas's drawing buffer back with one reallocation:
+ * 1 × height keeps almost nothing, and restoring it later writes the width only.
+ */
+export function trimBuffer(canvas: { width: number; height: number }): void {
+  if (canvas.width !== 1) canvas.width = 1;
+}
+
+/**
  * Compiles and links every program first, and only then asks for the results.
  *
  * Every status query is a synchronous round trip to the GPU process, and asking

@@ -454,16 +454,22 @@
 .room-fault__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; margin-top: 0.25rem; }
 
 /* ---------------------------------------------------------------------------
-   8 · Ambient rest (R24, lib/ambientRest)
-   Decorative loops hold still where they are after a few seconds without
-   interaction (and in the background), and resume from the same point on the
-   next touch. Loading and live indicators are deliberately NOT listed: the
+   8 · Ambient rest (R24) and interaction hold (R26), lib/ambientRest
+   Decorative loops hold still where they are while the user interacts and for
+   a moment after (hold, R26: the GPU belongs to the interaction), run while the
+   user reads, and rest again after a few seconds without interaction (and in
+   the background); they always resume from the same point. Loading and live
+   indicators are deliberately NOT listed: the
    spinners, skeleton shimmers, indeterminate progress, the running-timer dot,
    and the audio visuals that only run while a sound plays (.is-playing,
    .is-live). Every other infinite loop must be listed here (guarded by
-   test/ambientRest.test.ts).
+   test/ambientRest.test.ts). Every entry ends in a class, never a bare element:
+   a change of <html data-ambient> re-styles each element an entry's last part
+   can match, and one `span::after` entry made every change re-style every span
+   on screen (854 elements on Home instead of 12, measured in R26, when the hold
+   made these changes happen on every tap).
    --------------------------------------------------------------------------- */
-:root[data-ambient='rest'] :is(
+:root:is([data-ambient='hold'], [data-ambient='rest']) :is(
   .living-backdrop__aurora,
   .flagship-hero__orbit,
   .room-scene .scene-twinkle,
@@ -493,12 +499,11 @@
   .vault-resurface__glow,
   .day-timeline__now
 ),
-:root[data-ambient='rest'] .kairos-ambient-bg::before,
-:root[data-ambient='rest'] .assistant-hero__mark::after,
-:root[data-ambient='rest'] .empty-state__icon::before,
-:root[data-ambient='rest'] .companion-studio--kai::before,
-:root[data-ambient='rest'] .tasks-hero::before,
-:root[data-ambient='rest'] .tasks-hero__progress-track span::after,
-:root[data-ambient='rest'] .motivation-page .civic-cover__rule::after {
+:root:is([data-ambient='hold'], [data-ambient='rest']) .kairos-ambient-bg::before,
+:root:is([data-ambient='hold'], [data-ambient='rest']) .assistant-hero__mark::after,
+:root:is([data-ambient='hold'], [data-ambient='rest']) .empty-state__icon::before,
+:root:is([data-ambient='hold'], [data-ambient='rest']) .companion-studio--kai::before,
+:root:is([data-ambient='hold'], [data-ambient='rest']) .tasks-hero::before,
+:root:is([data-ambient='hold'], [data-ambient='rest']) .motivation-page .civic-cover__rule::after {
   animation-play-state: paused !important;
 }

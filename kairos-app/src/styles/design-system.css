@@ -1517,8 +1517,6 @@ button.rail-row::after, .assistant-example::after, .segmented > button::after {
 .tasks-hero__ring span { z-index:1;color:var(--text);font-size:.68rem;font-weight:800; }
 .tasks-hero__metric-icon { display:grid;flex:none;width:34px;height:34px;place-items:center;border-radius:12px;background:color-mix(in srgb,var(--accent-fg) 13%,transparent);color:var(--accent-fg);font-size:1.2rem; }
 .tasks-hero__metric-icon--archive { color:var(--text-2);background:color-mix(in srgb,var(--text-2) 10%,transparent); }
-.tasks-hero__progress-track { height:3px;margin-top:14px;overflow:hidden;border-radius:5px;background:color-mix(in srgb,var(--text-3) 15%,transparent); }
-.tasks-hero__progress-track span { display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--accent),var(--accent-fg));transition:width .7s cubic-bezier(.2,.75,.25,1); }
 .tasks-view-switcher { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;padding:5px;border:1px solid var(--border);border-radius:18px;background:var(--surface-2); }
 .tasks-view-tab { position:relative;display:flex;min-width:0;min-height:46px;align-items:center;justify-content:center;gap:7px;padding:8px 5px;border:1px solid transparent;border-radius:13px;background:transparent;color:var(--text-3);font-size:.74rem;font-weight:700;transition:color .2s,background .2s,border-color .2s,transform .2s; }
 .tasks-view-tab svg { width:16px;height:16px;flex:none; }
@@ -1558,8 +1556,6 @@ button.rail-row::after, .assistant-example::after, .segmented > button::after {
 .tasks-hero__metric:hover { transform:translateY(-2px);border-color:color-mix(in srgb,var(--accent-fg) 32%,var(--border));box-shadow:0 10px 24px -18px var(--accent-fg); }
 .tasks-hero__metric:hover::after { transform:translateX(120%); }
 .tasks-hero__ring { box-shadow:0 0 18px -9px var(--accent-fg); }
-.tasks-hero__progress-track span { position:relative;overflow:hidden; }
-.tasks-hero__progress-track span::after { content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.5),transparent);animation:tasks-progress-glint 2.8s ease-in-out infinite; }
 .tasks-view-tab { overflow:hidden; }
 .tasks-view-tab.is-active { box-shadow:inset 0 1px rgba(255,255,255,.08),0 6px 20px -14px var(--accent-fg); }
 .tasks-view-tab.is-active svg { filter:drop-shadow(0 0 5px color-mix(in srgb,var(--accent-fg) 65%,transparent)); }
@@ -1597,9 +1593,8 @@ button.rail-row::after, .assistant-example::after, .segmented > button::after {
 .tasks-toolbar:focus-within { border-color:color-mix(in srgb,var(--accent-fg) 45%,var(--border));box-shadow:0 0 0 3px color-mix(in srgb,var(--accent-fg) 9%,transparent); }
 @keyframes tasks-group-enter { from { opacity:0;transform:translateY(6px); } to { opacity:1;transform:translateY(0); } }
 @keyframes tasks-orbit { to { transform:rotate(360deg); } }
-@keyframes tasks-progress-glint { 0%,30% { transform:translateX(-110%); } 75%,100% { transform:translateX(110%); } }
 @media (prefers-reduced-motion:reduce) {
-  .tasks-hero::before,.tasks-hero__progress-track span::after,.tasks-list-group { animation:none!important; }
+  .tasks-hero::before,.tasks-list-group { animation:none!important; }
   .tasks-hero__metric,.tasks-task-card,.tasks-task-card button,.tasks-list-rail .rail-row::before { transition:none!important; }
 }
 

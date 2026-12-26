@@ -24,7 +24,10 @@ import type { MotionBudget } from '@/lib/deviceTier';
  * | Knowledge | library | slides 12 px along the travel direction | blocks follow, 26 ms apart |
  *
  * Context decides how much of it plays:
- * - first visit: the full arrival plus the block choreography;
+ * - first visit: the full arrival plus the block choreography. The first block
+ *   (the room's heading) fades in with the others but travels with the room
+ *   only (R26): composed travel had moved the Planner heading 30 px (frame
+ *   14 px + block 16 px), three times the R24 arrival;
  * - a room shown again: a lighter arrival (60% of the travel, 70% of the
  *   time, half visible from the first frame), no blocks — it must look
  *   exactly as it was left;
@@ -124,8 +127,8 @@ export interface EntranceContext {
 export interface BlockPlan {
   delay: number;
   duration: number;
-  /** Starting transform, composed onto the block's own (composite: add). */
-  transform: string;
+  /** Starting transform, composed onto the block's own (composite: add); null: no travel of its own. */
+  transform: string | null;
 }
 
 export interface EntrancePlan {
@@ -166,7 +169,8 @@ export function entrancePlan(room: MotionSection, context: EntranceContext): Ent
       plan: (index) => ({
         delay: Math.min(index * spec.step, STAGGER.maxTotal),
         duration: Math.round(spec.duration * stretch),
-        transform,
+        // The heading block moves with the room, never further than it.
+        transform: index === 0 ? null : transform,
       }),
     },
   };

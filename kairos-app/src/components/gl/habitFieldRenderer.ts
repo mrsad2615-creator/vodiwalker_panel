@@ -71,6 +71,11 @@ export interface HabitFieldRenderer {
   orbit(dxPx: number, dyPx: number): void;
   resetOrbit(): void;
   setVisible(visible: boolean): void;
+  /** R26: callbacks of the component that now owns the canvas (see glKeeper spares). */
+  rebind(options: HabitFieldOptions): void;
+  /** R26: forgets the drawn field, so the next update() opens it as a new renderer would. */
+  reset(): void;
+  readonly lost: boolean;
   dispose(): void;
 }
 
@@ -104,6 +109,8 @@ interface Orbit {
 export interface HabitFieldOptions {
   onLost?: () => void;
   onFrame?: () => void;
+  /** The motion setting at creation (see FieldEngineOptions.reducedMotion). */
+  reducedMotion?: boolean;
 }
 
 export function createHabitFieldRenderer(canvas: HTMLCanvasElement, options: HabitFieldOptions = {}): HabitFieldRenderer | null {
@@ -279,7 +286,7 @@ export function createHabitFieldRenderer(canvas: HTMLCanvasElement, options: Hab
     },
   };
 
-  engine = createFieldEngine(canvas, hooks, { onLost: options.onLost, onFrame: options.onFrame });
+  engine = createFieldEngine(canvas, hooks, { onLost: options.onLost, onFrame: options.onFrame, reducedMotion: options.reducedMotion });
   if (!engine) return null;
   const e = engine;
 
@@ -407,6 +414,20 @@ export function createHabitFieldRenderer(canvas: HTMLCanvasElement, options: Hab
     orbit(dx, dy) { e.orbit(dx, dy); },
     resetOrbit() { e.resetOrbit(); },
     setVisible(value) { e.setVisible(value); },
+    rebind(next) { e.rebind({ onLost: next.onLost, onFrame: next.onFrame }); },
+    reset() {
+      e.reset();
+      input = null;
+      orbits.clear();
+      count = 0;
+      clock = 0;
+      first = true;
+      mode = 'today';
+      arcMix.v = 1; arcMix.t = 1;
+      beadMix.v = 0; beadMix.t = 0;
+      coreLight.v = 0; coreLight.t = 0;
+    },
+    get lost() { return e.lost; },
     dispose() { e.dispose(); },
   };
 }

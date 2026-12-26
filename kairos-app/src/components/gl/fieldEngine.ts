@@ -2,7 +2,7 @@ import {
   approach, invert, lookAt, mat4, multiply, perspective, rayFromNdc, transform4,
   type Mat4, type Vec3,
 } from './glMath';
-import { anim, boxMesh, circleLines, FLOOR_FS, FLOOR_VS, GLOW_FS, GLOW_VS, LINE_FS, LINE_VS, lineMesh, LIT_FS, LIT_VS, quadMesh, sphereMesh, torusMesh, type Anim, type Mesh, type Program, compileAll } from './glKit';
+import { anim, boxMesh, bufferNeedsResize, circleLines, FLOOR_FS, FLOOR_VS, GLOW_FS, GLOW_VS, LINE_FS, LINE_VS, lineMesh, layoutSize, LIT_FS, LIT_VS, presizeCanvas, quadMesh, setBufferSize, sphereMesh, torusMesh, trimBuffer, type Anim, type Mesh, type Program, compileAll } from './glKit';
 
 /**
  * The small engine behind the in-room fields (R23: the task map and the habit
@@ -102,10 +102,15 @@ export interface FieldHooks {
   draw(frame: FrameContext): void;
 }
 
-export interface FieldEngineOptions {
+export interface FieldCallbacks {
   onLost?: () => void;
   onFrame?: () => void;
+}
+
+export interface FieldEngineOptions extends FieldCallbacks {
   fov?: number;
+  /** The motion setting at creation (it caps the pixel ratio): the buffer is allocated once, at that size. */
+  reducedMotion?: boolean;
 }
 
 export interface FieldEngine {
@@ -129,6 +134,11 @@ export interface FieldEngine {
   orbit(dxPx: number, dyPx: number): void;
   resetOrbit(): void;
   setVisible(visible: boolean): void;
+  /** R26: points the callbacks at a new owner (a renderer handed to the next mount of its scene). */
+  rebind(callbacks: FieldCallbacks): void;
+  /** R26: forgets the user's orbit, clears the canvas and stops drawing until the scene asks again (see glKeeper spares). */
+  reset(): void;
+  readonly lost: boolean;
   dispose(): void;
 }
 
@@ -143,10 +153,14 @@ export function stepAnim(a: Anim, rate: number, dt: number, snap: boolean, epsil
 const DEFAULT_FOV = (36 * Math.PI) / 180;
 
 export function createFieldEngine(canvas: HTMLCanvasElement, hooks: FieldHooks, options: FieldEngineOptions = {}): FieldEngine | null {
-  const { onLost, onFrame } = options;
+  const callbacks: FieldCallbacks = { onLost: options.onLost, onFrame: options.onFrame };
   const fov = options.fov ?? DEFAULT_FOV;
   if (typeof window === 'undefined' || /jsdom/i.test(navigator.userAgent)) return null;
   const attrs: WebGLContextAttributes = { antialias: true, alpha: true, premultipliedAlpha: true, depth: true, powerPreference: 'low-power' };
+  let reduced = options.reducedMotion === true;
+  // Sized before the context exists: the drawing buffer is allocated once, not at
+  // 300×150 and again (twice, width then height) on the first resize.
+  presizeCanvas(canvas, reduced ? 1.5 : 2);
   let gl = (canvas.getContext('webgl2', attrs) ?? canvas.getContext('webgl', attrs)) as WebGLRenderingContext | null;
   if (!gl) return null;
   const webgl2 = typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext;
@@ -158,7 +172,6 @@ export function createFieldEngine(canvas: HTMLCanvasElement, hooks: FieldHooks, 
   };
   try { init(); } catch { return null; }
 
-  let reduced = false;
   let visible = true;
   let lost = false;
   let raf = 0;
@@ -342,16 +355,16 @@ export function createFieldEngine(canvas: HTMLCanvasElement, hooks: FieldHooks, 
     busy = stepAnim(cam.tz, 7, dt, reduced) || busy;
     busy = hooks.step(dt, reduced) || busy;
     draw();
-    onFrame?.();
+    callbacks.onFrame?.();
     if (busy) request();
   }
 
   // `size` comes from the ResizeObserver entry (no forced layout); without it the
-  // canvas is measured. A box of zero size is not laid out (its room is hidden):
+  // canvas's layout box is read — never its transformed box (glKit.layoutSize). A box of zero size is not laid out (its room is hidden):
   // the current buffer is kept. When the buffer is reallocated it is cleared, so
   // the frame is drawn at once rather than leaving one blank frame.
   const resize = (size?: { width: number; height: number }) => {
-    const box = size ?? canvas.getBoundingClientRect();
+    const box = size ?? layoutSize(canvas);
     if (!(box.width > 0) || !(box.height > 0)) return;
     const dpr = Math.min(window.devicePixelRatio || 1, reduced ? 1.5 : 2);
     width = box.width;
@@ -359,18 +372,16 @@ export function createFieldEngine(canvas: HTMLCanvasElement, hooks: FieldHooks, 
     const w = Math.max(1, Math.round(width * dpr));
     const h = Math.max(1, Math.round(height * dpr));
     retarget();
-    if (canvas.width !== w || canvas.height !== h) {
-      canvas.width = w;
-      canvas.height = h;
+    if (bufferNeedsResize(canvas, w, h)) {
+      setBufferSize(canvas, w, h);
       if (visible && drawn) draw();
     }
     request();
   };
-  /** Gives back the drawing buffer while parked; the next resize() restores it. */
+  /** Gives back the drawing buffer while parked (one reallocation); the next resize() restores it. */
   const trim = () => {
     if (raf) { cancelAnimationFrame(raf); raf = 0; }
-    canvas.width = 1;
-    canvas.height = 1;
+    trimBuffer(canvas);
   };
 
   const onLostEvent = (event: Event) => {
@@ -378,7 +389,7 @@ export function createFieldEngine(canvas: HTMLCanvasElement, hooks: FieldHooks, 
     lost = true;
     if (raf) cancelAnimationFrame(raf);
     raf = 0;
-    onLost?.();
+    callbacks.onLost?.();
   };
   const onRestored = () => {
     try { init(); lost = false; request(); } catch { /* the fallback stays */ }
@@ -441,6 +452,25 @@ export function createFieldEngine(canvas: HTMLCanvasElement, hooks: FieldHooks, 
       if (value) request();
       else if (raf) { cancelAnimationFrame(raf); raf = 0; }
     },
+    rebind(next) {
+      callbacks.onLost = next.onLost;
+      callbacks.onFrame = next.onFrame;
+    },
+    reset() {
+      if (raf) { cancelAnimationFrame(raf); raf = 0; }
+      orbitOffset.az = 0;
+      orbitOffset.el = 0;
+      // Nothing is drawn again until the scene is fed. The canvas would still show the last frame of the mount
+      // it came from (a moved canvas keeps its picture), so it is cleared: the scene opens on an empty field,
+      // exactly as on a new canvas. A clear is queued GPU work, not a synchronous round trip.
+      drawn = false;
+      const g = gl;
+      if (g && !lost) {
+        g.clearColor(0, 0, 0, 0);
+        g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT);
+      }
+    },
+    get lost() { return lost; },
     dispose() {
       if (raf) cancelAnimationFrame(raf);
       raf = 0;

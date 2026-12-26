@@ -12,7 +12,7 @@ import { useSceneLive } from '@/components/scenes/RoomScene';
 import { ArrowLeftRight, Calendar, Check, RotateCcw, Timer, X } from '@/components/ui/icons';
 import { hueOf, oklchLinear } from '@/components/gl/palette';
 import { createTaskFieldRenderer, type TaskFieldPalette, type TaskFieldRenderer } from '@/components/gl/taskFieldRenderer';
-import { acquireRenderer, afterNextPaint, releaseRenderer } from '@/components/gl/glKeeper';
+import { afterNextPaint, attachHostedRenderer, releaseRenderer } from '@/components/gl/glKeeper';
 // One empty list for every render: a fresh [] default would rebuild the field
 // (and re-upload it to the GPU) on each render of a caller that passes no goals.
 const NO_GOALS: Goal[] = [];
@@ -108,7 +108,8 @@ export function TaskConstellation({
   const [attached, setAttached] = useState(0);
   const [orbited, setOrbited] = useState(false);
   const [announcement, setAnnouncement] = useState('');
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+  // The canvas lives in this host, created by glKeeper, so it can move to the next mount of the scene.
+  const canvasHostRef = useRef<HTMLDivElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
   const tipRef = useRef<HTMLDivElement>(null);
   const labelRefs = useRef<Partial<Record<EisenhowerQuadrant, HTMLSpanElement | null>>>({});
@@ -117,6 +118,11 @@ export function TaskConstellation({
   const motionLevel = useMotionLevel();
   const systemReduced = useReducedMotion();
   const reduced = motionLevel === 'standard' || systemReduced === true;
+  // Read when a renderer is built (after the first paint): its buffer is sized for this setting once.
+  const reducedRef = useRef(reduced);
+  useEffect(() => {
+    reducedRef.current = reduced;
+  }, [reduced]);
 
   const universe = allTasks ?? tasks;
   const assessments = useMemo(() => {
@@ -176,15 +182,22 @@ export function TaskConstellation({
 
   // Create the renderer once; fall back to SVG when WebGL is missing or lost.
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return undefined;
+    const host = canvasHostRef.current;
+    if (!host) return undefined;
     let renderer: TaskFieldRenderer | null = null;
+    let canvas: HTMLCanvasElement | null = null;
     let observer: ResizeObserver | null = null;
     // Built after the room has painted (glKeeper.afterNextPaint): a tap paints at
     // once. Handed back when the room was only hidden: no new context per visit.
     const cancel = afterNextPaint(() => {
       try {
-        renderer = acquireRenderer(canvas, () => createTaskFieldRenderer(canvas, { onLost: () => setGlState('svg'), onFrame: placeOverlays }));
+        const callbacks = { onLost: () => setGlState('svg'), onFrame: placeOverlays };
+        // R26: a hidden room gets its parked renderer back; a room mounted again after it was
+        // evicted gets its scene's spare (same context, no shader compile); otherwise a new one.
+        const hosted = attachHostedRenderer(host, 'task-field', 'tf__gl', (target) => createTaskFieldRenderer(target, { ...callbacks, reducedMotion: reducedRef.current }));
+        canvas = hosted.canvas;
+        renderer = hosted.renderer;
+        if (hosted.adopted) renderer?.rebind(callbacks);
       } catch {
         renderer = null;
       }
@@ -193,19 +206,20 @@ export function TaskConstellation({
       // Every attach (first build or a room shown again) re-feeds the renderer below.
       setAttached((count) => count + 1);
       const attachedRenderer = renderer;
-      if (attachedRenderer && typeof ResizeObserver !== 'undefined') {
+      const observed = canvas;
+      if (attachedRenderer && observed && typeof ResizeObserver !== 'undefined') {
         observer = new ResizeObserver((entries) => {
           // The entry carries the new size: no layout read in the callback.
           const box = entries[entries.length - 1]?.contentRect;
           attachedRenderer.resize(box ? { width: box.width, height: box.height } : undefined);
         });
-        observer.observe(canvas);
+        observer.observe(observed);
       }
     });
     return () => {
       cancel();
       observer?.disconnect();
-      releaseRenderer(canvas, renderer);
+      if (canvas) releaseRenderer(canvas, renderer);
       rendererRef.current = null;
     };
   }, [placeOverlays]);
@@ -387,7 +401,7 @@ export function TaskConstellation({
         onPointerCancel={() => { drag.current = null; }}
         onKeyDown={onKeyDown}
       >
-        <canvas ref={canvasRef} className="tf__canvas" aria-hidden="true" hidden={glState === 'svg'} />
+        <div ref={canvasHostRef} className="tf__canvas" aria-hidden="true" hidden={glState === 'svg'} />
         {glState === 'svg' && <TaskFieldFallback field={field} selectedQ={selectedQ} selectedId={selected ? selected.id : null} />}
         {QUADRANTS.map((q) => (
           <span

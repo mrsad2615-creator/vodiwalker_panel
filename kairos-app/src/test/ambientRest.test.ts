@@ -1,12 +1,13 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { installAmbientRest, REST_AFTER_MS, wakeAmbient } from '@/lib/ambientRest';
+import { HOLD_MS, installAmbientRest, REST_AFTER_MS, wakeAmbient } from '@/lib/ambientRest';
 
 /**
- * Ambient rest (R24): decorative loops hold still after a few seconds without
- * interaction and in the background, and every decorative infinite loop in the
- * style sheets is covered by the rest rule.
+ * Ambient rest (R24) and interaction hold (R26): decorative loops hold still
+ * while the user interacts and for HOLD_MS after, run while the user reads, rest
+ * after a few seconds without interaction and in the background, and every
+ * decorative infinite loop in the style sheets is covered by the pause rule.
  */
 
 function setVisibility(state: DocumentVisibilityState) {
@@ -28,18 +29,39 @@ describe('ambient rest controller', () => {
     vi.useRealTimers();
   });
 
-  it('rests after a quiet spell and wakes on the next interaction', () => {
+  it('holds during an interaction, wakes while the user reads, rests after a quiet spell', () => {
     stop = installAmbientRest();
+    // Installing counts as an interaction: the first frames are not shared with the loops.
+    expect(ambient()).toBe('hold');
+    vi.advanceTimersByTime(HOLD_MS - 50);
+    expect(ambient()).toBe('hold');
+    vi.advanceTimersByTime(100);
     expect(ambient()).toBe('awake');
-    vi.advanceTimersByTime(REST_AFTER_MS - 100);
+    vi.advanceTimersByTime(REST_AFTER_MS - HOLD_MS - 100);
     expect(ambient()).toBe('awake');
     vi.advanceTimersByTime(200);
     expect(ambient()).toBe('rest');
 
     document.dispatchEvent(new Event('pointerdown'));
+    expect(ambient()).toBe('hold');
+    vi.advanceTimersByTime(HOLD_MS + 10);
     expect(ambient()).toBe('awake');
-    vi.advanceTimersByTime(REST_AFTER_MS + 10);
+    vi.advanceTimersByTime(REST_AFTER_MS);
     expect(ambient()).toBe('rest');
+  });
+
+  it('keeps holding while interactions keep coming, and wakes HOLD_MS after the last one', () => {
+    stop = installAmbientRest();
+    vi.advanceTimersByTime(HOLD_MS + 10);
+    expect(ambient()).toBe('awake');
+    for (let i = 0; i < 6; i += 1) {
+      document.dispatchEvent(new Event('pointerdown'));
+      expect(ambient()).toBe('hold');
+      vi.advanceTimersByTime(HOLD_MS / 2);
+    }
+    expect(ambient()).toBe('hold');
+    vi.advanceTimersByTime(HOLD_MS / 2 + 10);
+    expect(ambient()).toBe('awake');
   });
 
   it('counts scrolling and programmatic room changes as activity', () => {
@@ -49,22 +71,29 @@ describe('ambient rest controller', () => {
     const scroller = document.createElement('main');
     document.body.appendChild(scroller);
     scroller.dispatchEvent(new Event('scroll'));
+    expect(ambient()).toBe('hold');
     vi.advanceTimersByTime(REST_AFTER_MS - 1000);
     expect(ambient()).toBe('awake');
     vi.advanceTimersByTime(1100);
     expect(ambient()).toBe('rest');
     wakeAmbient();
+    expect(ambient()).toBe('hold');
+    vi.advanceTimersByTime(HOLD_MS + 10);
     expect(ambient()).toBe('awake');
     scroller.remove();
   });
 
-  it('rests in the background and wakes on return', () => {
+  it('rests in the background and resumes through a hold on return', () => {
     stop = installAmbientRest();
     setVisibility('hidden');
     expect(ambient()).toBe('rest');
     document.dispatchEvent(new Event('pointerdown'));
     expect(ambient()).toBe('rest');
+    vi.advanceTimersByTime(REST_AFTER_MS);
+    expect(ambient()).toBe('rest');
     setVisibility('visible');
+    expect(ambient()).toBe('hold');
+    vi.advanceTimersByTime(HOLD_MS + 10);
     expect(ambient()).toBe('awake');
   });
 
@@ -98,17 +127,27 @@ describe('ambient rest coverage of the style sheets', () => {
   const pseudoElement = (compound: string) => compound.match(/::[a-z-]+$/)?.[0] ?? '';
   const base = (compound: string) => compound.replace(/::[a-z-]+$/, '');
 
+  // The loops are paused while holding (R26) and while resting (R24).
+  const PAUSED = ":root:is([data-ambient='hold'], [data-ambient='rest'])";
   const restRule = (() => {
     const shell = sheets.find(([file]) => file === 'living-shell.css')![1];
-    const start = shell.indexOf(":root[data-ambient='rest'] :is(");
+    const start = shell.indexOf(`${PAUSED} :is(`);
     expect(start).toBeGreaterThan(-1);
     const selectorText = shell.slice(start, shell.indexOf('{', start));
-    const inner = selectorText.slice(selectorText.indexOf(':is(') + 4, selectorText.indexOf('),'));
+    // The list is the :is() after the root part (which has an :is() of its own).
+    const inner = selectorText.slice(selectorText.indexOf(':is(', PAUSED.length) + 4, selectorText.indexOf('),'));
     const listed = inner.split(',').map((item) => lastCompound(item));
-    const pseudo = selectorText.slice(selectorText.indexOf('),') + 2).split(',')
-      .map((item) => lastCompound(item.replace(":root[data-ambient='rest']", '')));
+    // Commas inside the :is() of the root part are not separators.
+    const pseudo = selectorText.slice(selectorText.indexOf('),') + 2).split(/,(?![^(]*\))/)
+      .map((item) => lastCompound(item.replace(PAUSED, '')));
     return [...listed, ...pseudo].filter(Boolean);
   })();
+
+  it('names every paused loop by its class, so changing <html data-ambient> re-styles only the loops', () => {
+    // A bare element as the last part (`span::after`) re-styled every such element on screen on each change:
+    // 854 elements on Home instead of 12 (R26), and the hold changes the attribute on every tap.
+    for (const entry of restRule) expect(base(entry), entry).toMatch(/^\.[a-z][\w-]*$/);
+  });
 
   it('pauses every decorative infinite loop, and only those', () => {
     const missing: string[] = [];

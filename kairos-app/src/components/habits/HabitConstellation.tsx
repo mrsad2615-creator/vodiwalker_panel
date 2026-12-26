@@ -13,7 +13,7 @@ import { useSceneLive } from '@/components/scenes/RoomScene';
 import { Check, Minus, Plus, RotateCcw, X } from '@/components/ui/icons';
 import { hueOf, oklchLinear, wrapHue } from '@/components/gl/palette';
 import { createHabitFieldRenderer, type BeadKind, type HabitFieldPalette, type HabitFieldRenderer } from '@/components/gl/habitFieldRenderer';
-import { acquireRenderer, afterNextPaint, releaseRenderer } from '@/components/gl/glKeeper';
+import { afterNextPaint, attachHostedRenderer, releaseRenderer } from '@/components/gl/glKeeper';
 // One empty list for every render: a fresh [] default would rebuild the field
 // (and re-upload it to the GPU) on each render of a caller that passes no goals.
 const NO_GOALS: Goal[] = [];
@@ -110,7 +110,8 @@ function HabitFieldPanel({ habits, logs, goals = NO_GOALS, todayKey, accent, onS
   const [attached, setAttached] = useState(0);
   const [orbited, setOrbited] = useState(false);
   const [announcement, setAnnouncement] = useState('');
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+  // The canvas lives in this host, created by glKeeper, so it can move to the next mount of the scene.
+  const canvasHostRef = useRef<HTMLDivElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
   const tipRef = useRef<HTMLDivElement>(null);
   const coreRef = useRef<HTMLDivElement>(null);
@@ -119,6 +120,11 @@ function HabitFieldPanel({ habits, logs, goals = NO_GOALS, todayKey, accent, onS
   const motionLevel = useMotionLevel();
   const systemReduced = useReducedMotion();
   const reduced = motionLevel === 'standard' || systemReduced === true;
+  // Read when a renderer is built (after the first paint): its buffer is sized for this setting once.
+  const reducedRef = useRef(reduced);
+  useEffect(() => {
+    reducedRef.current = reduced;
+  }, [reduced]);
 
   const field = useMemo<HabitFieldData>(() => buildHabitField(habits, logs, todayKey, range), [habits, logs, todayKey, range]);
   const hue = useMemo(() => hueOf(accent), [accent]);
@@ -173,15 +179,22 @@ function HabitFieldPanel({ habits, logs, goals = NO_GOALS, todayKey, accent, onS
   }, []);
 
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return undefined;
+    const host = canvasHostRef.current;
+    if (!host) return undefined;
     let renderer: HabitFieldRenderer | null = null;
+    let canvas: HTMLCanvasElement | null = null;
     let observer: ResizeObserver | null = null;
     // Built after the room has painted (glKeeper.afterNextPaint): a tap paints at
     // once. Handed back when the room was only hidden: no new context per visit.
     const cancel = afterNextPaint(() => {
       try {
-        renderer = acquireRenderer(canvas, () => createHabitFieldRenderer(canvas, { onLost: () => setGlState('svg'), onFrame: placeOverlays }));
+        const callbacks = { onLost: () => setGlState('svg'), onFrame: placeOverlays };
+        // R26: a hidden room gets its parked renderer back; a room mounted again after it was
+        // evicted gets its scene's spare (same context, no shader compile); otherwise a new one.
+        const hosted = attachHostedRenderer(host, 'habit-field', 'hf__gl', (target) => createHabitFieldRenderer(target, { ...callbacks, reducedMotion: reducedRef.current }));
+        canvas = hosted.canvas;
+        renderer = hosted.renderer;
+        if (hosted.adopted) renderer?.rebind(callbacks);
       } catch {
         renderer = null;
       }
@@ -190,19 +203,20 @@ function HabitFieldPanel({ habits, logs, goals = NO_GOALS, todayKey, accent, onS
       // Every attach (first build or a room shown again) re-feeds the renderer below.
       setAttached((count) => count + 1);
       const attachedRenderer = renderer;
-      if (attachedRenderer && typeof ResizeObserver !== 'undefined') {
+      const observed = canvas;
+      if (attachedRenderer && observed && typeof ResizeObserver !== 'undefined') {
         observer = new ResizeObserver((entries) => {
           // The entry carries the new size: no layout read in the callback.
           const box = entries[entries.length - 1]?.contentRect;
           attachedRenderer.resize(box ? { width: box.width, height: box.height } : undefined);
         });
-        observer.observe(canvas);
+        observer.observe(observed);
       }
     });
     return () => {
       cancel();
       observer?.disconnect();
-      releaseRenderer(canvas, renderer);
+      if (canvas) releaseRenderer(canvas, renderer);
       rendererRef.current = null;
     };
   }, [placeOverlays]);
@@ -388,7 +402,7 @@ function HabitFieldPanel({ habits, logs, goals = NO_GOALS, todayKey, accent, onS
         onPointerCancel={() => { drag.current = null; }}
         onKeyDown={onKeyDown}
       >
-        <canvas ref={canvasRef} className="hf__canvas" aria-hidden="true" hidden={glState === 'svg'} />
+        <div ref={canvasHostRef} className="hf__canvas" aria-hidden="true" hidden={glState === 'svg'} />
         {glState === 'svg' && <HabitFieldFallback field={field} hue={hue} selectedId={selected ? selected.habit.id : null} selectedDay={beadsMode ? selectedDay : null} />}
         <div ref={coreRef} className="hf__core" aria-hidden="true" hidden={glState === 'pending'}>
           <b>{coreBig}</b>

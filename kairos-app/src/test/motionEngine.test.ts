@@ -142,6 +142,20 @@ describe('room identity matrix', () => {
     }
   });
 
+  it('moves the heading block with the room only: no travel of its own on top of the arrival', () => {
+    let withBlocks = 0;
+    for (const room of ROOMS) {
+      const plan = entrancePlan(room, firstVisit);
+      if (!plan.blocks) continue;
+      withBlocks += 1;
+      expect(plan.blocks.plan(0).transform).toBeNull();
+      // The others keep the room's choreography.
+      expect(plan.blocks.plan(1).transform).toEqual(expect.any(String));
+      expect(plan.blocks.plan(0).duration).toBe(plan.blocks.plan(1).duration);
+    }
+    expect(withBlocks).toBeGreaterThanOrEqual(8);
+  });
+
   it('makes a revisit lighter: less travel, less time, no choreography, visible from the first frame', () => {
     for (const room of ROOMS) {
       const first = entrancePlan(room, firstVisit);

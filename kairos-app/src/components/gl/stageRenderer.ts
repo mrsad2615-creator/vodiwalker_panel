@@ -3,7 +3,7 @@ import {
   approach, invert, lookAt, mat4, multiply, perspective, rayAabb, rayFromNdc, rayPlaneY, transform4,
   type Vec3,
 } from './glMath';
-import { anim, boxMesh, circleLines, FLOOR_FS, FLOOR_VS, GLOW_FS, GLOW_VS, LINE_FS, LINE_VS, lineMesh, LIT_FS, LIT_VS, quadMesh, sphereMesh, torusMesh, type Anim, type Mesh, type Program, compileAll } from './glKit';
+import { anim, boxMesh, bufferNeedsResize, circleLines, FLOOR_FS, FLOOR_VS, GLOW_FS, GLOW_VS, LINE_FS, LINE_VS, lineMesh, layoutSize, LIT_FS, LIT_VS, presizeCanvas, quadMesh, setBufferSize, sphereMesh, torusMesh, trimBuffer, type Anim, type Mesh, type Program, compileAll } from './glKit';
 
 /**
  * The command stage renderer: real WebGL geometry, lit in the shader.
@@ -74,12 +74,17 @@ export interface StageRendererOptions {
   onLost?: () => void;
   /** Called after every drawn frame (overlays follow the camera). */
   onFrame?: () => void;
+  /** The motion setting at creation (it caps the pixel ratio): the buffer is allocated once, at that size. */
+  reducedMotion?: boolean;
 }
 
 export function createStageRenderer(canvas: HTMLCanvasElement, options: StageRendererOptions = {}): StageRenderer | null {
   const { onLost, onFrame } = options;
   if (typeof window === 'undefined' || /jsdom/i.test(navigator.userAgent)) return null;
   const attrs: WebGLContextAttributes = { antialias: true, alpha: true, premultipliedAlpha: true, depth: true, powerPreference: 'low-power' };
+  let reduced = options.reducedMotion === true;
+  // R26: sized before the context exists, so the buffer is allocated once (see glKit.presizeCanvas).
+  presizeCanvas(canvas, reduced ? 1.5 : 2);
   let gl = (canvas.getContext('webgl2', attrs) ?? canvas.getContext('webgl', attrs)) as WebGLRenderingContext | null;
   if (!gl) return null;
   const webgl2 = typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext;
@@ -107,7 +112,6 @@ export function createStageRenderer(canvas: HTMLCanvasElement, options: StageRen
 
   // ── State ───────────────────────────────────────────────────────────────
   let scene: StageSceneInput | null = null;
-  let reduced = false;
   let visible = true;
   let lost = false;
   let raf = 0;
@@ -409,11 +413,11 @@ export function createStageRenderer(canvas: HTMLCanvasElement, options: StageRen
   }
 
   // `size` comes from the ResizeObserver entry (no forced layout); without it the
-  // canvas is measured. A box of zero size is not laid out (its room is hidden):
+  // canvas's layout box is read — never its transformed box (glKit.layoutSize). A box of zero size is not laid out (its room is hidden):
   // the current buffer is kept. When the buffer is reallocated it is cleared, so
   // the frame is drawn at once rather than leaving one blank frame.
   const resize = (size?: { width: number; height: number }) => {
-    const box = size ?? canvas.getBoundingClientRect();
+    const box = size ?? layoutSize(canvas);
     if (!(box.width > 0) || !(box.height > 0)) return;
     const dpr = Math.min(window.devicePixelRatio || 1, reduced ? 1.5 : 2);
     width = box.width;
@@ -421,18 +425,16 @@ export function createStageRenderer(canvas: HTMLCanvasElement, options: StageRen
     const w = Math.max(1, Math.round(width * dpr));
     const h = Math.max(1, Math.round(height * dpr));
     retargetCamera();
-    if (canvas.width !== w || canvas.height !== h) {
-      canvas.width = w;
-      canvas.height = h;
+    if (bufferNeedsResize(canvas, w, h)) {
+      setBufferSize(canvas, w, h);
       if (visible && scene) draw();
     }
     request();
   };
-  /** Gives back the drawing buffer while parked; the next resize() restores it. */
+  /** Gives back the drawing buffer while parked (one reallocation); the next resize() restores it. */
   const trim = () => {
     if (raf) { cancelAnimationFrame(raf); raf = 0; }
-    canvas.width = 1;
-    canvas.height = 1;
+    trimBuffer(canvas);
   };
 
   const onLostEvent = (event: Event) => {

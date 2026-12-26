@@ -78,6 +78,11 @@ export interface TaskFieldRenderer {
   orbit(dxPx: number, dyPx: number): void;
   resetOrbit(): void;
   setVisible(visible: boolean): void;
+  /** R26: callbacks of the component that now owns the canvas (see glKeeper spares). */
+  rebind(options: TaskFieldOptions): void;
+  /** R26: forgets the drawn field, so the next update() opens the map as a new renderer would. */
+  reset(): void;
+  readonly lost: boolean;
   dispose(): void;
 }
 
@@ -120,6 +125,8 @@ interface Pillar {
 export interface TaskFieldOptions {
   onLost?: () => void;
   onFrame?: () => void;
+  /** The motion setting at creation (see FieldEngineOptions.reducedMotion). */
+  reducedMotion?: boolean;
 }
 
 export function createTaskFieldRenderer(canvas: HTMLCanvasElement, options: TaskFieldOptions = {}): TaskFieldRenderer | null {
@@ -275,7 +282,7 @@ export function createTaskFieldRenderer(canvas: HTMLCanvasElement, options: Task
     },
   };
 
-  engine = createFieldEngine(canvas, hooks, { onLost: options.onLost, onFrame: options.onFrame });
+  engine = createFieldEngine(canvas, hooks, { onLost: options.onLost, onFrame: options.onFrame, reducedMotion: options.reducedMotion });
   if (!engine) return null;
   const e = engine;
 
@@ -364,6 +371,16 @@ export function createTaskFieldRenderer(canvas: HTMLCanvasElement, options: Task
     orbit(dx, dy) { e.orbit(dx, dy); },
     resetOrbit() { e.resetOrbit(); },
     setVisible(value) { e.setVisible(value); },
+    rebind(next) { e.rebind({ onLost: next.onLost, onFrame: next.onFrame }); },
+    reset() {
+      e.reset();
+      input = null;
+      pillars.clear();
+      for (const q of QUADS) { emph[q].v = 1; emph[q].t = 1; }
+      clock = 0;
+      first = true;
+    },
+    get lost() { return e.lost; },
     dispose() { e.dispose(); },
   };
 }

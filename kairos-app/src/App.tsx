@@ -16,12 +16,12 @@ type SplashPhase = 'playing' | 'exiting' | 'done';
 
 /** Single source of truth for the launch choreography (mirrors design-system.css). */
 const LAUNCH = {
-  /** Minimum on-screen time = the length of the logo motion itself (ms).
-   *  It is not padding: the sweep lands at ~960 ms, so exiting earlier would
-   *  cut the shot. As soon as data + fonts are in, we hand over immediately. */
+  /** No minimum on-screen time (R28): the launch hands over as soon as data and
+   *  fonts are in, even mid-sweep — opening fast matters more than the full shot. */
   splashHoldMs: 0,
-  /** Cross-fade into the shell (ms) — mirrors .kairos-launch in the CSS. */
-  exitFadeMs: 0,
+  /** Cross-fade into the shell (ms) — mirrors .kairos-launch in the CSS. The shell
+   *  is already mounted and the fading screen ignores touches, so it costs no wait. */
+  exitFadeMs: 160,
   /** Font loading may delay reveal, but a slow local font must never trap the user on splash. */
   fontGateFallbackMs: 600,
   /** Above this the app shows the recovery screen instead of an endless splash. */

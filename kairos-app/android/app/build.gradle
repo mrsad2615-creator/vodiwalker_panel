@@ -16,8 +16,8 @@ android {
         applicationId = sideBySide ? "app.kairos.productivity.preview" : "app.kairos.productivity"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 64
-        versionName "3.21.2"
+        versionCode 65
+        versionName "3.21.3"
         manifestPlaceholders = [kairosLabel: sideBySide ? "KAIROS 3.21" : "@string/app_name"]
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {

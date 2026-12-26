@@ -638,7 +638,7 @@ button.rail-row:active {
 
 .kairos-launch {
   background: #000000;
-  transition: opacity 240ms ease-out;
+  transition: opacity 160ms ease-out;
 }
 
 .kairos-launch.is-exiting {

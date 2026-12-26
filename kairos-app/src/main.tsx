@@ -2,11 +2,6 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Capacitor } from '@capacitor/core';
 
-// First on purpose: no live motion (Request 28). Its cascade layer must be the
-// bundle's first so its !important rules win over every later stylesheet.
-import '@/styles/instant.css';
-import { applyLiveEffectsPolicy } from '@/lib/liveEffects';
-
 // Typography: variable fonts, bundled offline — one file per family covers
 // every weight (no 8 static faces to download, smoother interpolation).
 import '@fontsource-variable/estedad';
@@ -33,14 +28,16 @@ import '@/styles/motion-engine.css';
 import '@/styles/readability.css';
 import { startSafeAreaSync } from '@/lib/safeArea';
 import { bootstrapAppearance } from '@/lib/theme';
+import { ambientLoopsEnabled, holdAmbientStill } from '@/lib/ambientRest';
 import { installAudioUnlock } from '@/lib/audioContext';
 import { installStaleBuildRecovery } from '@/lib/staleBuild';
 import App from './App';
 
 // Theme before the first paint: the accent, background and motion level are
 // read from the synchronous cache, so a custom accent never flashes violet.
-applyLiveEffectsPolicy();
 bootstrapAppearance();
+// Decorative loops hold still from the very first frame (R29, lib/ambientRest).
+if (!ambientLoopsEnabled()) holdAmbientStill();
 
 // Publish notch / status-bar / gesture-bar insets before the first paint so the
 // shell never renders underneath the system bars, then keep them fresh.

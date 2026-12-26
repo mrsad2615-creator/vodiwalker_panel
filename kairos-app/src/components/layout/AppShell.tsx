@@ -21,12 +21,11 @@ import { changeShortcut, normalizeShortcuts, SHORTCUTS, type ShortcutTab } from 
 import { updateSettings } from '@/lib/db';
 import { SIGNATURE_HUES } from '@/lib/sectionSignature';
 import { LivingBackdrop } from './LivingBackdrop';
-import { installAmbientRest, wakeAmbient } from '@/lib/ambientRest';
+import { installAmbient, wakeAmbient } from '@/lib/ambientRest';
 import { noteRoomScroll } from '@/lib/roomScroll';
 import { sheetHost } from '@/lib/sheetHost';
 import { installPressFeedback } from '@/lib/pressFeedback';
 import { DESTINATIONS } from './destinations';
-import { liveEffectsEnabled } from '@/lib/liveEffects';
 
 
 const DOCK_LINKS: readonly RoomLink[] = ['dock'];
@@ -121,7 +120,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       const node = mainRef.current;
       if (node && node.scrollTop > 0) {
         const smooth = typeof window.matchMedia === 'function' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        if (typeof node.scrollTo === 'function') node.scrollTo({ top: 0, behavior: smooth && liveEffectsEnabled() ? 'smooth' : 'auto' });
+        if (typeof node.scrollTo === 'function') node.scrollTo({ top: 0, behavior: smooth ? 'smooth' : 'auto' });
         else node.scrollTop = 0;
       }
       return;
@@ -169,9 +168,9 @@ export function AppShell({ children }: { children: ReactNode }) {
     sheetHost().dataset.sig = activeTab;
   }, [activeTab]);
 
-  // Ambient loops rest while nobody touches the phone (lib/ambientRest). A room
-  // change counts as activity even without a touch (a widget or notification link).
-  useEffect(() => installAmbientRest(), []);
+  // Decorative loops stay still (R29, lib/ambientRest); with loops on they would
+  // rest while nobody touches the phone, and a room change would count as activity.
+  useEffect(() => installAmbient(), []);
   // Presses answer in the same frame, before the browser decides it is a tap (lib/pressFeedback).
   useEffect(() => installPressFeedback(), []);
   useEffect(() => { wakeAmbient(); }, [activeTab]);

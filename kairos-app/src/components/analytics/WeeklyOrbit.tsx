@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { m, useReducedMotion } from 'framer-motion';
 import { useMotionLevel } from '@/lib/useAppearance';
+import { ambientLoopsEnabled } from '@/lib/ambientRest';
 
 export interface WeeklyOrbitPoint {
   key: string;
@@ -19,7 +20,8 @@ interface WeeklyOrbitProps {
 export function WeeklyOrbit({ points, className = '' }: WeeklyOrbitProps) {
   const reduced = useReducedMotion();
   const motionLevel = useMotionLevel();
-  const animated = !reduced && motionLevel !== 'standard';
+  // The 96 s ring rotation is a decorative loop: still unless loops are on (R29, lib/ambientRest).
+  const animated = ambientLoopsEnabled() && !reduced && motionLevel !== 'standard';
   const focusMax = Math.max(1, ...points.map((point) => point.focus));
   const safePoints = points.slice(-7);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);

@@ -10,7 +10,6 @@ import { Numeric } from '@/components/ui/Numeric';
 import { hashString } from '@/components/scenes/sceneMath';
 import { BookBookmark, Check, Clock, Copy, Graph, Hash, Lightbulb, List, NotePencil, Plus, PushPin, Search, Shuffle, SortAscending, Sparkles, Trash2 } from '@/components/ui/icons';
 import { KnowledgeMap } from './KnowledgeMap';
-import { liveEffectsEnabled } from '@/lib/liveEffects';
 
 /** Short Jalali label for a note timestamp; tolerant of malformed rows. */
 function noteDate(iso: string): string {
@@ -159,7 +158,7 @@ export function KnowledgePage() {
     setError('');
     // Bring the editor into view on phones, where it sits below the list.
     const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    requestAnimationFrame(() => editorRef.current?.scrollIntoView?.({ block: 'start', behavior: calm || !liveEffectsEnabled() ? 'auto' : 'smooth' }));
+    requestAnimationFrame(() => editorRef.current?.scrollIntoView?.({ block: 'start', behavior: calm ? 'auto' : 'smooth' }));
   }
 
   async function save() {

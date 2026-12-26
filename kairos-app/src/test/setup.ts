@@ -5,12 +5,6 @@ import { afterEach } from 'vitest';
 import { resetLiveTablesForTests } from '@/lib/liveTable';
 import { resetRoomScrollForTests } from '@/lib/roomScroll';
 import { resetRoomPrefetchForTests } from '@/lib/roomPrefetch';
-import { setLiveEffects } from '@/lib/liveEffects';
-
-// The app runs without live effects (R28: no entrances, loops, springs or WebGL
-// fields). The suite keeps exercising those code paths, so it turns them on;
-// liveEffects.test.tsx covers the shipped default, off.
-setLiveEffects(true);
 
 // Every room is a lazy chunk (components/layout/RoomHost), and the assistant has
 // its own since R24: the first visit in a test imports and transforms the module,

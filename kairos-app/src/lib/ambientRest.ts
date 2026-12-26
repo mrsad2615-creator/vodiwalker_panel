@@ -35,6 +35,39 @@
  * audio meters while sound plays) are deliberately not in that list.
  */
 export const REST_AFTER_MS = 8_000;
+
+/**
+ * R29 (Request 29): the decorative loops listed in living-shell.css § 8 stay
+ * still for good. They keep their look — each holds its first frame — but
+ * nothing on screen moves by itself any more: the user asked for the live,
+ * self-moving effects to go and for every designed transition, entrance, press
+ * and 3D scene to stay. Holding them also leaves the GPU to the interaction at
+ * all times (R26 measured what the drifts cost a room switch), which counts
+ * double on a 120 Hz screen such as the user's POCO X3 Pro. Turning this on
+ * brings back the R24/R26 rest controller below unchanged.
+ */
+let ambientLoops = false;
+
+export function ambientLoopsEnabled(): boolean {
+  return ambientLoops;
+}
+
+/** Tests only. */
+export function setAmbientLoopsForTests(on: boolean): void {
+  ambientLoops = on;
+}
+
+/** Holds every listed loop still from the first frame: no listeners, no timers. */
+export function holdAmbientStill(doc: Document = document): void {
+  doc.documentElement.setAttribute('data-ambient', 'rest');
+}
+
+/** The shell's entry point: still for good, or the rest controller when loops are on. */
+export function installAmbient(doc: Document = document): () => void {
+  if (ambientLoops) return installAmbientRest(doc);
+  holdAmbientStill(doc);
+  return () => doc.documentElement.removeAttribute('data-ambient');
+}
 export const HOLD_MS = 1_600;
 
 export type AmbientState = 'hold' | 'awake' | 'rest';

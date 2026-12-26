@@ -16,7 +16,6 @@ import { hexToLinear } from './glMath';
 import { hueOf, wrapHue as wrap } from './palette';
 import { createStageRenderer, type StagePalette, type StagePick, type StageRenderer } from './stageRenderer';
 import { acquireRenderer, afterNextPaint, releaseRenderer } from './glKeeper';
-import { liveEffectsEnabled } from '@/lib/liveEffects';
 
 /**
  * Home's command stage: the day and the recent weeks as a lit 3D scene.
@@ -90,8 +89,7 @@ export function CommandStage({ sources, accent, level = 'detailed', onOpenRoom, 
   const [range, setRange] = useState<StageRange>(readRange);
   const [selected, setSelected] = useState<number | null>(null);
   const [metric, setMetric] = useState<StageMetric | null>(null);
-  // R28: no live effects → the static SVG picture, no WebGL context at all.
-  const [glState, setGlState] = useState<'pending' | 'webgl' | 'svg'>(() => (liveEffectsEnabled() ? 'pending' : 'svg'));
+  const [glState, setGlState] = useState<'pending' | 'webgl' | 'svg'>('pending');
   const [attached, setAttached] = useState(0);
   const [orbited, setOrbited] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -138,7 +136,7 @@ export function CommandStage({ sources, accent, level = 'detailed', onOpenRoom, 
   // Create the renderer once; fall back to SVG when WebGL is missing or lost.
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas || !liveEffectsEnabled()) return undefined;
+    if (!canvas) return undefined;
     let renderer: StageRenderer | null = null;
     let observer: ResizeObserver | null = null;
     // Built after the room has painted (glKeeper.afterNextPaint): a tap paints at

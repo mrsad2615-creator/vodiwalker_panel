@@ -33,7 +33,6 @@ import { EASING } from '@/lib/motionTokens';
 import { normalizeShortcuts } from '@/lib/navigation';
 import { entrancePlan, type EntrancePlan } from './roomEntrances';
 import { DESTINATIONS } from './destinations';
-import { liveEffectsEnabled } from '@/lib/liveEffects';
 
 /**
  * The room host (R24, navigation engine R25).
@@ -243,8 +242,7 @@ function endReplaySkip(): void {
 
 function endAllReplaySkips(): void {
   skipDepth = 0;
-  // R28: with live effects off, framer animations stay skipped for good.
-  MotionGlobalConfig.skipAnimations = !liveEffectsEnabled();
+  MotionGlobalConfig.skipAnimations = false;
   if (skipTimer !== null) clearTimeout(skipTimer);
   skipTimer = null;
 }
@@ -270,8 +268,6 @@ function arrivalBlocks(frame: HTMLElement, max: number): HTMLElement[] {
 function playPlan(frame: HTMLElement, plan: EntrancePlan): { animations: Animation[]; length: number } {
   const animations: Animation[] = [];
   let length = 0;
-  // R28: no live motion — the room appears at once.
-  if (!liveEffectsEnabled()) return { animations, length };
   // An entrance is decoration: a WebView that rejects any part of it (older
   // engines lack additive composition) shows the room without it, never an error.
   try {
@@ -413,7 +409,7 @@ function createArrivalFlag(): ArrivalFlag {
 function ContentArrival({ arrival }: { arrival: ArrivalFlag }) {
   const marker = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
-    if (!arrival.take() || !liveEffectsEnabled()) return;
+    if (!arrival.take()) return;
     const content = marker.current?.nextElementSibling;
     if (content instanceof HTMLElement && typeof content.animate === 'function') {
       try {

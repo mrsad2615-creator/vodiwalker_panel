@@ -3,7 +3,6 @@ import { Columns3, Rows3 } from '@/components/ui/icons';
 import type { HeatmapCellState, HeatmapDayCell } from '@/lib/analytics';
 import { getJalaaliMonthName, PERSIAN_WEEKDAYS_SHORT } from '@/lib/date';
 import { Numeric } from '@/components/ui/Numeric';
-import { liveEffectsEnabled } from '@/lib/liveEffects';
 
 export type HeatmapOrientation = 'vertical' | 'horizontal';
 
@@ -198,7 +197,7 @@ export function ActivityHeatmap({
     setFocusedMonth(jm);
     const node = verticalMonthRefs.current[jm];
     if (node && typeof node.scrollIntoView === 'function') {
-      node.scrollIntoView({ behavior: liveEffectsEnabled() ? 'smooth' : 'auto', block: 'nearest' });
+      node.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
   };
 

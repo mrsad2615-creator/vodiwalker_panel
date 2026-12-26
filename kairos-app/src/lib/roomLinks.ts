@@ -1,5 +1,4 @@
 import { useEffect, useRef } from 'react';
-import { liveEffectsEnabled } from '@/lib/liveEffects';
 
 /**
  * Room links: a settings search result whose control lives in another room,
@@ -104,7 +103,7 @@ export function revealLinkedControl(id: string, fallbackId?: string): void {
     const userScrolled = scroller ? Math.abs(scroller.scrollTop - startTop) > 4 : false;
     if (!userScrolled) {
       const calm = Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) || document.documentElement.dataset.motion === 'standard';
-      target.scrollIntoView?.({ block: 'center', behavior: calm || !liveEffectsEnabled() ? 'auto' : 'smooth' });
+      target.scrollIntoView?.({ block: 'center', behavior: calm ? 'auto' : 'smooth' });
     }
     delete target.dataset.linkHit;
     void target.offsetWidth;

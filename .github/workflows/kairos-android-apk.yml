@@ -24,8 +24,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  VERSION: '3.21.2'
-  TAG: 'kairos-v3.21.2'
+  VERSION: '3.21.3'
+  TAG: 'kairos-v3.21.3'
 
 jobs:
   build-android-apk:

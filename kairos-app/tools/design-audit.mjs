@@ -50,7 +50,9 @@ try {
     const context = await browser.newContext({ viewport: { width: scenario.width, height: scenario.height }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
     const page = await context.newPage();
     await page.goto(url, { waitUntil: 'domcontentloaded' });
-    await page.getByRole('status', { name: /KAIROS/i }).click();
+    // The launch screen leaves as soon as the data is ready (R28: no minimum time, no fade);
+    // tap it only while it is still up, otherwise go straight on.
+    await page.getByRole('status', { name: /KAIROS/i }).click({ timeout: 1500 }).catch(() => {});
     await page.getByRole('heading', { name: 'با داده‌های نمونه شروع کنیم؟' }).waitFor({ timeout: 20000 });
     const checkbox = page.getByRole('checkbox', { name: /نمایش دادهٔ نمونه/ });
     if ((await checkbox.isChecked()) !== scenario.sample) await checkbox.click();

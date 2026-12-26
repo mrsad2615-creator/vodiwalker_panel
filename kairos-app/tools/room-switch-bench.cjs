@@ -185,7 +185,9 @@ function attribute(events) {
     // ── Onboarding with sample data (not measured), then a measured cold reload ──
     let page = await context.newPage();
     await page.goto(BASE, { waitUntil: 'domcontentloaded' });
-    await page.getByRole('status', { name: /KAIROS/i }).click();
+    // The launch screen leaves as soon as the data is ready (R28: no minimum time, no fade);
+    // tap it only while it is still up, otherwise go straight on.
+    await page.getByRole('status', { name: /KAIROS/i }).click({ timeout: 1500 }).catch(() => {});
     await page.getByRole('heading', { name: 'با داده‌های نمونه شروع کنیم؟' }).waitFor({ timeout: 30000 });
     const checkbox = page.getByRole('checkbox', { name: /نمایش دادهٔ نمونه/ });
     if (!(await checkbox.isChecked())) await checkbox.click();

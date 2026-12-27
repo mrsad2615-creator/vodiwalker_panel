@@ -4,6 +4,39 @@ All notable changes to ARENA UNIFIED are recorded here. Versioning: **MAJOR** fo
 
 A proposed change is written here first, with a version bump, and applied only with the user's approval. Lessons from a task never edit the skill during that task.
 
+## [2.0.0] — 2026-12-01
+
+**INTENT CORE FLAGSHIP 3.0 becomes the primary behavior layer.** This is a MINOR-to-MAJOR step: the ladder, evidence scale and gate set survive; five rules, two gates, a depth-tier model and seven carried references are new.
+
+**Input added:** `INTENT_CORE_FLAGSHIP_3.0.zip`, sha256 `36307a1a98b728196cf2aad6e4e2f16e4b704cccdf51bbb4e0a862148bcd7c2e`, 9 files (SKILL.md, README.md, 7 references), 504 lines. All nine were read before any edit.
+
+**Audit of 1.0.0 that drove the change**
+
+| Finding | Type | Resolution |
+|---|---|---|
+| The intent layer was INTENT ENGINE 1.0.0, written before 3.0 and narrower on judgement, tool preflight and autonomy | Outdated | 3.0 supplies the behaviour layer; 1.0.0 stays as deep reference |
+| Four status vocabularies (VF 7-level ladder, OMNI 4 labels, IE 4 verdicts, IC3 5 labels) risked the same deliverable being "verified" in one file and "partial" in another | Duplicated | One ladder, one translation table covering all four upstream systems |
+| Every task entered a 12-stage lifecycle; 3.0 explicitly forbids ceremony on small requests | Conflicting | Depth tiers T0/T1/T2 (§4); stages apply per tier |
+| No rule required section-specific information architecture; QG3 rewarded coherence, not fitness for purpose | Missing | U19 design autonomy, QG12 section fit, `SKILL.md` §9 patterns table |
+| Performance was "measure, don't guess" without the interaction path: input, state ownership, remounts, layout shift, stale work | Weak | U12 rewritten, U23 added, QG13 interaction performance, `SKILL.md` §10 |
+| Tool readiness existed only as "detect the environment" | Missing | U20 plus `SKILL.md` §12: preflight, choose by outcome, upgrade test, stop-loss after two identical failures |
+| Failure handling had evidence rules but no recovery sequence or checkpoint discipline | Missing | `SKILL.md` §13, `references/ic3-execution-and-recovery.md` |
+| Scope creep had no internal test | Missing | U22 scope control questions |
+| Review had gates but no red-team pass | Weak | `references/ic3-strict-review-and-acceptance.md`, six review questions in `SKILL.md` §17 |
+
+**What changed**
+
+- Rules 18 → 23: U19 design autonomy, U20 tool readiness and fallbacks, U21 proportional process, U22 scope control, U23 measurable experience. U12 was rewritten around the interaction path.
+- Gates 11 → 13: QG12 section fit, QG13 interaction performance.
+- New `SKILL.md` §4 depth tiers, §9 design autonomy with a purpose-to-composition table, §10 performance contract, §12 tool readiness, §13 execution and recovery.
+- Seven IC3 references carried byte-identical as `references/ic3-*.md`; `scripts/build_manifest.py` gained `--intentcore` and the manifest now pins 41 carried files.
+- `scripts/validate_skill.py` now also checks that the crosswalk maps all twelve IC3 principles, all five IC3 status labels, and the IC3 reference rename table.
+- `tests/EVALUATION.md` gains the five scenario tests (A-E) and `tests/RUN-LOG.md` records their results.
+
+**Kept deliberately.** The seven-level ladder, the E0-E3 evidence scale, QG1-QG11, the carried OMNIFORGE and VISUALFORGE modules, the Persian contract, and the structural validator. 3.0's philosophy is a judgement layer, not a replacement for measured gates; deleting the gates would have been a regression dressed as an upgrade.
+
+**Not done, on purpose.** No unrelated skill was touched. `skills/arena-unified.zip` is a build output and is regenerated, not hand-edited. INTENT ENGINE 1.0.0's `arena-deployment.md` stays carried and remains superseded on deployment by `DEPLOY-ARENA.md`.
+
 ## [1.0.0] — 2026-12-01
 
 First unified release. Merges three user-supplied packages into one entry point.

@@ -1,5 +1,5 @@
 /* HADAF v3.0 — Atelier Raw Cashmere / Warm Velvet, mirrored for the live build */
-@font-face { font-family: "Vazirmatn"; src: url("vazirmatn_wght.ttf") format("truetype"); font-weight: 100 900; font-display: block; }
+@font-face { font-family: "Vazirmatn"; src: url("vazirmatn_wght.ttf") format("truetype"); font-weight: 100 900; font-display: swap; }
 
 :root {
   --font: "Vazirmatn", "Segoe UI", Tahoma, sans-serif;
@@ -270,3 +270,57 @@ body { margin: 0; background: #0c0a09; display: grid; place-items: center; font-
 }
 .battery-dot.done { border-color: color-mix(in srgb, var(--sage) 55%, transparent); color: var(--sage); }
 .battery-dot.live { border-color: var(--lab, var(--accent)); color: var(--ink); background: color-mix(in srgb, var(--lab, var(--accent)) 16%, transparent); }
+
+/* ---- analytics: toolbar + chart-first composition (distinct from card lists) ---- */
+.analytics-bar { padding: 2px 2px 10px; }
+.analytics-bar .t-lg { font-size: 19px; }
+.seg { display: flex; gap: 6px; margin-top: 10px; }
+.seg-item {
+  flex: 1; padding: 8px 0; font: inherit; font-size: 12.5px; cursor: pointer;
+  border-radius: 999px; border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+  background: transparent; color: var(--ink-2);
+}
+.seg-item.on { background: var(--ink); color: var(--card); border-color: var(--ink); }
+.statline { display: flex; gap: 14px; margin-top: 10px; flex-wrap: wrap; }
+.statline .sp { display: flex; flex-direction: column; }
+.statline b { font-size: 16px; font-weight: 650; letter-spacing: -.01em; }
+.statline span span, .statline .sp span { font-size: 10.5px; color: var(--muted); }
+.chart-hero {
+  border-radius: var(--r-card); padding: 14px 12px 8px;
+  background: color-mix(in srgb, var(--ochre) 8%, var(--card));
+  border: 1px solid color-mix(in srgb, var(--ochre) 26%, transparent);
+}
+.chart-cap { font-size: 10.5px; color: var(--muted); text-align: center; padding: 4px 0 2px; }
+.chart-thin { padding: 6px 2px; }
+.balance { display: flex; flex-direction: column; gap: 9px; padding: 2px; }
+.balance-row { display: grid; grid-template-columns: 58px 1fr 44px; align-items: center; gap: 9px; }
+.bl-name { font-size: 12px; color: var(--ink-2); }
+.bl-track { height: 7px; border-radius: 999px; background: var(--recessed); overflow: hidden; }
+.bl-track i { display: block; height: 100%; border-radius: 999px; background: var(--lab, var(--accent)); }
+.bl-val { font-size: 11.5px; color: var(--ink-2); text-align: left; font-variant-numeric: tabular-nums; }
+.strip-block { padding: 2px; }
+.rows { display: flex; flex-direction: column; }
+.row-line {
+  display: flex; align-items: center; gap: 10px; padding: 10px 2px;
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 7%, transparent);
+}
+.row-line:last-child { border-bottom: none; }
+.row-line .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--lab, var(--accent)); flex: none; }
+
+/* ---- settings: grouped sheet (labels, rows, dividers) rather than stacked cards ---- */
+.banner {
+  border-radius: var(--r-ctl); padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--sage) 40%, transparent);
+  background: color-mix(in srgb, var(--sage) 7%, transparent);
+}
+.group { padding: 4px 0 2px; border-top: 1px solid color-mix(in srgb, var(--ink) 9%, transparent); margin-top: 14px; }
+.group-title {
+  font-size: 11.5px; letter-spacing: .02em; color: var(--muted);
+  padding: 10px 2px 6px; display: flex; align-items: center; gap: 6px;
+}
+.group-title::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--ochre); }
+.set-block { padding: 2px; }
+.set-block .t-lg { font-size: 15px; }
+.set-block + .set-block { margin-top: 10px; padding-top: 10px; border-top: 1px dashed color-mix(in srgb, var(--ink) 8%, transparent); }
+.danger-block { color: var(--ink); }
+.danger-block .t-lg { color: #b84a3e; }

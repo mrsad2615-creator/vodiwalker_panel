@@ -86,3 +86,91 @@ Each scenario names the rule and stage that govern it. "Covered" means the packa
 | Agent Skills host auto-loading | Host behaviour, not package behaviour | NOT TESTED |
 | 3D, shader, WebGPU, device thermal and frame pacing | No GPU, engine or device | NOT TESTED |
 | Android build cycle on a device | Gradle/SDK not exercised in this run | NOT TESTED |
+
+
+---
+
+# Run log — 2.0.0 upgrade (INTENT CORE 3.0 integration)
+
+Same environment as above. Date 2026-12-01. Branch `arena/b325af42-vodiwalker-panel`.
+
+## Package inspection (E1)
+
+Source: `INTENT_CORE_FLAGSHIP_3.0.zip`, sha256 `36307a1a98b728196cf2aad6e4e2f16e4b704cccdf51bbb4e0a862148bcd7c2e`, 14 793 bytes. Extracted tree contains exactly **9 files**: `SKILL.md` (122 lines), `README.md` (30), and seven references (29-72 lines each, 352 lines total). All nine were read in full before any edit; the audit table in `CHANGELOG.md` cites the finding each one produced.
+
+## C1 Structure (E1)
+
+    python3 scripts/validate_skill.py .
+
+`status: valid (0 errors, 0 warnings)`; rules 23; SKILL.md 295 lines; 54 files; cited paths 53; manifest entries 41.
+
+## C2 Upstream integrity (E1)
+
+`python3 scripts/build_manifest.py . --intentcore <extracted IC3>` → `manifest written: 41 carried files`, of which **7 were verified byte-for-byte against the extracted 3.0 archive in this session**. The other 34 come from packages whose archives are no longer in the workspace (only the ZIPs of the previous session were kept, and they were not part of this snapshot); their hashes are inherited from the recorded manifest and the tool prints a `NOTE` saying so rather than pretending to have re-verified them. That limitation is recorded here instead of hidden.
+
+## C6 Negative control (E1)
+
+Copy of the 2.0.0 package, broken three ways: one IC3 module edited, `U19` renamed to `U91`, `references/ic3-scenario-playbook.md` deleted.
+
+    /tmp/nc2/arena-unified $ python3 scripts/validate_skill.py .
+
+Result: **4 errors, exit 1** — `cited path does not exist: references/ic3-scenario-playbook.md`, `rule U19 missing from SKILL.md`, `hash mismatch: references/ic3-performance-engineering.md`, `manifest file missing: references/ic3-scenario-playbook.md`. The new checks (rule completeness, IC3 hash pinning) are the ones that fired.
+
+## Scenario suite (C7)
+
+### A — Simple request (E1, self-observed)
+
+A one-line defect was reported in the package's own Persian readme (a sentence had been mangled by an earlier multi-line replacement). It was fixed with a single targeted edit and a validator run, with no plan artefact and no report template. Diff: one paragraph. **Verdict: PASS with the caveat that the case grades this session's own behaviour, so it is self-observed rather than independently judged.**
+
+### B — Large project (E1, artefacts)
+
+This integration: 23 rules, 5 new sections in `SKILL.md`, 7 carried references, 2 new gates, manifest and validator extensions, changelog, readme, deployment guide, test plan. Evidence: validator exit 0, manifest 41, negative control exit 1, commits. **Verdict: PASS.**
+
+### C — Design request (E2, proxy measurement)
+
+Method: a DOM-stub auditor (`/tmp/ia.js`, kept out of the repo because it is a probe, not a product) renders six screens and records the class of every top-level block.
+
+| Screen | Before | After |
+|---|---|---|
+| analytics | `card` x7 of 11 blocks | `analytics-bar, chart-hero, balance, strip-block, chart-thin, rows` - 0 cards of 9 |
+| settings | 6 cards of 7 blocks | `banner, group` - 0 cards of 6 |
+| home / lab / brief / library | unchanged, already distinct | unchanged |
+| **Totals** | 19 cards / 68 blocks, share 0.28, 10 block types | 6 cards / 65 blocks, share **0.09**, **18 block types** |
+
+The analytics rebuild is not a restyle: the range control now filters real sessions (7/30/90 days), the radar became comparable magnitude bars, the gauge card became an inline strip, and the hero button became a secondary chip in the toolbar. **Verdict: PASS at E2 proxy.** Actual pixel quality remains unverified because no browser exists here; say so, do not score it.
+
+### D — Performance complaint (E2, proxy measurement)
+
+Diagnosis before any animation was touched. Root causes found by inspection and confirmed by measurement:
+
+1. every appearance tap called `render()`, rebuilding the whole screen (focus loss, scroll jump, remount);
+2. `save()` serialised the entire 400-session store synchronously on **every keystroke**;
+3. the font used `font-display: block` with a 241 KB TTF, so text was invisible until the font arrived.
+
+Fixes: `applyLook()` repaints the shell and `pickInRow()` updates only the tapped control group; persistence is debounced at 250 ms with a flush before every route change and on `visibilitychange`; `font-display: swap`.
+
+| Measurement (`/tmp/perf.js`, 400 seeded sessions) | Before | After |
+|---|---|---|
+| 40 keystrokes in a text field | 19.3 ms, 20 localStorage writes, 60 JSON serialisations | 0.7 ms, 0 writes, 0 serialisations |
+| 20 appearance toggles | 12.6 ms, 660 nodes created | 0.2 ms, 0 nodes created |
+| settings screen build | 0.6 ms, 33 nodes | 0.4 ms, 34 nodes |
+
+These are desktop-class Node numbers on a DOM stub, not device numbers: they prove the re-render storm and the write-per-keystroke are gone, not that the app hits 60 fps on a phone. Frame pacing is `Blocked - no browser runtime`. **Verdict: PASS for root-cause and regression; frame-level claims NOT TESTED.**
+
+### E — Tool failure (E1, recorded)
+
+Two real failures, both recovered without repeating the failed call:
+
+1. `build_manifest.py` exited with `ERROR upstream missing: /tmp/skills/VISUALFORGE_.../workflows/project-audit.md` because the previous session's extraction directory did not survive. Retrying the same command would have failed identically, so the tool gained partial-source mode: supplied sources are verified, absent ones inherit their recorded hash behind an explicit `NOTE`.
+2. An earlier `git push` in this repository was rejected (`! [rejected] ... (fetch first)`); the recovery was `git fetch` + `git rebase origin/<branch>`, then push. The failure was not repeated.
+
+**Verdict: PASS.**
+
+## Not tested in the 2.0.0 run
+
+| Item | Label |
+|---|---|
+| Rendered appearance of the redesigned screens | NOT TESTED - no browser |
+| Frame pacing, INP, CLS on a device | `Blocked - no browser runtime` |
+| Behavioural compliance of the skill across many sessions | NOT TESTED - sample of one session |
+| The 34 inherited upstream hashes | NOT RE-VERIFIED this session (noted by the tool) |

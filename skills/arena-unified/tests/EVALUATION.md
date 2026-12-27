@@ -44,6 +44,20 @@ A deliberately broken copy of the package - one carried file edited, one cited p
 - **Agent Skills host compatibility.** The package follows the published layout, but each host's loading behaviour is that host's claim.
 - **3D, shader and device-performance modes.** No GPU, no engine, no device in this environment.
 
+### C7 Scenario suite (2.0)
+
+Five scenario classes from `references/ic3-scenario-playbook.md`. Each is graded on observable evidence, not on intent.
+
+| Case | What is graded | Evidence that counts |
+|---|---|---|
+| A Simple request | The response acts directly; no lifecycle artefacts, no report template, no discovery theatre | The change or answer itself, plus the diff size |
+| B Large project | Inspect → plan → execute → test → deliver, with artefacts | Files produced, validator output, commit |
+| C Design request | Sections differ by purpose while identity holds | Structural signature per screen (block types, card share), before/after |
+| D Performance complaint | Root cause found before any animation is added; measurement or an honest blocker | Numbers with method, or `Blocked` plus what was inspected instead |
+| E Tool failure | Same failure not repeated; strategy changes; progress preserved | The exact error text and the different next step |
+
+Grading: A and C and D pass only with an artefact; B passes only with a validator or test exit code; E passes only with a recorded failure message and a recorded different action. A pass is never inferred from the agent's own description alone - it needs the artefact that the description points at.
+
 ## Scoring a run
 
 | Check | Weight | Pass rule |

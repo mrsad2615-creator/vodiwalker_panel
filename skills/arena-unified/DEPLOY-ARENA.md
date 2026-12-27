@@ -20,6 +20,10 @@ A prebuilt archive can be produced at `skills/arena-unified.zip` (47 entries, ab
 
 Hosts that implement the Agent Skills specification read `SKILL.md` from a directory whose name matches the frontmatter `name` field. The directory here is `arena-unified` and the frontmatter name is `arena-unified`, so the folder can be dropped in unchanged. The specification is at https://agentskills.io/specification; the compatibility of a given host is that host's claim, not this package's.
 
+## Version 2.0 note
+
+The package now carries INTENT CORE FLAGSHIP 3.0 as its behaviour layer. The bootstrap below is unchanged in shape; the agent should read `SKILL.md`, then `references/upstream-crosswalk.md`, then the two or three modules the task needs. For a design or performance task, name `references/ic3-adaptive-design-and-motion.md` or `references/ic3-performance-engineering.md` explicitly so the judgement layer is loaded rather than guessed.
+
 ## Bootstrap instruction (Persian)
 
 Send this as the first message of a session, with the package in the workspace:

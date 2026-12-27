@@ -82,7 +82,13 @@
     state.tab = "home";
     if (["arena", "report"].indexOf(state.route) >= 0) state.route = "home";
   }
+  var saveTimer = null;
   function save() {
+    if (saveTimer) clearTimeout(saveTimer);
+    saveTimer = setTimeout(saveNow, 250);
+  }
+  function saveNow() {
+    if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
     try {
       localStorage.setItem(KEY, JSON.stringify({
         theme: state.theme, lang: state.lang, scale: state.scale, motion: state.motion,
@@ -91,6 +97,9 @@
         record: state.record, prefs: state.prefs
       }));
     } catch (e) {}
+  }
+  if (typeof document !== "undefined" && document.addEventListener) {
+    document.addEventListener("visibilitychange", function () { if (document.hidden) saveNow(); });
   }
 
   /* ---------------------------------------------------------------- helpers */
@@ -108,6 +117,10 @@
   function fa(v) {
     return String(v).replace(/[0-9]/g, function (d) { return "۰۱۲۳۴۵۶۷۸۹"[+d]; });
   }
+  function statPair(value, label) {
+    return '<span class="sp"><b>' + value + '</b><span>' + label + "</span></span>";
+  }
+
   function pct(v) { return v === null || v === undefined ? "—" : fa(Math.round(v * 100)) + "٪"; }
   function ms(v) { return v === null || v === undefined || !isFinite(v) ? "—" : fa(Math.round(v)) + " مث"; }
   function rand(n) { return Math.floor(Math.random() * n); }
@@ -885,7 +898,11 @@
       bar.appendChild(right);
       var tools = el("div", "row g6");
       var theme = el("button", "chip", state.theme === "light" ? "شب مخملی" : "کتان روشن");
-      theme.onclick = function () { state.theme = state.theme === "light" ? "dark" : "light"; save(); render(); };
+      theme.onclick = function () {
+        state.theme = state.theme === "light" ? "dark" : "light";
+        theme.textContent = state.theme === "light" ? "شب مخملی" : "کتان روشن";
+        save(); applyLook();
+      };
       tools.appendChild(theme);
       bar.appendChild(tools);
       return bar;
@@ -1352,87 +1369,103 @@
   /* ---------------------------------------------------------------- analytics */
 
   function viewAnalytics(root) {
-    var hero = el("div", "card");
-    hero.appendChild(el("div", "t-xl ctr", "آمار و نمودار پیشرفت شما"));
-    hero.appendChild(el("p", "t-body dim ctr mt6", "روند دقت، سرعت واکنش و تعادل چهار مهارت خود را در طول زمان دنبال کنید."));
-    var btn = el("button", "btn ochre lg mt12", "آزمون جامع تعیین سطح");
-    btn.style.width = "100%";
-    btn.onclick = function () { go2("assessment"); };
-    hero.appendChild(btn);
-    root.appendChild(hero);
+    var ranges = [[7, "۷ روز"], [30, "۳۰ روز"], [90, "۹۰ روز"]];
+    if (!state.range) state.range = 30;
+    var since = Date.now() - state.range * 86400000;
+    var window_ = state.sessions.filter(function (s) { return s.ts >= since; });
+    var scope = window_.length ? window_ : state.sessions;
 
-    var values = {};
-    LAB_ORDER.forEach(function (code) {
-      var list = state.sessions.filter(function (s) { return s.lab === code; });
-      values[code] = list.length ? mean(list.map(function (s) { return s.accuracy; })) : null;
+    /* control bar: a toolbar, not a card - the screen's job is comparison, not browsing */
+    var bar = el("div", "analytics-bar");
+    var head = el("div", "row between");
+    head.appendChild(el("span", "t-lg", "آمار پیشرفت"));
+    var exam = el("button", "chip", "تعیین سطح");
+    exam.onclick = function () { go2("assessment"); };
+    head.appendChild(exam);
+    bar.appendChild(head);
+    var seg = el("div", "seg");
+    ranges.forEach(function (r) {
+      var b = el("button", "seg-item" + (state.range === r[0] ? " on" : ""), r[1]);
+      b.onclick = function () {
+        state.range = r[0];
+        save();
+        var host = document.getElementById("scroll");
+        var top = host ? host.scrollTop : 0;
+        render();
+        if (host) host.scrollTop = top;
+      };
+      seg.appendChild(b);
     });
+    bar.appendChild(seg);
+    var rts = scope.map(function (s) { return s.rt; }).filter(function (v) { return v > 0; });
+    var line = el("div", "statline");
+    line.innerHTML = statPair(fa(scope.length), "نوبت") + statPair(pct(mean(scope.map(function (s) { return s.accuracy; }))), "دقت") +
+      statPair(rts.length ? ms(mean(rts)) : "—", "زمان واکنش") + statPair(fa(computeStreak()), "روز پیوسته");
+    bar.appendChild(line);
+    root.appendChild(bar);
 
-    var radarCard = el("div", "card mt12");
-    radarCard.appendChild(el("div", "t-lg mb8", "توازن چهار مهارت اصلی"));
-    radarCard.insertAdjacentHTML("beforeend", radar4(values, 260));
-    root.appendChild(radarCard);
+    /* chart first: the trend is the point of this screen */
+    var chart = el("div", "chart-hero");
+    var accs = scope.map(function (s) { return s.accuracy; });
+    if (accs.length >= 2) chart.insertAdjacentHTML("beforeend", trendSVG(accs.slice(-14), 360, 150));
+    else chart.appendChild(el("div", "empty", "برای رسم روند، دست‌کم دو نوبت لازم است."));
+    chart.appendChild(el("div", "chart-cap", "دقت در " + fa(Math.min(14, accs.length)) + " نوبت اخیر"));
+    root.appendChild(chart);
 
-    var streakCard = el("div", "card mt12");
-    streakCard.appendChild(el("div", "t-lg mb6", "پیوستگی تمرین"));
-    streakCard.appendChild(el("p", "t-body dim", "هر خانه یک روز است؛ روشن‌تر یعنی تمرین بیشتر. شکاف‌ها هم بخشی از تصویرند."));
-    var body = el("div", "row g10 mt10");
-    var heat = el("div", "heat grow");
+    /* balance as comparable bars - a radar hides magnitude between skills */
+    root.appendChild(el("div", "section-title", "توازن چهار مهارت"));
+    var balance = el("div", "balance");
+    LAB_ORDER.forEach(function (code) {
+      var list = scope.filter(function (s) { return s.lab === code; });
+      var v = list.length ? mean(list.map(function (s) { return s.accuracy; })) : 0;
+      var row = el("div", "balance-row");
+      row.style.setProperty("--lab", LABS[code].accent);
+      row.innerHTML = '<span class="bl-name">' + esc(LABS[code].fa.split(" ")[0]) + "</span>" +
+        '<span class="bl-track"><i style="width:' + Math.round(v * 100) + '%"></i></span>' +
+        '<span class="bl-val">' + (list.length ? pct(v) : "—") + "</span>";
+      balance.appendChild(row);
+    });
+    root.appendChild(balance);
+
+    /* continuity as a strip with the number inline, not another gauge card */
+    var streak = el("div", "strip-block");
+    var sh = el("div", "row between mb6");
+    sh.appendChild(el("span", "t-cap dim", "پیوستگی ۳۵ روز"));
+    sh.appendChild(el("span", "t-md", fa(computeStreak()) + " روز پیوسته"));
+    streak.appendChild(sh);
+    var heat = el("div", "heat");
     var days = {};
-    state.sessions.forEach(function (s) { days[new Date(s.ts).toDateString()] = (days[new Date(s.ts).toDateString()] || 0) + 1; });
+    state.sessions.forEach(function (s) { var d = new Date(s.ts).toDateString(); days[d] = (days[d] || 0) + 1; });
     for (var i = 34; i >= 0; i--) {
       var d = new Date(Date.now() - i * 86400000).toDateString();
       var n = days[d] || 0;
       var cell = el("i");
-      if (n) {
-        cell.style.background = "color-mix(in srgb, var(--accent) " + Math.min(90, 25 + n * 22) + "%, var(--recessed))";
-      }
+      if (n) cell.style.background = "color-mix(in srgb, var(--accent) " + Math.min(90, 25 + n * 22) + "%, var(--recessed))";
       heat.appendChild(cell);
     }
-    body.appendChild(heat);
-    var gauge = el("div", "col", "");
-    gauge.innerHTML = '';
-    gauge.insertAdjacentHTML("beforeend", arcmeter(computeStreak(), 7, 118));
-    body.appendChild(gauge);
-    streakCard.appendChild(body);
-    root.appendChild(streakCard);
-
-    root.appendChild(el("div", "section-title", "روند پیشرفت امتیاز"));
-    var trendCard = el("div", "card");
-    var accs = state.sessions.map(function (s) { return s.accuracy; });
-    if (accs.length >= 2) trendCard.insertAdjacentHTML("beforeend", trendSVG(accs.slice(-14), 320, 120));
-    else trendCard.appendChild(el("div", "empty", "هنوز تمرینی در این بخش ثبت نشده است."));
-    root.appendChild(trendCard);
-
-    root.appendChild(el("div", "section-title", "تعادل سرعت و دقت"));
-    var balance = el("div", "card");
-    var triple = el("div", "triple");
-    triple.innerHTML = '<div class="cell"><b>' + pct(mean(accs)) + "</b><span>میانگین دقت</span></div>" +
-      '<div class="cell"><b>' + ms(mean(state.sessions.map(function (s) { return s.rt; }).filter(Boolean))) + "</b><span>میانگین زمان</span></div>" +
-      '<div class="cell"><b>' + fa(state.sessions.length) + "</b><span>نوبت ثبت‌شده</span></div>";
-    balance.appendChild(triple);
-    root.appendChild(balance);
+    streak.appendChild(heat);
+    root.appendChild(streak);
 
     root.appendChild(el("div", "section-title", "توزیع سرعت واکنش"));
-    var histCard = el("div", "card");
-    var rts = state.sessions.map(function (s) { return s.rt; }).filter(function (v) { return v > 0; });
-    if (rts.length) histCard.insertAdjacentHTML("beforeend", histSVG(rts, 320, 110));
-    else histCard.appendChild(el("div", "empty", "داده‌ای برای توزیع سرعت وجود ندارد."));
-    root.appendChild(histCard);
+    var hist = el("div", "chart-thin");
+    if (rts.length) hist.insertAdjacentHTML("beforeend", histSVG(rts, 360, 92));
+    else hist.appendChild(el("div", "empty", "داده‌ای برای توزیع سرعت وجود ندارد."));
+    root.appendChild(hist);
 
-    root.appendChild(el("div", "section-title", "تاریخچه تمرین‌های اخیر"));
-    var history = el("div", "card");
-    if (!state.sessions.length) history.appendChild(el("div", "empty", "هنوز تمرینی ثبت نشده است."));
-    else state.sessions.slice(-6).reverse().forEach(function (s) {
+    root.appendChild(el("div", "section-title", "آخرین نوبت‌ها"));
+    var list = el("div", "rows");
+    if (!scope.length) list.appendChild(el("div", "empty", "هنوز تمرینی ثبت نشده است."));
+    else scope.slice(-8).reverse().forEach(function (s) {
       var ex = EX[s.ex];
       if (!ex) return;
-      var row = el("div", "ex-row");
+      var row = el("div", "row-line");
       row.style.setProperty("--lab", labAccent(s.lab));
       row.innerHTML = '<span class="dot"></span><span class="grow col"><span class="t-md">' + esc(ex.name) + "</span>" +
         '<span class="t-cap mute">' + esc(LABS[s.lab].fa) + " • " + ms(s.rt) + "</span></span>" +
         '<span class="t-md">' + pct(s.accuracy) + "</span>";
-      history.appendChild(row);
+      list.appendChild(row);
     });
-    root.appendChild(history);
+    root.appendChild(list);
   }
 
   /* ---------------------------------------------------------------- library */
@@ -1501,47 +1534,57 @@
 
   /* ---------------------------------------------------------------- settings */
 
+  function groupSection(title, first, second) {
+    var g = el("section", "group");
+    if (title) g.appendChild(el("div", "group-title", title));
+    if (first) g.appendChild(first);
+    if (second) g.appendChild(second);
+    return g;
+  }
+
   function viewSettings(root) {
     root.appendChild(el("div", "t-xl mb12", "حاکمیت داده، دسترس‌پذیری و تنظیمات"));
 
-    var air = el("div", "card");
+    var air = el("div", "banner");
     air.style.borderColor = "color-mix(in srgb, var(--sage) 40%, transparent)";
     air.innerHTML = '<div class="t-md ctr" style="color:var(--sage)">تایید قرنطینه آفلاین: بدون مجوز اینترنت (Air-Gapped)</div>' +
       '<div class="t-cap dim ctr mt8">۱۰۰٪ داده‌ها به صورت محلی روی دستگاه شما ذخیره می‌شوند؛ هیچ سرور، ردیاب یا تله‌متری ابری وجود ندارد.</div>';
     root.appendChild(air);
 
-    var look = el("div", "card mt12");
+    var look = el("div", "set-block");
     look.appendChild(el("div", "t-lg mb10", "سیستم نوری NEXUS"));
     var tr = el("div", "row g8");
     [["light", "عاجی روشن"], ["dark", "ابسیدین تاریک"]].forEach(function (o) {
       var p = el("button", "pill grow" + (state.theme === o[0] ? " on" : ""), o[1]);
       p.style.borderColor = o[0] === "light" ? "color-mix(in srgb, var(--ochre) 55%, transparent)" : "color-mix(in srgb, var(--ochre) 40%, transparent)";
       if (state.theme === o[0]) p.style.background = "var(--ochre)";
-      p.onclick = function () { state.theme = o[0]; save(); render(); };
+      p.onclick = function () { state.theme = o[0]; save(); pickInRow(tr, p); applyLook(); };
       tr.appendChild(p);
     });
     look.appendChild(tr);
-    root.appendChild(look);
+    root.appendChild(groupSection("ظاهر، نوشتار و حرکت", look, scale));
 
-    var scale = el("div", "card mt12");
+    var scale = el("div", "set-block");
     scale.appendChild(el("div", "t-lg mb10", "مقیاس نوشتار و رده گرافیکی / کاهش حرکت"));
     var sr = el("div", "row g6");
     [0.9, 1.0, 1.15, 1.3].forEach(function (v) {
       var p = el("button", "pill grow" + (Math.abs(state.scale - v) < 0.01 ? " on" : ""), fa(v.toFixed(2)) + "x");
-      p.onclick = function () { state.scale = v; save(); render(); };
+      p.onclick = function () { state.scale = v; save(); pickInRow(sr, p); applyLook(); };
       sr.appendChild(p);
     });
     scale.appendChild(sr);
+    var motionRow = el("div", "col g8 mt8");
     [["ultra", "فوق‌العاده (Ultra)"], ["balanced", "متعادل (Balanced)"], ["pure", "خلوص زمان‌سنجی (کاهش حرکت)"]]
       .forEach(function (m) {
-        var b = el("button", "pill block mt8" + (state.motion === m[0] ? " on" : ""), m[1]);
+        var b = el("button", "pill block" + (state.motion === m[0] ? " on" : ""), m[1]);
         if (state.motion === m[0]) b.style.background = "var(--ochre)";
-        b.onclick = function () { state.motion = m[0]; save(); render(); };
-        scale.appendChild(b);
+        b.onclick = function () { state.motion = m[0]; save(); pickInRow(motionRow, b); applyLook(); };
+        motionRow.appendChild(b);
       });
-    root.appendChild(scale);
+    scale.appendChild(motionRow);
 
-    var sound = el("div", "card mt12");
+
+    var sound = el("div", "set-block");
     sound.appendChild(el("div", "t-lg mb10", "میکسر صوت سنتزی و لرزش لمسی"));
     var srow = el("div", "row between");
     srow.innerHTML = '<span class="t-body dim">بازخورد صوتی و لرزش کوشش‌ها</span>';
@@ -1549,9 +1592,9 @@
     toggle.onclick = function () { state.sounds = !state.sounds; save(); render(); };
     srow.appendChild(toggle);
     sound.appendChild(srow);
-    root.appendChild(sound);
+    root.appendChild(groupSection("بازخورد صوتی و لمسی", sound));
 
-    var vault = el("div", "card mt12");
+    var vault = el("div", "set-block");
     vault.appendChild(el("div", "t-lg mb10", "پشتیبان‌گیری و بازیابی رمزنگاری‌شده (AES-256-GCM)"));
     vault.appendChild(el("div", "t-cap dim mb8", "گذرواژه رمزنگاری (حداقل ۸ نویسه):"));
     var pw = el("input", "type-input");
@@ -1568,9 +1611,9 @@
     vr.appendChild(exp); vr.appendChild(imp);
     vault.appendChild(vr);
     vault.appendChild(el("div", "t-cap mute mt8", "تایید نهایی و جایگزینی تراکنشی پایگاه داده"));
-    root.appendChild(vault);
+    root.appendChild(groupSection("پشتیبان‌گیری و بازیابی", vault));
 
-    var danger = el("div", "card mt12");
+    var danger = el("div", "set-block danger-block");
     danger.style.borderColor = "color-mix(in srgb, #c95b50 40%, transparent)";
     danger.appendChild(el("div", "t-lg mb8", "پاک‌سازی کامل و بازگشت به تنظیمات کارخانه"));
     danger.appendChild(el("div", "t-cap dim mb10", "درخواست حذف کامل تمام داده‌های محلی"));
@@ -1583,7 +1626,7 @@
       save(); go2("welcome");
     };
     danger.appendChild(wipe);
-    root.appendChild(danger);
+    root.appendChild(groupSection("پاک‌سازی داده", danger));
   }
 
   function exportBackup() {
@@ -1639,6 +1682,7 @@
 
   function go2(route, patch) {
     if (R && R.cleanup) { R.cleanup(); R = null; }
+    if (saveTimer) saveNow();
     state.route = route;
     Object.assign(state, patch || {});
     render();
@@ -1646,11 +1690,26 @@
     if (host) host.scrollTop = 0;
   }
 
-  function render() {
+  function applyLook() {
     var shell = document.getElementById("shell");
+    if (!shell) return;
     shell.dataset.theme = state.theme;
     shell.dataset.motion = state.motion;
     shell.style.setProperty("--scale", state.scale);
+  }
+
+  function pickInRow(row, button) {
+    if (!row || !row.children) return;
+    Array.prototype.forEach.call(row.children, function (c) {
+      if (c.classList) c.classList.remove("on");
+      if (c.style && c.style.background) c.style.background = "";
+    });
+    if (button.classList) button.classList.add("on");
+    if (button.style) button.style.background = "var(--ochre)";
+  }
+
+  function render() {
+    applyLook();
     var dockRoutes = ["home", "analytics", "library", "settings"];
     var withDock = dockRoutes.indexOf(state.route) >= 0;
     var root = screenRoot(withDock);

@@ -209,18 +209,24 @@ def run(root, skip_hashes=False):
     for index in range(1, 16):
         if "R%02d" % index not in cross:
             errors.append("crosswalk does not map R%02d" % index)
+    for index in range(1, 13):
+        if not re.search(r"^\|\s*%d\s+[A-Z]" % index, cross, re.MULTILINE):
+            errors.append("crosswalk does not map INTENT CORE principle %d" % index)
+    for label in ("Completed and verified", "Completed, partially verified", "Partially completed", "Proposed only"):
+        if label not in cross:
+            errors.append("crosswalk does not translate IC3 label %r" % label)
     for index in range(1, 11):
         if not re.search(r"^\|\s*%d\s" % index, cross, re.MULTILINE):
             errors.append("crosswalk does not map INTENT rule %d" % index)
     for index in range(0, 6):
         if "G%d" % index not in cross:
             errors.append("crosswalk does not map OMNIFORGE gate G%d" % index)
-    for section in ("§3", "§4", "§6", "§7", "§9", "§10", "§13", "§16"):
+    for section in ("§3", "§4", "§6", "§7", "§9", "§10", "§16", "§19"):
         if section not in cross:
             errors.append("crosswalk does not map VISUALFORGE section %s" % section)
 
     # 6. one ladder
-    section = re.search(r"^##\s*4\.\s*Status ladder(.*?)(?=^##\s)", body, re.MULTILINE | re.DOTALL)
+    section = re.search(r"^##\s*\d+\.\s*Status ladder(.*?)(?=^##\s)", body, re.MULTILINE | re.DOTALL)
     ladder_skill = [label.strip() for _, label in LADDER_COLS.findall(section.group(1) if section else "")]
     if ladder_skill != LADDER:
         errors.append("SKILL.md ladder mismatch: %r" % (ladder_skill,))

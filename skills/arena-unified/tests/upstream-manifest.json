@@ -1,5 +1,5 @@
 {
-  "file_count": 34,
+  "file_count": 41,
   "files": {
     "references/3d-engineering.md": "7fea176b1a6c22e354a6ea465e54a6d3435c4e57f1ab9e10ac5b6e1e9116bcbe",
     "references/ambiguity-protocol.md": "3efc4f9ce2ff8cc9638da5d64c275e43510ded64d8666fbde8648f6f43106f41",
@@ -10,6 +10,13 @@
     "references/creative-direction.md": "510f7e220d07364f71d5e069ab092f30335cc6de25211c64a2eb07915e882c2f",
     "references/evaluation-suite.md": "bad614a22f88aa38a95d9f14c53d6b1c1e70a28c089009fd1c7aa3981d3164e1",
     "references/execution-alignment.md": "df72b7b24ae3eb540203d6f7a81155eedde36d38f0e4c22678d6ba1e16ed436f",
+    "references/ic3-adaptive-design-and-motion.md": "a14c5ccf7a5dd242219c3e6478e7cb4a29977ffcabeeccb2aea7555e84d24c02",
+    "references/ic3-execution-and-recovery.md": "8ed1dcb1b7b8dace0095682b67f3eac7b62910572c6c368c6833c81b755bb526",
+    "references/ic3-intent-model.md": "c64675fcefe77b8ec9e39d10f0d5d2e2d8181d1de66c483ef195624c669dec13",
+    "references/ic3-performance-engineering.md": "50a6b3cc61066e4ecd64e1b91d70dc49ef2b9d8ad6f54eaaa3b2344b8f6993eb",
+    "references/ic3-scenario-playbook.md": "6b39dd53f9f24c03d9121d9f4aecd5a93c78b362c45ba3a969a452e419f6bd21",
+    "references/ic3-strict-review-and-acceptance.md": "bf38fb2737ec72e517e8668352217a946c008b4afba32ac20dfb0929d992e3e3",
+    "references/ic3-tool-readiness-and-fallbacks.md": "705daaa434e82298ce47fe5122e0df7bab5cceda0f47a01e1e077a6165478d34",
     "references/intent-taxonomy.md": "fb99f11cd1ecdd8a6fc2b6b57bc82dbea3951722845448d18c8f1eaed41702ec",
     "references/motion-engineering.md": "c0b031ab221971a5360460cbad6d079adcc9c6e4d840517cb2d48c3507fa8f55",
     "references/omni-android-engineering.md": "fb5fa28a191fffb84362092878c4600d527e8f9ec368a632182be942e4b3911f",
@@ -39,6 +46,7 @@
   "generated_by": "scripts/build_manifest.py",
   "sources": {
     "intent": "INTENT ENGINE 1.0.0",
+    "intentcore": "INTENT CORE FLAGSHIP 3.0",
     "omniforge": "OMNIFORGE skill pack",
     "visualforge": "VISUALFORGE 2.0.1"
   }

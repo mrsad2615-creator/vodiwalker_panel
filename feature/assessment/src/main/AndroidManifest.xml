@@ -1,0 +1,3 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Feature module :feature:assessment — strictly air-gapped -->
+</manifest>

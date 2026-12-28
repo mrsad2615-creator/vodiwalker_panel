@@ -57,8 +57,11 @@ describe('KAIROS Full Application End-to-End Flow', () => {
       expect(screen.getByText('پیشرفت امروز')).toBeInTheDocument();
     });
 
-    // Default board mode is cinematic: showcase cards driven by real rows.
-    expect(screen.getAllByText('تمرکز امروز').length).toBeGreaterThan(1);
+    // Default board mode is cinematic: the command center first (R32 — today's
+    // numbers live once, in the orbit's legend), then cards driven by real rows.
+    expect(screen.getByRole('search', { name: 'ثبت سریع' })).toBeInTheDocument();
+    expect(screen.getByText('خط زمان امروز')).toBeInTheDocument();
+    expect(screen.getByText('تمرکز امروز')).toBeInTheDocument();
     expect(screen.getByText('روند دو هفته')).toBeInTheDocument();
 
     // The detailed board is the same data with the full ledgers.

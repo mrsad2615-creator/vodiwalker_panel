@@ -4,7 +4,6 @@ import { AlertCircle, ArrowUpLeft, Check, Flame, Sparkles, Timer } from '@/compo
 import { Numeric } from '@/components/ui/Numeric';
 import { HabitIcon } from '@/components/ui/KairosMark';
 import { getJalaaliMonthName, dateKeyToJalaali, getPersianWeekdayIndex, PERSIAN_WEEKDAYS_SHORT } from '@/lib/date';
-import { formatDurationShort } from '@/lib/format';
 import type {
   DailyPoint,
   HabitMatrix,
@@ -13,6 +12,7 @@ import type {
 } from '@/lib/homeMetrics';
 import { buildSmoothPath } from '@/components/charts/geometry';
 import { useMotionLevel } from '@/lib/useAppearance';
+import { digitsFor, durationParts, useNumeralScript } from '@/lib/numeralScript';
 import type { Insight } from '@/lib/insights';
 import type { DayPlan } from '@/lib/planner';
 
@@ -74,6 +74,7 @@ export function FocusShowcase({
 }) {
   const pct = Math.min(100, Math.round((minutes / Math.max(1, goalMinutes)) * 100));
   const animate = useMotionLevel() !== 'standard';
+  const total = durationParts(useNumeralScript(), minutes);
   const week = series.slice(-7);
   const max = Math.max(1, ...week.map((d) => d.focusMinutes));
   const activeDays = week.filter((d) => d.focusMinutes > 0).length;
@@ -88,7 +89,7 @@ export function FocusShowcase({
       <div aria-hidden="true" className="focus-today-hero__glint pointer-events-none absolute -end-12 -top-20 h-48 w-48 rounded-full bg-[color-mix(in_srgb,var(--accent-fg)_10%,transparent)] blur-3xl" />
       <header className="relative flex items-start justify-between gap-3">
         <div>
-          <span className="eyebrow block text-[var(--accent-fg)]">FOCUS · TODAY</span>
+          <span className="eyebrow block text-[var(--accent-fg)]">تمرکز عمیق</span>
           <h2 className="mt-1.5 text-[17px] font-bold tracking-tight text-[var(--text)]">تمرکز امروز</h2>
           <p className="mt-1 text-[11px] text-[var(--text-2)]">هر دقیقه، یک قدم نزدیک‌تر به روزی عمیق‌تر</p>
         </div>
@@ -109,8 +110,8 @@ export function FocusShowcase({
       <div className="mt-5 grid min-w-0 grid-cols-1 gap-4">
         <div className="min-w-0">
           <div className="flex items-baseline gap-2">
-            <Numeric value={formatDurationShort(minutes)} variant="display" className="focus-today-hero__value whitespace-nowrap text-[42px] font-bold leading-none tracking-[-0.06em] text-[var(--text)] sm:text-[48px]" />
-            <span className="text-[11px] text-[var(--text-3)]">تمرکز ثبت‌شده</span>
+            <Numeric value={total.value} variant="display" className="focus-today-hero__value whitespace-nowrap text-[42px] font-bold leading-none tracking-[-0.06em] text-[var(--text)] sm:text-[48px]" />
+            <span className="text-[11px] text-[var(--text-3)]">{total.unit ? `${total.unit} تمرکز ثبت‌شده` : 'تمرکز ثبت‌شده'}</span>
           </div>
           <div className="mt-3 flex items-center gap-2">
             <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[color-mix(in_srgb,var(--text)_10%,transparent)]">
@@ -203,6 +204,7 @@ export function TasksShowcase({
   dense?: boolean;
 }) {
   const total = Math.max(1, breakdown.total);
+  const script = useNumeralScript();
   const segments = [
     { id: 'done', value: breakdown.completed, color: 'var(--accent)' },
     { id: 'doing', value: breakdown.inProgress, color: 'color-mix(in srgb, var(--accent) 55%, transparent)' },
@@ -211,9 +213,9 @@ export function TasksShowcase({
 
   return (
     <ShowcaseCard
-      eyebrow="PLANNER"
+      eyebrow="برنامه‌ریز"
       title="وظایف"
-      meta={`${breakdown.total} فعال`}
+      meta={`${digitsFor(script, breakdown.total)} فعال`}
       dense={dense}
       action={
         <button
@@ -347,7 +349,7 @@ export function HabitsShowcase({
         <div className="flex min-w-0 items-center gap-2.5">
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[14px] border border-[color-mix(in_srgb,var(--accent-fg)_25%,var(--border))] bg-[color-mix(in_srgb,var(--accent)_13%,transparent)] text-[var(--accent-fg)] shadow-[inset_0_1px_0_rgba(255,255,255,.06)]"><Flame className="h-[18px] w-[18px]" /></span>
           <div className="min-w-0">
-            <span className="eyebrow block leading-none">RITUALS</span>
+            <span className="eyebrow block leading-none">آیین روزانه</span>
             <h2 className="mt-1 text-[16px] font-bold tracking-tight text-[var(--text)]">ریتم عادت‌ها</h2>
           </div>
         </div>
@@ -475,12 +477,14 @@ export function AnalyticsShowcase({
   const points = series.slice(-14);
   const chartId = useId().replace(/:/g, '');
   const animate = useMotionLevel() !== 'standard';
+  const script = useNumeralScript();
+  const focusTotal = points.reduce((sum, point) => sum + point.focusMinutes, 0);
   const metrics = [
     {
-      key: 'focus', label: 'تمرکز', unit: 'دقیقه', color: 'var(--accent-fg)',
-      total: points.reduce((sum, point) => sum + point.focusMinutes, 0),
+      key: 'focus', label: 'تمرکز', unit: durationParts(script, focusTotal).unit || 'دقیقه', color: 'var(--accent-fg)',
+      total: focusTotal,
       values: points.map((point) => point.focusMinutes),
-      format: (value: number) => formatDurationShort(value),
+      format: (value: number) => durationParts(script, value).value,
     },
     {
       key: 'tasks', label: 'وظیفه', unit: 'کار', color: 'var(--accent-fg)',
@@ -505,15 +509,17 @@ export function AnalyticsShowcase({
     return { ...metric, index, line, area };
   });
   const delta = comparison.deltaPercent;
+  // Latin keeps the compact «1h 10m» (its unit is in the value); Persian names the unit.
+  const focusSpoken = durationParts(script, focusTotal);
   const trendSummary = points.length
-    ? `روند ۱۴ روز؛ مجموع تمرکز ${formatDurationShort(metrics[0].total)}، ${metrics[1].total} وظیفه و ${metrics[2].total} بار انجام عادت`
+    ? `روند ۱۴ روز؛ مجموع تمرکز ${focusSpoken.value}${focusSpoken.unit ? ` ${focusSpoken.unit}` : ''}، ${digitsFor(script, metrics[1].total)} وظیفه و ${digitsFor(script, metrics[2].total)} بار انجام عادت`
     : 'هنوز داده‌ای برای روند دو هفته ثبت نشده است';
 
   return (
     <ShowcaseCard
-      eyebrow="FOURTEEN-DAY SIGNAL"
+      eyebrow="نبض دو هفته"
       title="روند دو هفته"
-      meta={delta === null ? '۱۴ روز اخیر' : `${delta > 0 ? '+' : ''}${delta}٪ نسبت به هفتهٔ قبل`}
+      meta={delta === null ? '۱۴ روز اخیر' : `${delta > 0 ? '+' : ''}${digitsFor(script, delta)}٪ نسبت به هفتهٔ قبل`}
       dense={dense}
       action={
         <button
@@ -584,7 +590,7 @@ export function AnalyticsShowcase({
 
       <div className="mt-2.5 grid grid-cols-3 gap-2 text-center">
         {[
-          { label: 'تمرکز', value: formatDurationShort(comparison.focusMinutes) },
+          { label: 'تمرکز', value: durationParts(script, comparison.focusMinutes).value },
           { label: 'وظیفه', value: String(comparison.tasksDone) },
           { label: 'عادت', value: String(comparison.habitsDone) },
         ].map((stat) => (
@@ -612,11 +618,12 @@ export function CalendarShowcase({
   onOpen: (dateKey: string) => void;
   dense?: boolean;
 }) {
+  const script = useNumeralScript();
   return (
     <ShowcaseCard
-      eyebrow="CALENDAR"
+      eyebrow="پیش رو"
       title="پنج روز پیش‌رو"
-      meta={`${upcoming.reduce((a, d) => a + d.tasks.length, 0)} وظیفه`}
+      meta={`${digitsFor(script, upcoming.reduce((a, d) => a + d.tasks.length, 0))} وظیفه`}
       dense={dense}
     >
       <div className="grid grid-cols-5 gap-1">

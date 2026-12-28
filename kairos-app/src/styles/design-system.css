@@ -200,28 +200,10 @@ body,
    environment, and they are painted on a fixed layer behind the shell.
    --------------------------------------------------------------------------- */
 
-.kairos-ambient-bg::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: -2;
-  pointer-events: none;
-  background: var(--atmosphere, none);
-  background-repeat: no-repeat;
-  background-size: cover;
-  transition: background 600ms ease;
-}
-
-.kairos-ambient-bg::after {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  opacity: var(--atmosphere-grain, 0.02);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.9'/%3E%3C/svg%3E");
-  background-size: 140px 140px;
-}
+/* The atmosphere and its grain are painted by the shell's living backdrop
+   (living-shell.css § 1) from the tokens below. They used to be two fixed
+   pseudo-elements here, each a full-screen composited layer above the aurora
+   (R32 measurement: overlap promotion on every scroll frame). */
 
 /* Default: obsidian. The accent tints it, so personalisation reaches the room
    too — but only at 10%, never enough to fight the type. */
@@ -289,7 +271,7 @@ body,
   transition: opacity var(--section-transition);
 }
 
-/* The grain layer is a fixed 0.02 whisper (.kairos-ambient-bg::after above). It
+/* The grain layer is a fixed 0.02 whisper (.living-backdrop__grain). It
    must never be re-opacified per section: at ~0.9 it turns the whole viewport
    into television static. No rule may key on <html data-section> either: a
    style change on the root re-styles the document on every room switch (R25). */
@@ -299,24 +281,6 @@ body,
    baseline, STANDARD removes every non-essential loop so a weak device (or a
    user chasing battery) gets the same layout with a fraction of the work.
    --------------------------------------------------------------------------- */
-
-@keyframes kairos-atmosphere-drift {
-  from {
-    transform: scale(1.02) translate3d(0, 0, 0);
-  }
-  to {
-    transform: scale(1.08) translate3d(-1.5%, -1%, 0);
-  }
-}
-
-[data-motion='ultra'] .kairos-ambient-bg::before {
-  animation: kairos-atmosphere-drift 90s ease-in-out infinite alternate;
-}
-
-[data-motion='standard'] .kairos-ambient-bg::before,
-[data-motion='standard'] .kairos-ambient-bg::after {
-  animation: none;
-}
 
 [data-motion='standard'] .kairos-chart-anim,
 [data-motion='standard'] .kairos-fx {
@@ -474,8 +438,10 @@ button.rail-row:active {
 
 .luxury-glass-dock {
   background: rgba(17, 17, 20, 0.94);
-  backdrop-filter: blur(14px) saturate(120%);
-  -webkit-backdrop-filter: blur(14px) saturate(120%);
+  /* R32: 10 px reads the same through a 94 % surface and samples about half the
+     backdrop of 14 px on every scroll frame. */
+  backdrop-filter: blur(10px) saturate(118%);
+  -webkit-backdrop-filter: blur(10px) saturate(118%);
   border: 1px solid var(--border-strong);
   border-radius: var(--r-card);
   box-shadow: 0 8px 24px -16px rgba(0, 0, 0, 0.9);

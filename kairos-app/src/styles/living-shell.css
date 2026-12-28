@@ -19,32 +19,34 @@
   overflow: hidden;
   pointer-events: none;
   contain: strict;
+  /* The environment (design-system.css --atmosphere), painted once. It used to
+     be a fixed ::before of the shell; inside the backdrop it shares one layer. */
+  background: var(--atmosphere, none);
+  background-repeat: no-repeat;
+  background-size: cover;
 }
 .living-backdrop > span { position: absolute; display: block; pointer-events: none; }
 
-.living-backdrop__aurora { border-radius: 50%; will-change: transform; }
-.living-backdrop__aurora--sig {
-  top: -34vmax;
-  inset-inline-start: -18vmax;
-  width: 86vmax;
-  height: 70vmax;
-  background: radial-gradient(closest-side, color-mix(in oklab, var(--sig) 17%, transparent), color-mix(in oklab, var(--sig) 6%, transparent) 55%, transparent);
-}
-.living-backdrop__aurora--accent {
-  bottom: -30vmax;
-  inset-inline-end: -26vmax;
-  width: 78vmax;
-  height: 64vmax;
-  background: radial-gradient(closest-side, color-mix(in oklab, var(--accent) 13%, transparent), transparent 70%);
-}
-.living-backdrop__aurora--deep {
-  top: 26%;
-  inset-inline-end: -30vmax;
-  width: 64vmax;
-  height: 54vmax;
-  background: radial-gradient(closest-side, color-mix(in oklab, var(--sig-deep) 26%, transparent), transparent 72%);
+/* Grain: a 0.02 whisper from the token, painted with the atmosphere (it sits
+   below the field, so it never needs a layer of its own). */
+.living-backdrop__grain {
+  inset: 0;
+  opacity: var(--atmosphere-grain, 0.02);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.9'/%3E%3C/svg%3E");
+  background-size: 140px 140px;
 }
 
+/* The aurora field and the calm centre (lib/auroraField): one quarter-resolution
+   canvas the compositor scales up. Its own layer, so a drift frame uploads a
+   small texture instead of re-painting the atmosphere. */
+.living-backdrop__field {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  will-change: transform;
+}
 
 .living-backdrop__sweep {
   top: -20%;
@@ -67,43 +69,22 @@
   background: radial-gradient(closest-side, color-mix(in oklab, var(--sig) 30%, transparent), transparent);
 }
 
-/* Keeps the reading column calm: the edges carry colour, the centre stays dark. */
-.living-backdrop__vignette {
-  inset: 0;
-  background: radial-gradient(120% 70% at 50% 46%, color-mix(in srgb, var(--bg) 62%, transparent), transparent 78%);
-}
+/* The flourishes exist only while they play (they never loop): a still picture
+   has nothing to show, and a finished, filled animation would keep a layer. */
+.living-backdrop > .living-backdrop__sweep,
+.living-backdrop > .living-backdrop__bloom { display: none; }
 
 @media (prefers-reduced-motion: no-preference) {
-  :root:not([data-motion='standard']) .living-backdrop__aurora--sig { animation: living-drift-a 26s ease-in-out infinite alternate; }
-  :root:not([data-motion='standard']) .living-backdrop__aurora--accent { animation: living-drift-b 32s ease-in-out infinite alternate; }
-  :root:not([data-motion='standard']) .living-backdrop__aurora--deep { animation: living-drift-c 38s ease-in-out infinite alternate; }
   /* One sweep per room change (keyed in LivingBackdrop), not a loop every 13 s. */
-  :root:not([data-motion='standard']) .living-backdrop__sweep { animation: living-sweep 1.6s cubic-bezier(0.45, 0, 0.2, 1) 0.12s 1 both; }
-  :root:not([data-motion='standard']) .living-backdrop__bloom { animation: living-bloom 1.3s cubic-bezier(0.22, 1, 0.36, 1) both; }
+  :root:not([data-motion='standard']) .living-backdrop > .living-backdrop__sweep { display: block; animation: living-sweep 1.6s cubic-bezier(0.45, 0, 0.2, 1) 0.12s 1 backwards; }
+  :root:not([data-motion='standard']) .living-backdrop > .living-backdrop__bloom { display: block; animation: living-bloom 1.3s cubic-bezier(0.22, 1, 0.36, 1) 1 backwards; }
 
-  /* ULTRA (the governor's top level) adds pace and depth. */
-  :root[data-motion='ultra'] .living-backdrop__aurora--sig { animation-duration: 18s; }
-  :root[data-motion='ultra'] .living-backdrop__aurora--accent { animation-duration: 23s; }
-  :root[data-motion='ultra'] .living-backdrop__aurora--deep { animation-duration: 27s; }
-  :root[data-motion='ultra'] .living-backdrop__sweep { animation-duration: 1.9s; }
+  /* ULTRA (the governor's top level) adds pace (the field reads data-motion). */
+  :root:not([data-motion='standard'])[data-motion='ultra'] .living-backdrop > .living-backdrop__sweep { animation-duration: 1.9s; }
 }
 .living-backdrop[data-live='false'] * ,
 .living-backdrop[data-live='false'] > span { animation-play-state: paused !important; }
 
-@keyframes living-drift-a {
-  0% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
-  50% { transform: translate3d(9vmax, 5vmax, 0) rotate(14deg) scale(1.08); }
-  100% { transform: translate3d(-5vmax, 9vmax, 0) rotate(-8deg) scale(0.96); }
-}
-@keyframes living-drift-b {
-  0% { transform: translate3d(0, 0, 0) scale(1); }
-  50% { transform: translate3d(-10vmax, -6vmax, 0) scale(1.12); }
-  100% { transform: translate3d(4vmax, -11vmax, 0) scale(0.94); }
-}
-@keyframes living-drift-c {
-  0% { transform: translate3d(0, 0, 0) rotate(0deg); }
-  100% { transform: translate3d(-16vmax, 12vmax, 0) rotate(24deg); }
-}
 @keyframes living-sweep {
   0% { opacity: 0; transform: translateX(-140%) skewX(-12deg); }
   12% { opacity: 1; }
@@ -470,7 +451,6 @@
    made these changes happen on every tap).
    --------------------------------------------------------------------------- */
 :root:is([data-ambient='hold'], [data-ambient='rest']) :is(
-  .living-backdrop__aurora,
   .flagship-hero__orbit,
   .room-scene .scene-twinkle,
   .empty-state__icon,
@@ -499,7 +479,6 @@
   .vault-resurface__glow,
   .day-timeline__now
 ),
-:root:is([data-ambient='hold'], [data-ambient='rest']) .kairos-ambient-bg::before,
 :root:is([data-ambient='hold'], [data-ambient='rest']) .assistant-hero__mark::after,
 :root:is([data-ambient='hold'], [data-ambient='rest']) .empty-state__icon::before,
 :root:is([data-ambient='hold'], [data-ambient='rest']) .companion-studio--kai::before,

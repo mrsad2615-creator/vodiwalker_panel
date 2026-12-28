@@ -238,6 +238,14 @@ export interface StudyCard {
   createdAt: string;
 }
 
+/** Stored shape of the personal Home; lib/homeLayout owns its rules. */
+export interface HomeBoardPrefsShape {
+  order: Array<'timeline' | 'briefing' | 'focus' | 'tasks' | 'habits' | 'journal' | 'goals' | 'trends' | 'rooms'>;
+  hidden: Array<'timeline' | 'briefing' | 'focus' | 'tasks' | 'habits' | 'journal' | 'goals' | 'trends' | 'rooms'>;
+  hero: 'today' | 'week' | 'month';
+  top3?: { dateKey: string; ids: string[] };
+}
+
 export interface UserSettings {
   id: 'default';
   /** Personalisation — the accent the whole product is painted with. */
@@ -251,6 +259,12 @@ export interface UserSettings {
   motionAuto?: boolean;
   /** Home board layout: cinematic (default), compact grid, detailed. */
   homeMode: HomeMode;
+  /**
+   * The personal Home (R32): block order, hidden blocks, the hero's opening
+   * view and tomorrow's three picks. Absent on older rows — read it through
+   * lib/homeLayout.normalizeHomeBoard.
+   */
+  homeBoard?: HomeBoardPrefsShape;
   /** Each section derives its own hue + environment from the accent. */
   displayName: string;
   dailyFocusGoalMinutes: number;

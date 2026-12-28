@@ -2,7 +2,7 @@ import {
   approach, invert, lookAt, mat4, multiply, perspective, rayFromNdc, transform4,
   type Mat4, type Vec3,
 } from './glMath';
-import { anim, boxMesh, bufferNeedsResize, circleLines, FLOOR_FS, FLOOR_VS, GLOW_FS, GLOW_VS, LINE_FS, LINE_VS, lineMesh, layoutSize, LIT_FS, LIT_VS, presizeCanvas, quadMesh, setBufferSize, sphereMesh, torusMesh, trimBuffer, type Anim, type Mesh, type Program, compileAll } from './glKit';
+import { GL_DPR_CAP, GL_DPR_CAP_REDUCED, anim, boxMesh, bufferNeedsResize, circleLines, FLOOR_FS, FLOOR_VS, GLOW_FS, GLOW_VS, LINE_FS, LINE_VS, lineMesh, layoutSize, LIT_FS, LIT_VS, presizeCanvas, quadMesh, setBufferSize, sphereMesh, torusMesh, trimBuffer, type Anim, type Mesh, type Program, compileAll } from './glKit';
 
 /**
  * The small engine behind the in-room fields (R23: the task map and the habit
@@ -160,7 +160,7 @@ export function createFieldEngine(canvas: HTMLCanvasElement, hooks: FieldHooks, 
   let reduced = options.reducedMotion === true;
   // Sized before the context exists: the drawing buffer is allocated once, not at
   // 300×150 and again (twice, width then height) on the first resize.
-  presizeCanvas(canvas, reduced ? 1.5 : 2);
+  presizeCanvas(canvas, reduced ? GL_DPR_CAP_REDUCED : GL_DPR_CAP);
   let gl = (canvas.getContext('webgl2', attrs) ?? canvas.getContext('webgl', attrs)) as WebGLRenderingContext | null;
   if (!gl) return null;
   const webgl2 = typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext;
@@ -366,7 +366,7 @@ export function createFieldEngine(canvas: HTMLCanvasElement, hooks: FieldHooks, 
   const resize = (size?: { width: number; height: number }) => {
     const box = size ?? layoutSize(canvas);
     if (!(box.width > 0) || !(box.height > 0)) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, reduced ? 1.5 : 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, reduced ? GL_DPR_CAP_REDUCED : GL_DPR_CAP);
     width = box.width;
     height = box.height;
     const w = Math.max(1, Math.round(width * dpr));

@@ -120,6 +120,7 @@
 .cmd-legend__value { grid-column: 1 / -1; font-family: var(--font-numeric), var(--font-persian); font-size: 1rem; font-weight: 700; color: var(--text); }
 .cmd-legend__of { font-size: .75rem; font-weight: 500; color: var(--text-3); }
 
+.cmd-stage__detail[hidden] { display: none; }
 .cmd-stage__detail {
   padding: .65rem .75rem;
   border: 1px solid var(--border);

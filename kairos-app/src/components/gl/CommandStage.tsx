@@ -29,12 +29,12 @@ import { acquireRenderer, afterNextPaint, releaseRenderer } from './glKeeper';
 const RANGE_KEY = 'kairos.stage.range';
 const RANGES: StageRange[] = ['today', 'week', 'month'];
 
-function readRange(): StageRange {
+function readRange(fallback: StageRange = 'today'): StageRange {
   try {
     const value = localStorage.getItem(RANGE_KEY);
-    return value === 'today' || value === 'week' || value === 'month' ? value : 'today';
+    return value === 'today' || value === 'week' || value === 'month' ? value : fallback;
   } catch {
-    return 'today';
+    return fallback;
   }
 }
 
@@ -81,13 +81,44 @@ export interface CommandStageProps {
   level?: StageLevel;
   onOpenRoom?: (tab: NavTab) => void;
   onOpenJournal?: (dateKey: string) => void;
+  /**
+   * The view the user chose for the hero (personal Home, R32). Changing it
+   * switches the stage there and remembers it like a chip tap would.
+   */
+  defaultRange?: StageRange;
+  /**
+   * Home's first screen (R32): the legend already carries today's numbers, so
+   * the explanation lines appear only for a picked orbit or day.
+   */
+  quiet?: boolean;
 }
 
-export function CommandStage({ sources, accent, level = 'detailed', onOpenRoom, onOpenJournal }: CommandStageProps) {
+export function CommandStage({ sources, accent, level = 'detailed', onOpenRoom, onOpenJournal, defaultRange, quiet = false }: CommandStageProps) {
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const todayKey = getTodayKey();
-  const [range, setRange] = useState<StageRange>(readRange);
+  // The last chip tap is remembered; the personal Home's hero view opens the
+  // stage when nothing is remembered yet (a new device, a restored backup).
+  const [range, setRange] = useState<StageRange>(() => readRange(defaultRange));
   const [selected, setSelected] = useState<number | null>(null);
+  // Changing the hero view in «چیدمان من» switches the stage there at once,
+  // like a chip tap (adjusted during render, so no frame shows the old view).
+  const [rangeFor, setRangeFor] = useState(defaultRange);
+  if (rangeFor !== defaultRange) {
+    setRangeFor(defaultRange);
+    if (defaultRange) {
+      setRange(defaultRange);
+      setSelected(null);
+    }
+  }
+  const firstDefault = useRef(true);
+  useEffect(() => {
+    if (firstDefault.current) {
+      firstDefault.current = false;
+      return;
+    }
+    if (!defaultRange) return;
+    try { localStorage.setItem(RANGE_KEY, defaultRange); } catch { /* private mode */ }
+  }, [defaultRange]);
   const [metric, setMetric] = useState<StageMetric | null>(null);
   const [glState, setGlState] = useState<'pending' | 'webgl' | 'svg'>('pending');
   const [attached, setAttached] = useState(0);
@@ -107,6 +138,12 @@ export function CommandStage({ sources, accent, level = 'detailed', onOpenRoom, 
   }, [reduced]);
 
   const data = useMemo(() => buildStageData(range, sources, todayKey), [range, sources, todayKey]);
+  // One mote of light per thing finished today (a session counts once).
+  const counts = useMemo(() => ({
+    tasks: data.today.tasksDone,
+    habits: data.today.habitsDone,
+    focus: sources.focusSessions.filter((session) => session.dateKey === todayKey).length,
+  }), [data.today.tasksDone, data.today.habitsDone, sources.focusSessions, todayKey]);
   const hue = useMemo(() => hueOf(accent), [accent]);
   const hues = stageHues(hue);
   const palette = useMemo(() => paletteFor(hue), [hue]);
@@ -184,12 +221,13 @@ export function CommandStage({ sources, accent, level = 'detailed', onOpenRoom, 
       range,
       columns: data.days.map((day, index) => ({ ratio: day.ratio, isToday: day.dateKey === todayKey, isBest: index === data.bestIndex && data.days.length > 1 })),
       today: data.today.ratio,
+      counts,
       selected: terrain ? selected : null,
       selectedMetric: metric,
       palette,
     });
     placeTip();
-  }, [data, range, selected, metric, palette, glState, attached, terrain, todayKey, placeTip]);
+  }, [data, counts, range, selected, metric, palette, glState, attached, terrain, todayKey, placeTip]);
 
   const chooseRange = (next: StageRange) => {
     if (next === range) return;
@@ -296,6 +334,7 @@ export function CommandStage({ sources, accent, level = 'detailed', onOpenRoom, 
       data-range={range}
       data-renderer={glState}
       data-level={level}
+      data-quiet={quiet ? 'true' : undefined}
       style={{ '--m-tasks-h': hues.tasks, '--m-habits-h': hues.habits, '--m-focus-h': hues.focus } as CSSProperties}
     >
       <div className="cmd-stage__bar">
@@ -352,7 +391,9 @@ export function CommandStage({ sources, accent, level = 'detailed', onOpenRoom, 
         })}
       </div>
 
-      <div id={`${uid}-detail`} className="cmd-stage__detail" aria-live="polite">
+      {/* Quiet (Home's command center): today's numbers already sit in the legend, so the
+          card waits for a pick; the 7/30-day summary still shows. */}
+      <div id={`${uid}-detail`} className="cmd-stage__detail" aria-live="polite" hidden={quiet && !terrain && metric === null && selected === null}>
         <div className="cmd-detail__head">
           <strong>{dayLabel(focusDay.dateKey, todayKey)}</strong>
           {mood && <span className="cmd-detail__mood">حال: {mood.label}</span>}
@@ -360,7 +401,7 @@ export function CommandStage({ sources, accent, level = 'detailed', onOpenRoom, 
         </div>
         {metric ? (
           <p className="cmd-detail__line">{metricLine(focusDay, metric, data)}</p>
-        ) : level === 'compact' && (!terrain || selected === null) ? null : (
+        ) : (quiet || level === 'compact') && (!terrain || selected === null) ? null : (
           <ul className="cmd-detail__lines">
             {METRIC_ORDER.map((m) => <li key={m} data-metric={m}>{metricLine(focusDay, m, data)}</li>)}
           </ul>

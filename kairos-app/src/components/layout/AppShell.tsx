@@ -22,6 +22,7 @@ import { updateSettings } from '@/lib/db';
 import { SIGNATURE_HUES } from '@/lib/sectionSignature';
 import { LivingBackdrop } from './LivingBackdrop';
 import { installAmbient, wakeAmbient } from '@/lib/ambientRest';
+import { installLiveMotion, noteInteraction } from '@/lib/liveMotion';
 import { noteRoomScroll } from '@/lib/roomScroll';
 import { sheetHost } from '@/lib/sheetHost';
 import { installPressFeedback } from '@/lib/pressFeedback';
@@ -90,6 +91,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [draftShortcuts, setDraftShortcuts] = useState<ShortcutTab[]>(() => normalizeShortcuts(settings.navShortcuts));
   const [savingNav, setSavingNav] = useState(false);
   const [chrome, setChrome] = useState<ScrollChrome>(INITIAL_CHROME);
+  // The scroll offset the bar decided from lives in a ref: React renders only
+  // when the bar actually tucks away or comes back (R32: the state used to be a
+  // new object every 6 px, so the shell re-rendered on almost every scroll frame).
+  const chromeState = useRef<ScrollChrome>(INITIAL_CHROME);
   const moreTriggerRef = useRef<HTMLButtonElement>(null);
   const moreDialogRef = useRef<HTMLDivElement>(null);
   const mainRef = useRef<HTMLElement | null>(null);
@@ -127,6 +132,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     }
     // Revealing the bar is part of navigating, not of an effect that may land
     // after the user has already started reading.
+    chromeState.current = INITIAL_CHROME;
     setChrome(INITIAL_CHROME);
     void triggerHaptic('light', settings.hapticsEnabled);
     setActiveTab(tab);
@@ -171,6 +177,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   // Decorative loops stay still (R29, lib/ambientRest); with loops on they would
   // rest while nobody touches the phone, and a room change would count as activity.
   useEffect(() => installAmbient(), []);
+  useEffect(() => installLiveMotion(), []);
+  // A room change wakes the living visuals like any other interaction.
+  useEffect(() => { noteInteraction(); }, [activeTab]);
   // Presses answer in the same frame, before the browser decides it is a tap (lib/pressFeedback).
   useEffect(() => installPressFeedback(), []);
   useEffect(() => { wakeAmbient(); }, [activeTab]);
@@ -270,7 +279,12 @@ export function AppShell({ children }: { children: ReactNode }) {
 
     const onScroll = () => {
       noteRoomScroll(node.scrollTop);
-      setChrome((prev) => resolveScrollChrome(prev, node.scrollTop));
+      const prevChrome = chromeState.current;
+      const nextChrome = resolveScrollChrome(prevChrome, node.scrollTop);
+      if (nextChrome !== prevChrome) {
+        chromeState.current = nextChrome;
+        if (nextChrome.hidden !== prevChrome.hidden) setChrome(nextChrome);
+      }
       // Reading progress is a CSS variable on the bar: no React render per frame.
       const room = node.scrollHeight - node.clientHeight;
       const progress = room > 8 ? Math.min(1, Math.max(0, node.scrollTop / room)) : 0;

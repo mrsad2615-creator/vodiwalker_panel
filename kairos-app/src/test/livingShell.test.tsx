@@ -31,8 +31,12 @@ describe('LivingBackdrop', () => {
     expect(backdrop.textContent).toBe('');
     expect(backdrop.querySelectorAll('[tabindex], button, a, [role]')).toHaveLength(0);
     backdrop.querySelectorAll('svg').forEach((svg) => expect(svg).toHaveAttribute('focusable', 'false'));
-    // Three aurora fields; no star-dust planes (the R8 "dots" rejected in R13).
-    expect(backdrop.querySelectorAll('.living-backdrop__aurora')).toHaveLength(3);
+    // Three aurora fields drawn into one canvas (R32: one layer instead of
+    // three will-change boxes, a vignette and two fixed pseudo-elements); no
+    // star-dust planes (the R8 "dots" rejected in R13).
+    const field = backdrop.querySelector('canvas.living-backdrop__field');
+    expect(field).toHaveAttribute('data-fields', '3');
+    expect(backdrop.querySelectorAll('.living-backdrop__aurora, .living-backdrop__vignette')).toHaveLength(0);
     expect(backdrop.querySelectorAll('.living-backdrop__plane, svg, circle')).toHaveLength(0);
   });
 

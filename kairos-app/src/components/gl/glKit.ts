@@ -99,6 +99,14 @@ void main() {
   gl_FragColor = vec4(col * a, a * max(col.r, max(col.g, col.b)));
 }`;
 
+/**
+ * Pixel-ratio cap for the WebGL scenes (R32). A 6.7-inch 1080p phone reports
+ * DPR 2.75; at 2 the stage drew 2× the pixels of 1.75 for no visible gain once
+ * antialiasing smooths the edges (~23 % fewer fragments per frame).
+ */
+export const GL_DPR_CAP = 1.75;
+export const GL_DPR_CAP_REDUCED = 1.5;
+
 export interface Mesh {
   pos: WebGLBuffer;
   normal: WebGLBuffer | null;

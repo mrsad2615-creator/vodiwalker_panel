@@ -161,6 +161,9 @@ export function createStageRenderer(canvas: HTMLCanvasElement, options: StageRen
   let last = 0;
   let width = 1;
   let height = 1;
+  /** CSS px at the top of the canvas under the stage's floating bar (`--stage-lift`, set by the page's CSS):
+   *  the picture is framed in the sky below it — a lens shift, so taps and labels use the same matrices. */
+  let lift = 0;
   const view = mat4(), proj = mat4(), viewProj = mat4(), inv = mat4();
   const eye: Vec3 = [0, 2, 5];
   const target: Vec3 = [0, 0, 0];
@@ -185,7 +188,8 @@ export function createStageRenderer(canvas: HTMLCanvasElement, options: StageRen
   const fitDistance = (halfW: number, halfH: number, halfD: number) => {
     const aspect = width / Math.max(1, height);
     const hfov = 2 * Math.atan(Math.tan(FOV / 2) * aspect);
-    return Math.max((halfW + 0.3) / Math.tan(hfov / 2), (halfH + 0.25) / Math.tan(FOV / 2)) + halfD;
+    const free = 1 - lift / Math.max(1, height);
+    return Math.max((halfW + 0.3) / Math.tan(hfov / 2), (halfH + 0.25) / (Math.tan(FOV / 2) * free)) + halfD;
   };
 
   const retargetCamera = () => {
@@ -358,6 +362,7 @@ export function createStageRenderer(canvas: HTMLCanvasElement, options: StageRen
     eye[1] = target[1] + dist * Math.sin(el);
     eye[2] = target[2] + dist * Math.cos(az) * Math.cos(el);
     perspective(proj, FOV, width / Math.max(1, height), 0.1, 60);
+    proj[9] = lift / Math.max(1, height); // moves the picture down by lift / 2 px: centred in the free sky
     lookAt(view, eye, target, UP);
     multiply(viewProj, proj, view);
     invert(inv, viewProj);
@@ -464,8 +469,19 @@ export function createStageRenderer(canvas: HTMLCanvasElement, options: StageRen
     }
 
     if (o > 0.01) {
-      // Lit progress arcs.
+      // Ring tracks first: translucent and never written to depth, so each lit arc
+      // blends over its own track and the arc's soft start fades into it (drawn
+      // after the arcs, the track failed the depth test under that start: a notch).
       applyLit(dist);
+      g.depthMask(false);
+      bind(ringTrack, 3, 'lit');
+      for (const m of METRICS) {
+        const r = RING_R[m] * (0.7 + 0.3 * o);
+        litDraw(ringTrack, r, 1, r, 0, RING_Y, 0, p[m], 0.1, 0.28 * o, 10);
+      }
+      g.depthMask(true);
+
+      // Lit progress arcs.
       bind(ringArc, 3, 'lit');
       for (const m of METRICS) {
         const r = RING_R[m] * (0.7 + 0.3 * o);
@@ -494,16 +510,8 @@ export function createStageRenderer(canvas: HTMLCanvasElement, options: StageRen
       }
     }
 
-    // Translucent layers: ring tracks and goal slabs.
+    // Translucent layers: goal slabs.
     g.depthMask(false);
-    if (o > 0.01) {
-      applyLit(dist);
-      bind(ringTrack, 3, 'lit');
-      for (const m of METRICS) {
-        const r = RING_R[m] * (0.7 + 0.3 * o);
-        litDraw(ringTrack, r, 1, r, 0, RING_Y, 0, p[m], 0.1, 0.28 * o, 10);
-      }
-    }
     if (t > 0.01 && layout.n > 0) {
       applyLit(dist);
       bind(box, 3, 'lit');
@@ -591,6 +599,8 @@ export function createStageRenderer(canvas: HTMLCanvasElement, options: StageRen
     const dpr = Math.min(window.devicePixelRatio || 1, reduced ? GL_DPR_CAP_REDUCED : GL_DPR_CAP);
     width = box.width;
     height = box.height;
+    const reserved = parseFloat(getComputedStyle(canvas).getPropertyValue('--stage-lift'));
+    lift = Number.isFinite(reserved) && reserved > 0 ? Math.min(reserved, height * 0.35) : 0;
     const w = Math.max(1, Math.round(width * dpr));
     const h = Math.max(1, Math.round(height * dpr));
     retargetCamera();

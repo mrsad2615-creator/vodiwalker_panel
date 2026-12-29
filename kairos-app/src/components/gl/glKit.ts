@@ -33,6 +33,9 @@ uniform vec3 uCamPos; uniform vec3 uLight; uniform float uTopGlow; uniform float
 uniform float uFogNear; uniform float uFogFar;
 void main() {
   if (vAngle > uClip) discard;
+  // A partial arc starts as a soft tail instead of a cut tube (at most half its
+  // length); a full ring or a track (clip >= 2pi) stays whole.
+  float tail = mix(smoothstep(0.0, min(0.16, uClip * 0.5), vAngle), 1.0, step(6.28, uClip));
   vec3 n = normalize(vNormal);
   vec3 v = normalize(uCamPos - vWorld);
   vec3 l = normalize(uLight);
@@ -47,7 +50,8 @@ void main() {
   float fog = smoothstep(uFogNear, uFogFar, length(uCamPos - vWorld));
   col *= 1.0 - fog * 0.55;
   col = min(pow(max(col, vec3(0.0)), vec3(1.0 / 2.2)), vec3(1.0));
-  gl_FragColor = vec4(col * uAlpha, uAlpha);
+  float a = uAlpha * tail;
+  gl_FragColor = vec4(col * a, a);
 }`;
 
 export const FLOOR_VS = `

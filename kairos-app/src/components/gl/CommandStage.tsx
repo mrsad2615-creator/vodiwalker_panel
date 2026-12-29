@@ -214,6 +214,12 @@ export function CommandStage({ sources, accent, level = 'detailed', onOpenRoom, 
     rendererRef.current?.setVisible(live);
   }, [live, glState, attached]);
 
+  // The level decides whether the bar floats over the sky (--stage-lift); the
+  // box may keep its size across a level change, so the renderer re-reads it here.
+  useEffect(() => {
+    if (glState === 'webgl') rendererRef.current?.resize();
+  }, [level, glState, attached]);
+
   useEffect(() => {
     const renderer = rendererRef.current;
     if (!renderer || glState !== 'webgl') return;

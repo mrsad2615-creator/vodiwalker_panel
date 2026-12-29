@@ -1,12 +1,34 @@
 /* ==========================================================================
-   «فرمانگاه امروز» — Home's command center (R32)
+   «فرمانگاه امروز» — Home's command center (R32, R33)
 
-   One page, many shapes: a command line that reads a sentence, a card that
-   argues for one next step, a clock-shaped day, a morning/evening briefing,
-   goals as rings. Everything is static paint — no backdrop blur, no infinite
-   loop, no layer promotion — so the orbit above keeps the frame budget.
-   Controls take the user's accent; only decoration takes the room signature.
+   One page, one material, many bodies. Every block wears the same lit slab
+   (.hc-block, rendered by HomeBlock): one radius, one padding, one head
+   grammar (glyph · eyebrow · title · aside). Each block takes a domain tone —
+   the hue of its orbit in the stage above (tasks, habits, focus), the accent
+   («calm») or the danger tone — so the 2D blocks and the 3D orbit speak one
+   colour code. The hero's light follows the stage sky's time of day.
+
+   Everything here is static paint: no backdrop blur, no filter, no infinite
+   loop, no layer promotion — so the orbit keeps the frame budget. Controls
+   (fills, borders, focus rings) stay on the user's accent; tones paint data,
+   glyphs and eyebrows.
    ========================================================================== */
+
+.home-command {
+  /* The orbit hues (set inline from the accent, as in the stage). */
+  --m-tasks: oklch(0.78 0.13 var(--m-tasks-h, 292));
+  --m-habits: oklch(0.8 0.12 var(--m-habits-h, 72));
+  --m-focus: oklch(0.78 0.12 var(--m-focus-h, 162));
+  --hc-r: 20px;
+  --hc-line: color-mix(in oklab, var(--text) 8%, transparent);
+  --hc-well: color-mix(in oklab, var(--bg) 42%, var(--surface-1));
+  --tone: var(--accent-fg);
+}
+.home-command [data-tone='calm'] { --tone: var(--accent-fg); }
+.home-command [data-tone='tasks'] { --tone: var(--m-tasks); }
+.home-command [data-tone='habits'] { --tone: var(--m-habits); }
+.home-command [data-tone='focus'] { --tone: var(--m-focus); }
+.home-command [data-tone='alert'] { --tone: var(--danger-fg); }
 
 /* Persian eyebrows read as words: tracking and capitals would break the joins. */
 .home-command .eyebrow:not(.flagship-hero__eyebrow) {
@@ -17,47 +39,147 @@
   text-transform: none;
 }
 
-.hc-eyebrow {
-  display: block;
-  color: var(--accent-fg);
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 1.3;
-}
-
 .hc-progress { display: inline-flex; align-items: baseline; gap: .35rem; }
 .hc-progress b { color: var(--text); font-weight: 800; }
 .hc-meta { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .15rem .5rem; }
 .hc-sep { width: 4px; height: 4px; border-radius: 50%; background: color-mix(in oklab, var(--text-3) 70%, transparent); }
 .hc-meta__clock { font-variant-numeric: tabular-nums; color: var(--text); font-weight: 600; }
 
-/* ── Shared block shell ─────────────────────────────────────────────────── */
+/* ── Hero: the day's sky, the orbit as the emblem ───────────────────────── */
+/* The hero takes the stage sky's colour as its key light (dawn warm, noon
+   neutral, night indigo). The planet emblem is not repeated above a living
+   orbit, which frees the greeting to sit on one line. */
+.flagship-hero.hc-hero {
+  background:
+    radial-gradient(120% 62% at 50% -14%, color-mix(in oklab, var(--hc-sky, var(--accent)) 30%, transparent), transparent 64%),
+    radial-gradient(90% 70% at 100% 0%, color-mix(in oklab, var(--accent) 16%, transparent), transparent 60%),
+    linear-gradient(172deg, var(--surface-2), var(--surface-1) 52%, color-mix(in srgb, var(--surface-1) 55%, var(--bg)));
+}
+.flagship-hero.hc-hero > .flagship-hero__top > .flagship-hero__emblem { display: none; }
+.flagship-hero.hc-hero .flagship-hero__title { font-size: clamp(1.22rem, 5.3vw, 1.6rem); line-height: 1.4; }
+.flagship-hero.hc-hero .flagship-hero__meta { margin-top: .35rem; }
+
+/* Cinematic: the stage's title and ranges float in its sky instead of taking a
+   row. They reserve --stage-lift at the top, and the renderer frames the orbit
+   in the sky below it (the SVG picture is moved down the same way), so nothing
+   crowds the chips and no empty band is left under the orbit. The shorter
+   compact and detailed stages keep the bar in its own row. */
+.hc-hero .cmd-stage[data-level='cinematic'] .cmd-stage__bar {
+  position: absolute; z-index: 2;
+  top: .45rem; inset-inline: .5rem;
+  pointer-events: none;
+}
+.hc-hero .cmd-stage[data-level='cinematic'] .cmd-stage__bar > * { pointer-events: auto; }
+.hc-hero .cmd-stage__title { padding-inline-start: .35rem; color: var(--text-2); font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+.hc-hero .cmd-chip { white-space: nowrap; }
+.hc-hero .cmd-stage__ranges { background: color-mix(in srgb, var(--surface-1) 78%, transparent); }
+/* No box inside the hero: the orbit sits in a pool of its own light. */
+.hc-hero .cmd-stage__viewport {
+  background:
+    radial-gradient(64% 54% at 50% 60%, color-mix(in oklab, var(--m-tasks) 13%, transparent), transparent 74%),
+    radial-gradient(90% 60% at 50% 100%, color-mix(in oklab, var(--hc-sky, var(--accent)) 10%, transparent), transparent 70%);
+  box-shadow: none;
+}
+.hc-hero .cmd-stage { margin-top: .7rem; gap: .5rem; }
+/* Only as tall as the floating bar plus the orbit at rest: on a phone the orbit
+   keeps (about) the width-fitted size it had in the taller stage. */
+.hc-hero .cmd-stage[data-level='cinematic'] .cmd-stage__viewport { --stage-lift: 52px; height: clamp(240px, 64vw, 380px); }
+.hc-hero .cmd-stage[data-level='cinematic'] .cmd-fallback { top: var(--stage-lift); height: calc(100% - var(--stage-lift)); }
+.hc-hero .cmd-legend {
+  min-height: 48px; padding: .3rem .6rem;
+  background: color-mix(in srgb, var(--surface-1) 64%, transparent);
+  border-color: var(--hc-line);
+}
+.hc-hero .cmd-legend__value { font-size: 15px; }
+@media (min-width: 720px) {
+  .hc-hero .cmd-stage[data-level='cinematic'] .cmd-stage__viewport { height: 400px; }
+}
+
+/* ── The one block shell ─────────────────────────────────────────────────── */
 .hc-stack { display: grid; gap: .75rem; }
+.hc-stack, .hc-brief__lines, .hc-brief__top3, .hc-brief__left, .hc-brief__picks, .hc-plan__list, .hc-goals__list,
+.hc-sheet__list, .hc-trends__rows, .hc-matrix__rows, .hc-focus__now { grid-template-columns: minmax(0, 1fr); }
 
 .hc-block {
   position: relative;
   isolation: isolate;
   overflow: hidden;
   padding: 1rem;
-  border: 1px solid var(--border);
-  border-radius: 22px;
+  border: 1px solid color-mix(in oklab, var(--text) 7%, var(--border));
+  border-radius: var(--hc-r);
   background:
-    radial-gradient(120% 70% at 100% 0%, color-mix(in oklab, var(--sig) 9%, transparent), transparent 60%),
-    linear-gradient(160deg, color-mix(in oklab, var(--surface-2) 70%, var(--surface-1)), var(--surface-1) 70%);
-  box-shadow: inset 0 1px 0 color-mix(in oklab, var(--text) 6%, transparent);
+    radial-gradient(130% 80% at 100% 0%, color-mix(in oklab, var(--tone) 8%, transparent), transparent 56%),
+    linear-gradient(180deg, color-mix(in oklab, var(--surface-2) 84%, var(--surface-1)), var(--surface-1) 72%);
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklab, var(--text) 7%, transparent),
+    0 22px 40px -32px color-mix(in srgb, var(--bg) 92%, transparent);
+}
+/* Top light seam in the block's tone: where the slab catches the light. */
+.hc-block::before {
+  content: '';
+  position: absolute; z-index: -1;
+  inset: 0 14% auto;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--tone) 52%, transparent), transparent);
 }
 
-.hc-head { display: flex; align-items: flex-start; justify-content: space-between; gap: .75rem; }
-.hc-title { margin: .2rem 0 0; color: var(--text); font-size: 16px; font-weight: 800; line-height: 1.5; }
-.hc-head__action { flex: none; display: flex; align-items: center; }
+.hc-head { display: flex; align-items: center; gap: .7rem; }
+.hc-head__text { flex: 1 1 auto; min-width: 0; }
+.hc-eyebrow { display: block; color: var(--tone); font-size: 12px; font-weight: 700; line-height: 1.45; }
+.hc-title { margin: .05rem 0 0; color: var(--text); font-size: 16px; font-weight: 800; line-height: 1.5; overflow-wrap: anywhere; }
+.hc-head__action { flex: none; display: flex; align-items: center; gap: .15rem; margin-inline-start: auto; }
+.hc-head__meta { padding-inline: .35rem; color: var(--text-3); font-size: 12px; font-weight: 600; white-space: nowrap; }
+
+/* The glyph: a duotone icon in a lit tile of the block's tone. */
+.hc-glyph {
+  flex: none;
+  display: grid; place-items: center;
+  width: 40px; height: 40px;
+  border-radius: 13px;
+  color: var(--tone);
+  background:
+    radial-gradient(120% 110% at 28% 0%, color-mix(in oklab, var(--tone) 30%, transparent), transparent 72%),
+    color-mix(in oklab, var(--tone) 9%, var(--surface-2));
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklab, var(--text) 12%, transparent),
+    inset 0 0 0 1px color-mix(in oklab, var(--tone) 22%, transparent),
+    0 8px 18px -10px color-mix(in oklab, var(--tone) 70%, transparent);
+}
+.hc-glyph--lg { width: 48px; height: 48px; border-radius: 15px; }
+.hc-glyph--sm { width: 32px; height: 32px; border-radius: 10px; }
+
+/* An inset well: charts, lists and figures sit in it, a step below the slab. */
+.hc-sub {
+  margin-top: .85rem;
+  padding: .8rem;
+  border: 1px solid var(--hc-line);
+  border-radius: 16px;
+  background: var(--hc-well);
+}
+.hc-sub__head { display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
+.hc-sub__label { display: block; color: var(--text-3); font-size: 12px; font-weight: 700; line-height: 1.5; }
+.hc-sub__title { margin: .05rem 0 0; color: var(--text); font-size: 14px; font-weight: 800; line-height: 1.5; }
+
+.hc-hint { margin: .55rem 0 0; color: var(--text-3); font-size: 12px; line-height: 1.8; }
 
 .hc-link {
-  display: inline-flex; align-items: center; gap: .35rem;
-  min-height: 44px; padding: 0 .6rem;
+  display: inline-flex; align-items: center; justify-content: center; gap: .35rem;
+  min-width: 44px; min-height: 44px; padding: 0 .6rem;
   border-radius: 12px;
   color: var(--accent-fg); font-size: 12.5px; font-weight: 700;
 }
 .hc-link:hover { background: color-mix(in oklab, var(--accent) 12%, transparent); }
+.hc-link--quiet { color: var(--text-2); }
+.hc-link--flush { margin-top: .35rem; padding-inline: 0; }
+
+.hc-icon-btn {
+  flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 13px;
+  color: var(--text-2);
+}
+.hc-icon-btn:hover:not(:disabled) { background: color-mix(in oklab, var(--text) 7%, transparent); color: var(--text); }
+.hc-icon-btn:disabled { opacity: .3; }
+.hc-icon-btn--ring { color: var(--accent-fg); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent-fg) 28%, var(--border)); }
 
 .hc-empty {
   display: flex; align-items: center; gap: .6rem;
@@ -91,17 +213,24 @@
 .hc-btn--primary:hover { background: linear-gradient(135deg, color-mix(in oklab, var(--accent) 82%, var(--text)), var(--accent)); }
 .hc-btn--small { min-height: 44px; padding: 0 .75rem; font-size: 12.5px; border-radius: 12px; }
 .hc-btn--wide { width: 100%; margin-top: .65rem; }
-.hc-btn:focus-visible, .hc-link:focus-visible, .hc-icon-btn:focus-visible, .hc-switch:focus-visible,
-.hc-kind:focus-visible, .hc-pick:focus-visible, .hc-board__chip:focus-visible, .hc-board__custom:focus-visible,
-.hc-next__other:focus-visible, .hc-next__link:focus-visible, .hc-tl__check:focus-visible, .hc-tl__title:focus-visible,
-.hc-tl__untimed:focus-visible, .hc-goal__open:focus-visible, .hc-goal__plus:focus-visible, .hc-overdue:focus-visible,
-.hc-brief__task:focus-visible, .hc-capture__send:focus-visible, .hc-empty--action:focus-visible {
+
+/* One focus ring for every Home control: the accent, outside the control. */
+.home-command :is(button, summary, [tabindex]):focus-visible {
   outline: 2px solid var(--accent-fg);
   outline-offset: 2px;
 }
+/* Full-bleed rows inside a clipped slab keep the ring inside. */
+.home-command .hs-status > .hs-status__summary:focus-visible { outline-offset: -3px; }
+
+/* A tap answers at once: small presses on the tiles and rows that navigate. */
+.hc-days__day, .hc-mood, .hs-tile, .hc-door, .hc-alert, .hc-journal__entry, .hc-next__other {
+  transition: transform 120ms ease-out, border-color 160ms ease-out, background-color 160ms ease-out;
+}
+.hc-days__day:active, .hc-mood:active, .home-command .hs-tile:active, .hc-door:active, .hc-alert:active,
+.hc-journal__entry:active, .hc-next__other:active { transform: scale(.97); }
 
 /* ── Quick capture: a command line ──────────────────────────────────────── */
-.hc-capture { margin-top: .9rem; }
+.hc-capture { margin-top: .75rem; }
 .hc-capture__field {
   position: relative;
   display: flex; align-items: center; gap: .5rem;
@@ -177,71 +306,70 @@ form.hc-capture .hc-capture__field input.hc-capture__input:is(:focus, :focus-vis
 .hc-chip[data-role='priority'] { background: color-mix(in oklab, var(--danger) 16%, transparent); color: var(--danger-fg); }
 .hc-chip[data-role='nodate'] { background: color-mix(in oklab, var(--text) 7%, transparent); color: var(--text-2); }
 
-/* ── Next step: one argued action ───────────────────────────────────────── */
+/* ── Next step: one argued action, raised above the hero ───────────────── */
 .hc-next {
-  position: relative; isolation: isolate; overflow: hidden;
-  margin-top: .9rem; padding: 1rem;
-  border: 1px solid color-mix(in oklab, var(--accent-fg) 26%, var(--border));
-  border-radius: 22px;
+  margin-top: .7rem;
+  padding: .95rem;
+  border-color: color-mix(in oklab, var(--tone) 26%, var(--border));
   background:
-    linear-gradient(135deg, color-mix(in oklab, var(--accent) 16%, var(--surface-2)), var(--surface-1) 62%);
-  box-shadow: 0 14px 34px color-mix(in oklab, var(--accent) 12%, transparent), inset 0 1px 0 color-mix(in oklab, var(--text) 8%, transparent);
-}
-.hc-next__glow {
-  position: absolute; inset-inline-end: -30%; top: -60%; z-index: -1;
-  width: 80%; aspect-ratio: 1; border-radius: 50%;
-  background: radial-gradient(circle, color-mix(in oklab, var(--sig) 26%, transparent), transparent 68%);
+    radial-gradient(120% 100% at 100% 0%, color-mix(in oklab, var(--tone) 15%, transparent), transparent 62%),
+    linear-gradient(180deg, color-mix(in oklab, var(--surface-2) 90%, var(--text)), var(--surface-2) 46%, color-mix(in oklab, var(--surface-2) 70%, var(--surface-1)));
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklab, var(--text) 11%, transparent),
+    0 16px 32px -20px color-mix(in oklab, var(--tone) 42%, transparent);
 }
 .hc-next__row { display: flex; align-items: flex-start; gap: .8rem; }
-.hc-next__icon {
-  flex: none; display: grid; place-items: center;
-  width: 44px; height: 44px; border-radius: 15px;
-  background: color-mix(in oklab, var(--accent) 22%, var(--surface-2));
-  color: var(--accent-fg);
-  box-shadow: inset 0 1px 0 color-mix(in oklab, var(--text) 10%, transparent);
-}
-.hc-next__title { margin: .2rem 0 0; color: var(--text); font-size: 18px; font-weight: 800; line-height: 1.55; overflow-wrap: anywhere; }
+.hc-next__title { margin: .1rem 0 0; color: var(--text); font-size: 17px; font-weight: 800; line-height: 1.55; overflow-wrap: anywhere; }
 .hc-next__link { min-height: 44px; text-align: start; color: inherit; font: inherit; }
 .hc-next__link:hover { color: var(--accent-fg); }
-.hc-next__reasons { display: flex; flex-wrap: wrap; gap: .3rem; margin: .45rem 0 0; padding: 0; list-style: none; }
+.hc-next__reasons { display: flex; flex-wrap: wrap; gap: .3rem; margin: .35rem 0 0; padding: 0; list-style: none; }
 .hc-next__reasons li {
-  padding: .15rem .55rem; border-radius: 999px;
+  padding: .1rem .55rem; border-radius: 999px;
   background: color-mix(in oklab, var(--text) 7%, transparent);
   color: var(--text-2); font-size: 12px; font-weight: 600; line-height: 1.7;
 }
-.hc-next__reasons li:first-child { background: color-mix(in oklab, var(--accent) 18%, transparent); color: var(--accent-fg); }
-.hc-next__actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .85rem; }
+.hc-next__reasons li:first-child { background: color-mix(in oklab, var(--tone) 16%, transparent); color: var(--text); }
+.hc-next__actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .8rem; }
 .hc-next__actions .hc-btn { flex: 1 1 8.5rem; }
-.hc-next__others { margin-top: .8rem; padding-top: .55rem; border-top: 1px solid color-mix(in oklab, var(--text) 8%, transparent); }
-.hc-next__others-label { display: block; color: var(--text-3); font-size: 12px; font-weight: 600; }
-.hc-next__other {
-  display: flex; align-items: center; gap: .55rem; width: 100%;
-  min-height: 44px; padding: 0 .25rem;
-  color: var(--text); font-size: 13px; font-weight: 600; text-align: start;
-  border-radius: 12px;
+.hc-next__others {
+  display: flex; flex-wrap: wrap; align-items: stretch; gap: .4rem;
+  margin-top: .8rem; padding-top: .65rem;
+  border-top: 1px solid var(--hc-line);
 }
-.hc-next__other:hover { background: color-mix(in oklab, var(--text) 5%, transparent); }
-.hc-next__other svg { color: var(--accent-fg); }
-.hc-next__other-why { flex: none; max-width: 42%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-3); font-size: 12px; }
+.hc-next__others-label { flex-basis: 100%; color: var(--text-3); font-size: 12px; font-weight: 600; }
+.hc-next__other {
+  flex: 1 1 0; min-width: 0;
+  display: flex; align-items: center; gap: .5rem;
+  min-height: 52px; padding: .35rem .65rem;
+  border: 1px solid var(--hc-line);
+  border-radius: 13px;
+  background: color-mix(in oklab, var(--surface-1) 72%, transparent);
+  color: var(--text-2); font-size: 12.5px; font-weight: 700; text-align: start;
+}
+.hc-next__other:hover { color: var(--text); border-color: color-mix(in oklab, var(--accent-fg) 32%, transparent); }
+.hc-next__other svg { color: var(--tone); }
+.hc-next__other-title { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-size: 12.5px; font-weight: 700; line-height: 1.6; }
+.hc-next__other-why { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-3); font-size: 12px; font-weight: 600; line-height: 1.5; }
 
 /* ── Board level + personal layout ──────────────────────────────────────── */
 .hc-board {
   display: flex; align-items: center; gap: .3rem;
   padding: .25rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--hc-line);
   border-radius: 18px;
-  background: color-mix(in oklab, var(--surface-1) 85%, transparent);
+  background: color-mix(in oklab, var(--surface-1) 80%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in oklab, var(--text) 5%, transparent);
 }
 .hc-board__chip {
-  flex: 1 1 0; min-height: 44px; padding: 0 .5rem;
+  flex: 1 1 0; min-width: 44px; min-height: 44px; padding: 0 .5rem;
   border-radius: 14px;
   color: var(--text-2); font-size: 13px; font-weight: 700;
   transition: background-color 160ms ease-out, color 160ms ease-out;
 }
 .hc-board__chip[aria-pressed='true'] {
-  background: color-mix(in oklab, var(--accent) 26%, var(--surface-2));
+  background: linear-gradient(180deg, color-mix(in oklab, var(--accent) 30%, var(--surface-2)), color-mix(in oklab, var(--accent) 20%, var(--surface-2)));
   color: var(--text);
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent-fg) 36%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent-fg) 36%, transparent), inset 0 1px 0 color-mix(in oklab, var(--text) 10%, transparent);
 }
 .hc-board__custom {
   flex: none; display: inline-flex; align-items: center; gap: .35rem;
@@ -256,24 +384,28 @@ form.hc-capture .hc-capture__field input.hc-capture__input:is(:focus, :focus-vis
 .hc-tl::before {
   content: ''; position: absolute; top: .6rem; bottom: .6rem;
   inset-inline-start: calc(3.4rem + .55rem + 13px); width: 2px; border-radius: 2px;
-  background: linear-gradient(180deg, color-mix(in oklab, var(--sig) 50%, transparent), color-mix(in oklab, var(--text) 10%, transparent));
+  background: linear-gradient(180deg, color-mix(in oklab, var(--accent-fg) 44%, transparent), color-mix(in oklab, var(--text) 9%, transparent));
 }
 .hc-tl__item, .hc-tl__now {
   position: relative;
   display: grid; grid-template-columns: 3.4rem 28px minmax(0, 1fr) auto; align-items: center; gap: .55rem;
   min-height: 52px;
 }
+.hc-tl__item[data-kind='task'] { --tone: var(--m-tasks); }
+.hc-tl__item[data-kind='habit'] { --tone: var(--m-habits); }
+.hc-tl__item[data-kind='focus'] { --tone: var(--m-focus); }
 .hc-tl__clock { color: var(--text-2); font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; text-align: end; }
 .hc-tl__dot {
   position: relative; z-index: 1;
   display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
-  background: var(--surface-2);
-  border: 1px solid color-mix(in oklab, var(--accent-fg) 30%, var(--border));
-  color: var(--accent-fg);
+  background: color-mix(in oklab, var(--tone) 10%, var(--surface-2));
+  border: 1px solid color-mix(in oklab, var(--tone) 42%, var(--border));
+  color: var(--tone);
 }
-.hc-tl__item[data-kind='habit'] .hc-tl__dot { border-color: color-mix(in oklab, var(--warn) 40%, var(--border)); }
-.hc-tl__item[data-kind='focus'] .hc-tl__dot { background: color-mix(in oklab, var(--accent) 30%, var(--surface-2)); }
-.hc-tl__item[data-done='true'] .hc-tl__dot { background: var(--accent); border-color: transparent; color: var(--accent-on); }
+.hc-tl__item[data-done='true'] .hc-tl__dot {
+  background: var(--tone); border-color: transparent; color: var(--bg);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--tone) 18%, transparent);
+}
 .hc-tl__card { min-width: 0; display: flex; flex-direction: column; }
 .hc-tl__title {
   min-height: 24px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -285,14 +417,7 @@ button.hc-tl__title { min-height: 44px; }
 .hc-tl__item[data-kind='focus'][data-done='true'] .hc-tl__title { color: var(--text-2); text-decoration: none; }
 .hc-tl__detail { margin-top: -.3rem; color: var(--text-3); font-size: 12px; }
 .hc-tl__item[data-past='true']:not([data-done='true']) .hc-tl__clock { color: var(--text-3); }
-.hc-tl__check {
-  display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px;
-  color: transparent;
-  box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--text) 22%, transparent);
-  transition: background-color 160ms ease-out, color 160ms ease-out;
-}
-.hc-tl__check:hover { box-shadow: inset 0 0 0 1.5px var(--accent-fg); color: color-mix(in oklab, var(--accent-fg) 50%, transparent); }
-.hc-tl__check[aria-pressed='true'] { background: var(--accent); color: var(--accent-on); box-shadow: none; }
+.hc-tl__check { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; }
 .hc-tl__now { min-height: 36px; }
 .hc-tl__now .hc-tl__clock { color: var(--accent-fg); }
 .hc-tl__now-line {
@@ -313,18 +438,401 @@ button.hc-tl__title { min-height: 44px; }
   flex: none; display: grid; place-items: center; min-width: 32px; height: 32px; border-radius: 10px;
   background: color-mix(in oklab, var(--accent) 28%, var(--surface-2)); color: var(--text); font-weight: 800;
 }
-.hc-timeline > .home-plan-card, .hc-timeline > section { margin-top: .75rem; }
 
-/* ── Briefing: morning light, evening review ────────────────────────────── */
-.hc-brief[data-phase='morning'] { background: radial-gradient(120% 80% at 100% 0%, oklch(0.78 0.11 70 / .16), transparent 62%), linear-gradient(160deg, var(--surface-2), var(--surface-1) 70%); }
-.hc-brief[data-phase='midday'] { background: radial-gradient(120% 80% at 100% 0%, oklch(0.8 0.08 210 / .14), transparent 62%), linear-gradient(160deg, var(--surface-2), var(--surface-1) 70%); }
-.hc-brief[data-phase='evening'] { background: radial-gradient(120% 80% at 100% 0%, oklch(0.7 0.12 330 / .16), transparent 62%), linear-gradient(160deg, var(--surface-2), var(--surface-1) 70%); }
-.hc-brief[data-phase='night'] { background: radial-gradient(120% 80% at 100% 0%, oklch(0.62 0.11 275 / .2), transparent 62%), linear-gradient(160deg, var(--surface-2), var(--surface-1) 70%); }
-.hc-brief__icon {
-  display: grid; place-items: center; width: 44px; height: 44px; border-radius: 15px;
-  background: color-mix(in oklab, var(--text) 7%, transparent); color: var(--text);
+/* Inside the timeline: the day's capacity plan and the undo list are wells. */
+.hc-plan__cap { display: flex; align-items: flex-end; justify-content: space-between; gap: .75rem; margin-top: .55rem; }
+.hc-plan__note { flex: 1 1 auto; margin: 0; color: var(--text-2); font-size: 12px; line-height: 1.8; }
+.hc-plan__figure { flex: none; display: flex; align-items: baseline; gap: .35rem; margin: 0; color: var(--text-3); font-size: 12px; white-space: nowrap; }
+.hc-plan__value { color: var(--text); font-size: 28px; font-weight: 700; line-height: 1; }
+.hc-plan .hc-meter { margin-top: .55rem; }
+.hc-plan__list { display: grid; gap: .35rem; margin: .7rem 0 0; padding: 0; list-style: none; }
+.hc-plan__list li {
+  display: flex; align-items: center; gap: .6rem;
+  min-height: 52px; padding: .4rem .55rem;
+  border-radius: 12px;
+  background: color-mix(in oklab, var(--surface-2) 62%, transparent);
 }
-.hc-brief__lines { display: grid; gap: .35rem; margin: .7rem 0 0; padding: 0; list-style: none; }
+.hc-plan__rank {
+  flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 9px;
+  background: color-mix(in oklab, var(--accent) 22%, var(--surface-2)); color: var(--text); font-size: 12px; font-weight: 800;
+}
+.hc-plan__title { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-size: 13px; font-weight: 700; }
+.hc-plan__reason {
+  display: -webkit-box; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  color: var(--text-3); font-size: 12px; line-height: 1.65;
+}
+.hc-plan__min { flex: none; color: var(--text-2); font-size: 12px; white-space: nowrap; }
+.hc-plan__overflow {
+  display: flex; align-items: center; gap: .6rem;
+  margin-top: .6rem; padding: .5rem .6rem;
+  border-radius: 12px;
+  border: 1px solid color-mix(in oklab, var(--warn) 30%, transparent);
+  background: color-mix(in oklab, var(--warn) 8%, transparent);
+  color: var(--warn);
+}
+.hc-recent__list { margin: .4rem 0 0; padding: 0; list-style: none; }
+.hc-recent__list li {
+  display: flex; align-items: center; gap: .6rem;
+  min-height: 52px;
+  border-top: 1px solid var(--hc-line);
+  color: var(--text); font-size: 13px;
+}
+
+/* ── Meter: one progress bar for Home (RTL: it grows from the right) ───── */
+.hc-meter {
+  position: relative;
+  height: 8px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: color-mix(in oklab, var(--text) 8%, transparent);
+}
+.hc-meter__fill {
+  position: absolute; inset-block: 0; inset-inline-start: 0;
+  border-radius: inherit;
+  background: linear-gradient(270deg, color-mix(in oklab, var(--tone) 62%, var(--surface-2)), var(--tone));
+  box-shadow: 0 0 12px color-mix(in oklab, var(--tone) 45%, transparent);
+}
+[dir='ltr'] .hc-meter__fill { background: linear-gradient(90deg, color-mix(in oklab, var(--tone) 62%, var(--surface-2)), var(--tone)); }
+
+/* ── Readout: three figures in wells ────────────────────────────────────── */
+.hc-readout { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .45rem; margin: .85rem 0 0; }
+.hc-readout > div {
+  min-width: 0;
+  padding: .55rem .65rem;
+  border: 1px solid var(--hc-line);
+  border-radius: 14px;
+  background: var(--hc-well);
+}
+.hc-readout dt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-3); font-size: 12px; font-weight: 600; }
+.hc-readout dd { margin: .15rem 0 0; color: var(--text); font-size: 24px; font-weight: 700; line-height: 1.15; }
+.hc-readout dd small { color: var(--text-3); font-size: 12px; font-weight: 600; }
+.hc-habits .hc-readout > div:first-child dd { color: var(--tone); }
+
+/* ── Focus: today's minutes against the goal, the week behind them ─────── */
+.hc-focus__now { display: grid; gap: .55rem; margin-top: .85rem; }
+.hc-focus__total { display: flex; align-items: baseline; gap: .55rem; }
+.hc-focus__value { color: var(--text); font-size: 44px; font-weight: 700; line-height: 1; letter-spacing: -.01em; }
+.hc-focus__unit { color: var(--text-2); font-size: 12.5px; font-weight: 600; }
+.hc-focus__note { display: flex; align-items: baseline; gap: .5rem; margin: 0; color: var(--text-2); font-size: 12.5px; }
+.hc-focus__pct { color: var(--tone); font-size: 15px; font-weight: 800; }
+
+.hc-week__pick { display: inline-flex; align-items: baseline; gap: .35rem; color: var(--text-3); font-size: 12px; font-weight: 600; }
+.hc-week__pick-value { color: var(--text); font-size: 18px; font-weight: 700; }
+/* Plot: 16px for the goal label above, the day letters (22px) below. Each day's
+   button is a whole column (no gaps, reaching into the well's padding), so a
+   day is a 44px-wide target from a 390px screen up; the tracks keep their
+   spacing through their own margins. */
+.hc-week__plot {
+  position: relative;
+  display: grid; grid-template-columns: repeat(7, minmax(0, 1fr));
+  height: 136px; margin: .55rem -.7rem 0; padding-top: 16px;
+}
+.hc-week__goal {
+  position: absolute; inset-inline: .15rem;
+  bottom: calc(22px + (100% - 38px) * var(--goal-at, 0));
+  border-top: 1px dashed color-mix(in oklab, var(--tone) 46%, transparent);
+  pointer-events: none;
+}
+.hc-week__goal > span {
+  position: absolute; inset-inline-end: 0; bottom: 2px;
+  color: color-mix(in oklab, var(--tone) 80%, var(--text)); font-size: 12px; font-weight: 700; line-height: 1;
+}
+.hc-week__day { display: grid; grid-template-rows: minmax(0, 1fr) 22px; min-width: 0; border-radius: 10px; }
+.hc-week__track {
+  position: relative; display: block;
+  margin-inline: .15rem;
+  border-radius: 9px;
+  background: color-mix(in oklab, var(--text) 4%, transparent);
+  transition: background-color 160ms ease-out, box-shadow 160ms ease-out;
+}
+.hc-week__bar {
+  position: absolute; bottom: 0; inset-inline: 22%;
+  display: block;
+  border-radius: 6px 6px 3px 3px;
+  background: linear-gradient(180deg, color-mix(in oklab, var(--tone) 82%, var(--text)), color-mix(in oklab, var(--tone) 58%, var(--surface-2)));
+  transform-origin: 50% 100%;
+}
+.hc-week__bar[data-empty='true'] { height: 3px; inset-inline: 30%; border-radius: 2px; background: color-mix(in oklab, var(--text) 16%, transparent); }
+.hc-week__day[data-today='true'] .hc-week__bar:not([data-empty='true']) {
+  background: linear-gradient(180deg, color-mix(in oklab, var(--tone) 70%, var(--text)), var(--tone));
+  box-shadow: 0 0 14px color-mix(in oklab, var(--tone) 50%, transparent);
+}
+.hc-week__day[aria-pressed='true'] .hc-week__track {
+  background: color-mix(in oklab, var(--accent) 12%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent-fg) 44%, transparent);
+}
+.hc-week__label { display: grid; place-items: center; color: var(--text-3); font-size: 12px; font-weight: 700; }
+.hc-week__day[data-today='true'] .hc-week__label { color: var(--text); }
+.hc-week__foot { display: flex; justify-content: space-between; gap: .75rem; margin: .5rem 0 0; color: var(--text-3); font-size: 12px; }
+
+/* ── Tasks: a three-state bar, the alarm, the next three ───────────────── */
+.hc-alert {
+  display: flex; align-items: center; gap: .7rem; width: 100%;
+  min-height: 56px; margin-top: .85rem; padding: .5rem .7rem;
+  border: 1px solid color-mix(in oklab, var(--danger) 30%, transparent);
+  border-radius: 14px;
+  background: linear-gradient(100deg, color-mix(in oklab, var(--danger) 13%, transparent), transparent 78%);
+  text-align: start;
+}
+[dir='rtl'] .hc-alert { background: linear-gradient(260deg, color-mix(in oklab, var(--danger) 13%, transparent), transparent 78%); }
+.hc-alert__icon { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; background: color-mix(in oklab, var(--danger) 18%, transparent); color: var(--danger-fg); }
+.hc-alert__label { display: block; color: var(--danger-fg); font-size: 12px; font-weight: 700; }
+.hc-alert__value { display: block; color: var(--text); font-size: 14px; font-weight: 800; }
+
+.hc-split {
+  display: flex; gap: 3px;
+  height: 10px; margin-top: .95rem;
+  border-radius: 999px; overflow: hidden;
+  background: color-mix(in oklab, var(--text) 7%, transparent);
+}
+.hc-split > span { flex-basis: 0; min-width: 6px; border-radius: 3px; }
+.hc-split > [data-part='done'] { background: linear-gradient(180deg, color-mix(in oklab, var(--tone) 80%, var(--text)), var(--tone)); box-shadow: 0 0 10px color-mix(in oklab, var(--tone) 40%, transparent); }
+.hc-split > [data-part='doing'] { background: color-mix(in oklab, var(--tone) 48%, var(--surface-2)); }
+.hc-split > [data-part='todo'] { background: color-mix(in oklab, var(--text) 16%, transparent); }
+.hc-split__legend { display: flex; flex-wrap: wrap; gap: .35rem 1.1rem; margin: .55rem 0 0; padding: 0; list-style: none; color: var(--text-3); font-size: 12px; font-weight: 600; }
+.hc-split__legend li { display: inline-flex; align-items: center; gap: .35rem; }
+.hc-split__legend li::before { content: ''; width: 8px; height: 8px; border-radius: 3px; }
+.hc-split__legend [data-part='done']::before { background: var(--tone); }
+.hc-split__legend [data-part='doing']::before { background: color-mix(in oklab, var(--tone) 48%, var(--surface-2)); }
+.hc-split__legend [data-part='todo']::before { background: color-mix(in oklab, var(--text) 22%, transparent); }
+.hc-split__value { color: var(--text); font-size: 15px; font-weight: 700; }
+
+.hc-tasks__list, .hc-ledger__list { margin: .7rem 0 0; padding: 0; list-style: none; }
+.hc-tasks__list li, .hc-ledger__list li {
+  display: flex; align-items: center; gap: .3rem;
+  min-height: 50px;
+  border-top: 1px solid var(--hc-line);
+}
+.hc-tasks__check, .hc-ledger__check { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin-inline-start: -.55rem; border-radius: 12px; }
+.hc-tasks__check > span, .hc-ledger__check > span, .hc-tl__check > span {
+  display: grid; place-items: center; width: 22px; height: 22px; border-radius: 7px;
+  border: 1.5px solid color-mix(in oklab, var(--text) 26%, transparent);
+  color: transparent;
+  transition: background-color 160ms ease-out, border-color 160ms ease-out, color 160ms ease-out;
+}
+.hc-tasks__check:hover > span, .hc-ledger__check:hover > span, .hc-tl__check:hover > span { border-color: var(--accent-fg); color: color-mix(in oklab, var(--accent-fg) 60%, transparent); }
+.hc-ledger__check[aria-pressed='true'] > span, .hc-tl__check[aria-pressed='true'] > span { background: var(--accent); border-color: transparent; color: var(--accent-on); }
+.hc-tasks__title {
+  flex: 1 1 auto; min-width: 0; min-height: 44px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--text); font-size: 13.5px; font-weight: 600; text-align: start;
+}
+.hc-tasks__time { flex: none; color: var(--text-3); font-size: 12px; }
+.hc-ledger__prio { flex: none; width: 3px; height: 18px; border-radius: 2px; }
+.hc-ledger__open { flex: 1 1 auto; min-width: 0; min-height: 44px; display: flex; flex-direction: column; justify-content: center; text-align: start; }
+.hc-ledger__title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-size: 13.5px; font-weight: 600; }
+.hc-ledger__list li[data-done='true'] .hc-ledger__title { color: var(--text-3); text-decoration: line-through; }
+.hc-ledger__meta { display: flex; gap: .6rem; color: var(--text-3); font-size: 12px; }
+
+/* Habit chips (detailed board): one tap logs today. */
+.hc-chips { display: flex; gap: .5rem; overflow-x: auto; margin: .75rem -1rem 0; padding: 4px 1rem; }
+.hc-chip-habit {
+  flex: none; display: flex; align-items: center; gap: .6rem;
+  min-height: 52px; padding: .45rem .75rem;
+  border: 1px solid var(--hc-line);
+  border-radius: 14px;
+  background: var(--hc-well);
+}
+.hc-chip-habit[data-done='true'] { border-color: color-mix(in oklab, var(--accent-fg) 40%, transparent); background: color-mix(in oklab, var(--accent) 12%, transparent); }
+.hc-chip-habit__mark { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: color-mix(in oklab, var(--tone) 16%, transparent); color: var(--tone); }
+.hc-chip-habit[data-done='true'] .hc-chip-habit__mark { background: var(--tone); color: var(--bg); }
+.hc-chip-habit__name { display: block; max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-size: 12.5px; font-weight: 700; }
+.hc-chip-habit__meta { display: flex; gap: .15rem; color: var(--text-3); font-size: 12px; }
+
+/* A quiet door to a room (no card on a card). */
+.hc-door {
+  display: flex; align-items: center; gap: .5rem; width: 100%;
+  min-height: 48px; padding: 0 1rem;
+  border: 1px solid var(--hc-line);
+  border-radius: 14px;
+  background: color-mix(in oklab, var(--surface-1) 72%, transparent);
+  color: var(--text-2); font-size: 12.5px; font-weight: 700; text-align: start;
+}
+.hc-door svg { color: var(--accent-fg); }
+
+/* ── Habits: the week matrix ────────────────────────────────────────────── */
+.hc-matrix {
+  --cell: 22px;
+  margin-top: .75rem; padding: .55rem .45rem .35rem;
+  border: 1px solid var(--hc-line);
+  border-radius: 16px;
+  background: var(--hc-well);
+}
+.hc-matrix__days, .hc-matrix__row { display: grid; align-items: center; column-gap: 5px; }
+.hc-matrix__days { padding: 0 .3rem .3rem; color: var(--text-3); font-size: 12px; font-weight: 700; }
+.hc-matrix__day { display: grid; justify-items: center; line-height: 1.3; }
+.hc-matrix__day[data-today='true'] { color: var(--tone); }
+.hc-matrix__rows { display: grid; gap: 2px; }
+.hc-matrix__row { width: 100%; min-height: 48px; padding: 0 .3rem; border-radius: 12px; text-align: start; }
+.hc-matrix__row:hover:not(:disabled) { background: color-mix(in oklab, var(--text) 4%, transparent); }
+.hc-matrix__name { display: flex; align-items: center; gap: .45rem; min-width: 0; }
+/* Two lines before the ellipsis: names that share a start (such as the sample
+   rows) must still read apart. */
+.hc-matrix__title {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+  color: var(--text); font-size: 13px; font-weight: 700; line-height: 1.4; overflow-wrap: break-word;
+}
+.hc-matrix__qty { display: block; color: var(--text-3); font-size: 12px; }
+.hc-cell { display: grid; place-items: center; width: var(--cell); height: var(--cell); border: 1px solid transparent; border-radius: 7px; }
+.hc-cell[data-today='true'] { box-shadow: 0 0 0 2px color-mix(in oklab, var(--tone) 34%, transparent); }
+.hc-cell--key { width: 14px; height: 14px; border-radius: 4px; }
+.hc-cell-half { width: 9px; height: 9px; border-radius: 50%; background: linear-gradient(90deg, currentColor 50%, transparent 50%); box-shadow: inset 0 0 0 1.5px currentColor; }
+.hc-cell-miss { width: 8px; height: 2px; border-radius: 1px; background: currentColor; }
+.hc-cell--key .hc-cell-half { width: 7px; height: 7px; }
+.hc-cell--key .hc-cell-miss { width: 6px; }
+.hc-matrix__more { display: flex; align-items: center; justify-content: center; gap: .35rem; width: 100%; min-height: 44px; color: var(--accent-fg); font-size: 12.5px; font-weight: 700; }
+.hc-matrix__legend { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem .8rem; margin-top: .65rem; color: var(--text-3); font-size: 12px; }
+.hc-matrix__keys { display: flex; flex-wrap: wrap; gap: .3rem .7rem; }
+.hc-matrix__keys > span { display: inline-flex; align-items: center; gap: .3rem; }
+@media (max-width: 359px) {
+  .hc-matrix { --cell: 18px; padding-inline: .3rem; }
+  .hc-matrix__days, .hc-matrix__row { column-gap: 4px; }
+  .hc-hero .cmd-chip { min-width: 44px; padding: 0 .55rem; font-size: 12.5px; }
+  .hc-next__other { flex-basis: 100%; }
+}
+
+.hc-invite {
+  display: flex; align-items: center; gap: .75rem;
+  margin-top: .85rem; padding: .8rem;
+  border: 1px dashed color-mix(in oklab, var(--tone) 32%, var(--border));
+  border-radius: 16px;
+  background: color-mix(in oklab, var(--tone) 5%, transparent);
+}
+.hc-invite__icon { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 13px; background: color-mix(in oklab, var(--tone) 14%, transparent); color: var(--tone); }
+.hc-invite__title { margin: 0; color: var(--text); font-size: 13.5px; font-weight: 700; }
+.hc-invite__text { margin: .15rem 0 0; color: var(--text-2); font-size: 12px; line-height: 1.8; }
+
+/* ── Trends: three small multiples, right to left like the towers ─────── */
+.hc-trends__delta {
+  display: inline-flex; margin: .6rem 0 0; padding: .15rem .6rem;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--text) 6%, transparent);
+  color: var(--text-2); font-size: 12px; font-weight: 700;
+}
+.hc-trends__delta[data-sign='up'] { background: color-mix(in oklab, var(--success) 16%, transparent); color: color-mix(in oklab, var(--success) 55%, var(--text)); }
+.hc-trends__delta[data-sign='down'] { background: color-mix(in oklab, var(--danger) 14%, transparent); color: var(--danger-fg); }
+.hc-trends__rows { display: grid; gap: .45rem; margin-top: .7rem; }
+.hc-trends__row {
+  display: grid; grid-template-columns: 6.6rem minmax(0, 1fr); align-items: center; gap: .6rem;
+  padding: .45rem .55rem;
+  border: 1px solid var(--hc-line);
+  border-radius: 14px;
+  background: var(--hc-well);
+}
+.hc-trends__label { display: flex; flex-direction: column; gap: .1rem; min-width: 0; }
+.hc-trends__name { display: inline-flex; align-items: center; gap: .35rem; color: var(--text-2); font-size: 12px; font-weight: 700; }
+.hc-trends__name::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--line); box-shadow: 0 0 8px var(--line); }
+.hc-trends__total { color: var(--text); font-size: 15px; font-weight: 700; white-space: nowrap; }
+.hc-trends__total small { color: var(--text-3); font-size: 12px; font-weight: 600; }
+.hc-trends__prev { color: var(--text-3); font-size: 12px; white-space: nowrap; }
+.hc-trends__plot { position: relative; height: 52px; }
+.hc-trends__chart { display: block; width: 100%; height: 100%; overflow: visible; }
+/* Today's point (the chart's left end, x = 4 of 240). */
+.hc-trends__now {
+  position: absolute; left: 1.667%;
+  width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px;
+  border-radius: 50%;
+  background: var(--line);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--line) 24%, transparent);
+}
+.hc-trends__axis {
+  display: flex; justify-content: space-between;
+  margin: .4rem 0 0; padding-inline: calc(6.6rem + .6rem + .55rem) .55rem;
+  color: var(--text-3); font-size: 12px;
+}
+.hc-trends__axis > span { white-space: nowrap; }
+.hc-trends__today { color: var(--text-2); font-weight: 600; }
+@media (max-width: 359px) {
+  .hc-trends__row { grid-template-columns: 5.6rem minmax(0, 1fr); }
+  .hc-trends__axis { padding-inline-start: calc(5.6rem + .6rem + .55rem); }
+}
+
+/* ── Calendar: five days with their load ────────────────────────────────── */
+.hc-days__grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .4rem; margin-top: .85rem; }
+.hc-days__day {
+  display: grid; justify-items: center; align-content: center; gap: .25rem;
+  min-height: 86px; padding: .5rem .15rem;
+  border: 1px solid var(--hc-line);
+  border-radius: 14px;
+  background: var(--hc-well);
+  color: var(--text-2);
+}
+.hc-days__day:hover { border-color: color-mix(in oklab, var(--accent-fg) 30%, transparent); }
+.hc-days__day[data-today='true'] {
+  border-color: color-mix(in oklab, var(--accent-fg) 44%, transparent);
+  background: linear-gradient(180deg, color-mix(in oklab, var(--accent) 20%, var(--surface-2)), color-mix(in oklab, var(--accent) 8%, var(--surface-1)));
+}
+.hc-days__month { color: var(--text-3); font-size: 12px; font-weight: 600; }
+.hc-days__day[data-today='true'] .hc-days__month { color: var(--text); }
+.hc-days__num { color: var(--text); font-size: 26px; font-weight: 700; line-height: 1; }
+.hc-days__load { display: flex; gap: 3px; }
+.hc-days__load > span { width: 6px; height: 6px; border-radius: 50%; background: color-mix(in oklab, var(--text) 14%, transparent); }
+.hc-days__load > span[data-on='true'] { background: var(--m-tasks); box-shadow: 0 0 6px color-mix(in oklab, var(--m-tasks) 60%, transparent); }
+
+/* ── Insight: one honest sentence ───────────────────────────────────────── */
+.hc-insight__num { color: var(--tone); font-size: 1.55em; line-height: 1; vertical-align: -.1em; margin-inline-end: .05em; }
+.hc-insight__body { margin: .6rem 0 0; color: var(--text-2); font-size: 13px; line-height: 1.95; }
+.hc-insight__evidence { display: flex; align-items: center; gap: .35rem; margin: .45rem 0 0; color: var(--text-3); font-size: 12px; }
+
+/* ── Journal: the day in one tap ────────────────────────────────────────── */
+.hc-journal__ask { margin-top: .8rem; }
+.hc-journal__q { margin: 0 0 .5rem; color: var(--text); font-size: 14px; font-weight: 700; }
+.hc-moods { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .35rem; }
+.hc-mood {
+  display: grid; justify-items: center; align-content: center; gap: .4rem;
+  min-height: 66px; padding: .5rem .15rem;
+  border: 1px solid var(--hc-line);
+  border-radius: 14px;
+  background: var(--hc-well);
+  color: var(--text-2); font-size: 12px; font-weight: 700;
+}
+.hc-mood:hover { border-color: color-mix(in oklab, var(--accent-fg) 40%, transparent); color: var(--text); }
+/* The mood as a level: five rising marks, the lit ones are the reading. */
+.hc-mood-mark { display: flex; align-items: flex-end; gap: 2px; height: 16px; }
+.hc-mood-mark > i { display: block; width: 4px; border-radius: 2px; background: color-mix(in oklab, var(--text) 16%, transparent); }
+.hc-mood-mark > i:nth-child(1) { height: 5px; }
+.hc-mood-mark > i:nth-child(2) { height: 7.5px; }
+.hc-mood-mark > i:nth-child(3) { height: 10px; }
+.hc-mood-mark > i:nth-child(4) { height: 13px; }
+.hc-mood-mark > i:nth-child(5) { height: 16px; }
+.hc-mood-mark[data-level='1'] > i:nth-child(-n+1),
+.hc-mood-mark[data-level='2'] > i:nth-child(-n+2),
+.hc-mood-mark[data-level='3'] > i:nth-child(-n+3),
+.hc-mood-mark[data-level='4'] > i:nth-child(-n+4),
+.hc-mood-mark[data-level='5'] > i { background: var(--accent-fg); }
+.hc-journal__entry {
+  display: flex; align-items: center; gap: .75rem; width: 100%;
+  min-height: 60px; margin-top: .8rem; padding: .55rem .75rem;
+  border: 1px solid var(--hc-line);
+  border-radius: 14px;
+  background: var(--hc-well);
+  text-align: start;
+}
+.hc-journal__mood { display: block; color: var(--text); font-size: 13.5px; font-weight: 800; }
+.hc-journal__line { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); font-size: 12.5px; }
+.hc-journal__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem .5rem; margin-top: .5rem; }
+.hc-journal__foot .hc-hint { margin: 0; }
+
+/* ── Overview and system status, in the shell ───────────────────────────── */
+.hc-block.hs-overview { display: block; }
+.hs-overview .hs-tiles { margin-top: .85rem; }
+.home-command .hs-tile {
+  border-color: var(--hc-line);
+  border-radius: 14px;
+  background: var(--hc-well);
+}
+.home-command .hs-tile:hover { border-color: color-mix(in oklab, var(--accent-fg) 30%, transparent); }
+.home-command .hs-tile__icon { color: var(--tone); }
+.home-command .hs-tile[data-warn='true'] { border-color: color-mix(in oklab, var(--danger-fg) 35%, var(--border)); }
+.hs-status.hc-block { padding: 0; }
+.hs-status .hs-status__summary { gap: .65rem; min-height: 60px; padding: 0 .85rem; }
+
+/* ── Briefing: the phase is its light ───────────────────────────────────── */
+.hc-brief[data-phase='morning'] { --tone: oklch(0.82 0.11 70); }
+.hc-brief[data-phase='midday'] { --tone: oklch(0.82 0.08 210); }
+.hc-brief[data-phase='evening'] { --tone: oklch(0.76 0.12 330); }
+.hc-brief[data-phase='night'] { --tone: oklch(0.74 0.11 275); }
+.hc-brief__lines { display: grid; gap: .35rem; margin: .75rem 0 0; padding: 0; list-style: none; }
 .hc-brief__lines li {
   position: relative; padding-inline-start: 1rem;
   color: var(--text-2); font-size: 13px; line-height: 1.9;
@@ -339,11 +847,11 @@ button.hc-tl__title { min-height: 44px; }
 .hc-brief__panel {
   margin-top: .85rem; padding: .75rem;
   border-radius: 16px;
-  border: 1px solid color-mix(in oklab, var(--text) 8%, transparent);
-  background: color-mix(in oklab, var(--surface-1) 72%, transparent);
+  border: 1px solid var(--hc-line);
+  background: var(--hc-well);
 }
 .hc-brief__panel-title { display: flex; align-items: center; gap: .4rem; color: var(--text); font-size: 13px; font-weight: 800; }
-.hc-brief__panel-title svg { color: var(--accent-fg); }
+.hc-brief__panel-title svg { color: var(--tone); }
 .hc-brief__top3, .hc-brief__left { display: grid; gap: .15rem; margin: .5rem 0 0; padding: 0; list-style: none; }
 .hc-brief__top3 li, .hc-brief__left li { display: flex; align-items: center; gap: .55rem; min-height: 44px; }
 .hc-brief__top3 li[data-done='true'] .hc-brief__task { color: var(--text-3); text-decoration: line-through; }
@@ -357,9 +865,9 @@ button.hc-tl__title { min-height: 44px; }
   color: var(--text); font-size: 13px; font-weight: 600; text-align: start;
 }
 .hc-brief__due { flex: none; color: var(--text-3); font-size: 12px; }
-.hc-brief__picks { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .55rem; }
+.hc-brief__picks { display: grid; gap: .35rem; margin-top: .55rem; }
 .hc-pick {
-  display: inline-flex; align-items: center; gap: .35rem; max-width: 100%;
+  display: flex; align-items: center; gap: .5rem; width: 100%; min-width: 0; text-align: start;
   min-height: 44px; padding: 0 .8rem;
   border-radius: 14px;
   border: 1px solid var(--border);
@@ -368,7 +876,13 @@ button.hc-tl__title { min-height: 44px; }
 }
 .hc-pick[aria-pressed='true'] { border-color: color-mix(in oklab, var(--accent-fg) 50%, transparent); background: color-mix(in oklab, var(--accent) 22%, var(--surface-2)); color: var(--text); }
 .hc-pick:disabled { opacity: .45; }
-.hc-pick__rank { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 7px; background: var(--accent); color: var(--accent-on); font-size: 12px; }
+.hc-pick > span:not(.hc-pick__rank) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hc-pick__rank {
+  flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 7px;
+  border: 1.5px solid color-mix(in oklab, var(--text) 26%, transparent);
+  color: var(--accent-on); font-size: 12px; font-weight: 800;
+}
+.hc-pick[aria-pressed='true'] .hc-pick__rank { border-color: transparent; background: var(--accent); }
 .hc-brief__moved {
   display: flex; align-items: center; gap: .6rem;
   margin: .75rem 0 0; padding: .35rem .35rem .35rem .75rem; padding-inline-start: .75rem;
@@ -377,48 +891,32 @@ button.hc-tl__title { min-height: 44px; }
   color: var(--text); font-size: 13px; font-weight: 600;
 }
 
-/* ── Goals: rings ───────────────────────────────────────────────────────── */
-.hc-goals__list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem; margin: .8rem 0 0; padding: 0; list-style: none; }
+/* ── Goals: one readable row per goal ───────────────────────────────────── */
+.hc-goals__list { display: grid; gap: .45rem; margin: .85rem 0 0; padding: 0; list-style: none; }
 .hc-goal {
-  position: relative;
-  border-radius: 18px;
-  border: 1px solid color-mix(in oklab, var(--text) 8%, transparent);
-  background: color-mix(in oklab, var(--surface-1) 74%, transparent);
+  display: flex; align-items: center; gap: .2rem;
+  border: 1px solid var(--hc-line);
+  border-radius: 16px;
+  background: var(--hc-well);
 }
-.hc-goal__open {
-  display: grid; grid-template-columns: 56px minmax(0, 1fr); grid-template-rows: auto auto; align-items: center; column-gap: .6rem;
-  width: 100%; min-height: 76px; padding: .6rem; padding-inline-end: 2.9rem;
-  text-align: start;
-}
-.hc-goal__ring { grid-row: 1 / 3; width: 56px; height: 56px; }
-.hc-goal__track { fill: none; stroke: color-mix(in oklab, var(--text) 10%, transparent); stroke-width: 5; }
-.hc-goal__arc { fill: none; stroke: var(--accent-fg); stroke-width: 5; stroke-linecap: round; filter: drop-shadow(0 0 4px color-mix(in oklab, var(--accent-fg) 50%, transparent)); }
-.hc-goal__pct {
-  position: absolute; top: .6rem; inset-inline-start: .6rem; width: 56px; height: 56px;
-  display: grid; place-items: center; color: var(--text); font-size: 12.5px; font-weight: 800; pointer-events: none;
-}
-.hc-goal__title { overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; color: var(--text); font-size: 13px; font-weight: 700; line-height: 1.6; }
+.hc-goal__open { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: .75rem; min-height: 66px; padding: .5rem .65rem; text-align: start; border-radius: 15px; }
+.hc-goal__dial { position: relative; flex: none; width: 48px; height: 48px; }
+.hc-goal__ring { display: block; width: 48px; height: 48px; }
+.hc-goal__track { fill: none; stroke: color-mix(in oklab, var(--text) 10%, transparent); stroke-width: 4.5; }
+.hc-goal__arc { fill: none; stroke: var(--accent-fg); stroke-width: 4.5; stroke-linecap: round; }
+.hc-goal[data-done='true'] .hc-goal__arc { stroke: var(--success); }
+.hc-goal__pct { position: absolute; inset: 0; display: grid; place-items: center; color: var(--text); font-size: 12px; font-weight: 800; }
+.hc-goal__text { display: flex; flex-direction: column; min-width: 0; }
+.hc-goal__title { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; color: var(--text); font-size: 13.5px; font-weight: 700; line-height: 1.6; }
 .hc-goal__meta { color: var(--text-3); font-size: 12px; }
 .hc-goal__plus {
-  position: absolute; top: .35rem; inset-inline-end: .2rem;
-  display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px;
+  flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin-inline-end: .35rem;
+  border: 1px solid var(--hc-line);
+  border-radius: 13px;
   color: var(--text-2);
 }
-.hc-goal__plus:hover { color: var(--accent-fg); background: color-mix(in oklab, var(--accent) 12%, transparent); }
-@media (max-width: 359px) { .hc-goals__list { grid-template-columns: minmax(0, 1fr); } }
-
-/* ── Overdue: calm, large, actionable ───────────────────────────────────── */
-.hc-overdue {
-  display: flex; align-items: center; gap: .75rem; width: 100%;
-  min-height: 60px; padding: .7rem .9rem;
-  border-radius: 18px;
-  border: 1px solid color-mix(in oklab, var(--danger) 30%, var(--border));
-  background: linear-gradient(100deg, color-mix(in oklab, var(--danger) 12%, var(--surface-1)), var(--surface-1) 70%);
-  text-align: start;
-}
-.hc-overdue__icon { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 13px; background: color-mix(in oklab, var(--danger) 18%, transparent); color: var(--danger-fg); }
-.hc-overdue__label { display: block; color: var(--danger-fg); font-size: 12px; font-weight: 700; }
-.hc-overdue__value { display: block; color: var(--text); font-size: 14px; font-weight: 800; }
+.hc-goal__plus:hover:not(:disabled) { color: var(--accent-fg); background: color-mix(in oklab, var(--accent) 12%, transparent); }
+.hc-goal__plus:disabled { opacity: .35; }
 
 /* ── Layout sheet ───────────────────────────────────────────────────────── */
 .hc-sheet { display: grid; gap: 1.1rem; }
@@ -435,12 +933,7 @@ button.hc-tl__title { min-height: 44px; }
 .hc-sheet__row[data-hidden='true'] .hc-sheet__label, .hc-sheet__row[data-hidden='true'] .hc-sheet__hint { opacity: .55; }
 .hc-sheet__label { display: block; color: var(--text); font-size: 13.5px; font-weight: 700; }
 .hc-sheet__hint { display: block; color: var(--text-3); font-size: 12px; line-height: 1.6; }
-.hc-icon-btn {
-  flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 13px;
-  color: var(--text-2);
-}
-.hc-icon-btn:hover:not(:disabled) { background: color-mix(in oklab, var(--text) 7%, transparent); color: var(--text); }
-.hc-icon-btn:disabled { opacity: .3; }
+.hc-sheet :is(button):focus-visible { outline: 2px solid var(--accent-fg); outline-offset: 2px; }
 .hc-switch {
   position: relative; flex: none; width: 52px; height: 44px;
 }

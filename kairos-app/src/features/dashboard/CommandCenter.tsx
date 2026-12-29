@@ -4,6 +4,7 @@ import {
   ArrowUpLeft, CalendarCheck, Check, ChevronDown, ChevronUp, Clock, CornerDownLeft, Feather, Flame, ListChecks,
   MoonStars, NotePencil, Plus, Sparkles, SunHorizon, Target, Timer,
 } from '@/components/ui/icons';
+import type { PhosphorIcon } from '@/components/ui/icons';
 import { addDays, dateKeyToJalaali, getJalaaliMonthName, getPersianWeekdayIndex, PERSIAN_WEEKDAYS_FULL } from '@/lib/date';
 import { fa } from '@/lib/persianDigits';
 import { parseCapture, type CaptureHabitRef, type CaptureResult } from '@/lib/quickCapture';
@@ -19,25 +20,64 @@ import {
 import { ModalSheet } from '@/components/ui/ModalSheet';
 
 /**
- * «فرمانگاه امروز» — the parts of Home's command center (R32).
+ * «فرمانگاه امروز» — the parts of Home's command center (R32, R33).
  *
- * Each block has its own shape because each answers a different question:
+ * Each block has its own body because each answers a different question:
  * the capture box takes a sentence, the next-step card argues for one action,
  * the timeline lays the day on a clock, the briefing opens or closes the day,
  * the goals sit in rings. All numbers are the user's own rows, in Persian digits.
+ *
+ * R33: every block wears one shell (HomeBlock): the same lit slab, the same
+ * head grammar, and a glyph in the block's domain colour — the hue of its orbit
+ * in the stage above, so «tasks», «habits» and «focus» read the same everywhere.
  */
 
-/* ── Shared bits ─────────────────────────────────────────────────────────── */
+/* ── The one block shell ─────────────────────────────────────────────────── */
 
-export function BlockHead({ eyebrow, title, action, id }: { eyebrow: string; title: string; action?: ReactNode; id?: string }) {
+/** A block's domain: the three orbit hues, the accent («calm») or the danger tone. */
+export type BlockTone = 'tasks' | 'habits' | 'focus' | 'calm' | 'alert';
+
+export function BlockHead({ eyebrow, title, action, id, icon: Icon }: {
+  eyebrow: ReactNode;
+  title: ReactNode;
+  action?: ReactNode;
+  id?: string;
+  icon?: PhosphorIcon;
+}) {
   return (
     <header className="hc-head">
-      <div className="min-w-0">
+      {Icon && <span className="hc-glyph" aria-hidden="true"><Icon size={20} weight="duotone" /></span>}
+      <div className="hc-head__text">
         <span className="hc-eyebrow">{eyebrow}</span>
         <h2 id={id} className="hc-title">{title}</h2>
       </div>
       {action && <div className="hc-head__action">{action}</div>}
     </header>
+  );
+}
+
+/**
+ * HomeBlock is the only card shell on Home: a region named by its title, a
+ * domain tone, a glyph, and a free body. Purpose-built bodies go inside it.
+ */
+export function HomeBlock({ tone = 'calm', icon, eyebrow, title, aside, className = '', testId, phase, children }: {
+  tone?: BlockTone;
+  icon?: PhosphorIcon;
+  eyebrow: ReactNode;
+  title: ReactNode;
+  aside?: ReactNode;
+  className?: string;
+  testId?: string;
+  /** The briefing's time of day (its light). */
+  phase?: string;
+  children?: ReactNode;
+}) {
+  const titleId = useId();
+  return (
+    <section className={`hc-block ${className}`} data-tone={tone} data-phase={phase} data-testid={testId} aria-labelledby={titleId}>
+      <BlockHead id={titleId} icon={icon} eyebrow={eyebrow} title={title} action={aside} />
+      {children}
+    </section>
   );
 }
 
@@ -177,6 +217,7 @@ export function QuickCapture({ habits, todayKey, handlers, inputRef }: {
 /* ── Next step ───────────────────────────────────────────────────────────── */
 
 const STEP_ICON = { task: ListChecks, habit: Flame, focus: Timer, journal: Feather, capture: NotePencil } as const;
+const STEP_TONE: Record<keyof typeof STEP_ICON, BlockTone> = { task: 'tasks', habit: 'habits', focus: 'focus', journal: 'calm', capture: 'calm' };
 
 export interface StepHandlers {
   onCompleteTask: (taskId: string) => void;
@@ -236,10 +277,9 @@ export function NextStepCard({ steps, handlers }: { steps: NextStep[]; handlers:
   })();
 
   return (
-    <section className="hc-next" aria-labelledby={titleId} data-kind={main.kind}>
-      <div className="hc-next__glow" aria-hidden="true" />
+    <section className="hc-block hc-next" aria-labelledby={titleId} data-kind={main.kind} data-tone={STEP_TONE[main.kind]}>
       <div className="hc-next__row">
-        <span className="hc-next__icon" aria-hidden="true"><Icon className="h-5 w-5" /></span>
+        <span className="hc-glyph hc-glyph--lg" aria-hidden="true"><Icon size={22} weight="duotone" /></span>
         <div className="min-w-0 flex-1">
           <span className="hc-eyebrow">قدم بعدی</span>
           <h3 id={titleId} className="hc-next__title">
@@ -256,15 +296,17 @@ export function NextStepCard({ steps, handlers }: { steps: NextStep[]; handlers:
       </div>
       <div className="hc-next__actions">{primary}</div>
       {others.length > 0 && (
-        <div className="hc-next__others">
-          <span className="hc-next__others-label">یا اگر وقتش نیست</span>
+        <div className="hc-next__others" role="group" aria-label="یا اگر وقتش نیست">
+          <span className="hc-next__others-label" aria-hidden="true">یا اگر وقتش نیست</span>
           {others.map((step) => {
             const OtherIcon = STEP_ICON[step.kind];
             return (
-              <button key={step.id} type="button" className="hc-next__other" onClick={() => setPickedId(step.id)}>
-                <OtherIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span className="min-w-0 flex-1 truncate">{step.title}</span>
-                {step.reasons[0] && <span className="hc-next__other-why">{step.reasons[0]}</span>}
+              <button key={step.id} type="button" className="hc-next__other" data-tone={STEP_TONE[step.kind]} onClick={() => setPickedId(step.id)}>
+                <OtherIcon size={18} weight="duotone" className="shrink-0" aria-hidden="true" />
+                <span className="min-w-0 flex-1">
+                  <span className="hc-next__other-title">{step.title}</span>
+                  {step.reasons[0] && <span className="hc-next__other-why">{step.reasons[0]}</span>}
+                </span>
               </button>
             );
           })}
@@ -336,7 +378,6 @@ export function TodayTimeline({ items, untimed, nowMinute, onOpenTask, onToggleT
   onPlan: () => void;
   footer?: ReactNode;
 }) {
-  const titleId = useId();
   const nowIndex = items.findIndex((item) => item.minute > nowMinute);
   const nowAt = nowIndex === -1 ? items.length : nowIndex;
   const nowClock = `${pad(Math.floor(nowMinute / 60))}:${pad(nowMinute % 60)}`;
@@ -357,12 +398,12 @@ export function TodayTimeline({ items, untimed, nowMinute, onOpenTask, onToggleT
         </div>
         {item.kind === 'task' && (
           <button type="button" className="hc-tl__check" aria-pressed={item.done} aria-label={item.done ? `بازگرداندن ${item.title}` : `تکمیل ${item.title}`} onClick={() => onToggleTask(item.taskId!)}>
-            <Check className="h-4 w-4" aria-hidden="true" />
+            <span><Check size={14} weight="bold" aria-hidden="true" /></span>
           </button>
         )}
         {item.kind === 'habit' && (
           <button type="button" className="hc-tl__check" aria-pressed={item.done} aria-label={`${item.title}؛ ثبت امروز`} onClick={() => onToggleHabit(item.habitId!)}>
-            <Check className="h-4 w-4" aria-hidden="true" />
+            <span><Check size={14} weight="bold" aria-hidden="true" /></span>
           </button>
         )}
       </li>
@@ -371,10 +412,9 @@ export function TodayTimeline({ items, untimed, nowMinute, onOpenTask, onToggleT
   if (nowAt === items.length) rows.push(<NowRow key="now" clock={nowClock} />);
 
   return (
-    <section className="hc-block hc-timeline" aria-labelledby={titleId}>
-      <BlockHead id={titleId} eyebrow="ساعت به ساعت" title="خط زمان امروز" action={
-        <button type="button" className="hc-link" onClick={onPlan}><CalendarCheck className="h-4 w-4" aria-hidden="true" />چیدن روز</button>
-      } />
+    <HomeBlock className="hc-timeline" icon={Clock} eyebrow="ساعت به ساعت" title="خط زمان امروز" aside={
+      <button type="button" className="hc-link" onClick={onPlan}><CalendarCheck className="h-4 w-4" aria-hidden="true" />چیدن روز</button>
+    }>
       {items.length === 0 ? (
         <p className="hc-empty"><Clock className="h-4 w-4 shrink-0" aria-hidden="true" />امروز هنوز ساعتی پر نشده؛ کاری با ساعت بنویس یا روز را بچین.</p>
       ) : (
@@ -388,7 +428,7 @@ export function TodayTimeline({ items, untimed, nowMinute, onOpenTask, onToggleT
         </button>
       )}
       {footer}
-    </section>
+    </HomeBlock>
   );
 }
 
@@ -418,7 +458,6 @@ export function BriefingCard({ briefing, todayKey, top3Today, top3Tomorrow, move
   onSaveTop3: (ids: string[]) => Promise<void>;
   onOpenTask: (taskId: string) => void;
 }) {
-  const titleId = useId();
   const [picked, setPicked] = useState<string[]>(top3Tomorrow);
   const [busy, setBusy] = useState(false);
   // A saved plan (or a restored backup) resets the picks, compared by content.
@@ -442,8 +481,7 @@ export function BriefingCard({ briefing, todayKey, top3Today, top3Tomorrow, move
   };
 
   return (
-    <section className="hc-block hc-brief" data-phase={briefing.phase} aria-labelledby={titleId}>
-      <BlockHead id={titleId} eyebrow={briefing.review ? 'بستن روز' : 'شروع روز'} title={briefing.title} action={<span className="hc-brief__icon" aria-hidden="true"><Icon className="h-5 w-5" /></span>} />
+    <HomeBlock className="hc-brief" phase={briefing.phase} icon={Icon} eyebrow={briefing.review ? 'بستن روز' : 'شروع روز'} title={briefing.title}>
       <ul className="hc-brief__lines">
         {briefing.lines.map((line) => <li key={line.id} data-tone={line.tone}>{line.text}</li>)}
       </ul>
@@ -498,7 +536,7 @@ export function BriefingCard({ briefing, todayKey, top3Today, top3Tomorrow, move
               const index = picked.indexOf(task.id);
               return (
                 <button key={task.id} type="button" className="hc-pick" aria-pressed={index !== -1} onClick={() => togglePick(task.id)} disabled={index === -1 && picked.length >= 3}>
-                  {index !== -1 && <span className="hc-pick__rank">{fa(index + 1)}</span>}
+                  <span className="hc-pick__rank" aria-hidden="true">{index !== -1 ? fa(index + 1) : ''}</span>
                   <span className="truncate">{task.title}</span>
                 </button>
               );
@@ -509,7 +547,7 @@ export function BriefingCard({ briefing, todayKey, top3Today, top3Tomorrow, move
           </button>
         </div>
       )}
-    </section>
+    </HomeBlock>
   );
 }
 
@@ -523,12 +561,10 @@ export function GoalsBlock({ goals, tasks, projects, stages, onOpenGoal, onIncre
   onOpenGoal: (goal: Goal | null) => void;
   onIncrement: (goal: Goal) => void;
 }) {
-  const titleId = useId();
   return (
-    <section className="hc-block hc-goals" aria-labelledby={titleId}>
-      <BlockHead id={titleId} eyebrow="چشم‌انداز" title="اهداف فعال" action={
-        <button type="button" className="hc-link" onClick={() => onOpenGoal(null)}><Plus className="h-4 w-4" aria-hidden="true" />هدف جدید</button>
-      } />
+    <HomeBlock className="hc-goals" icon={Target} eyebrow="چشم‌انداز" title="اهداف فعال" aside={
+      <button type="button" className="hc-link" onClick={() => onOpenGoal(null)}><Plus className="h-4 w-4" aria-hidden="true" />هدف جدید</button>
+    }>
       {goals.length === 0 ? (
         <button type="button" className="hc-empty hc-empty--action" onClick={() => onOpenGoal(null)}>
           <Target className="h-4 w-4 shrink-0" aria-hidden="true" />هدفی تعریف نشده است؛ یک چشم‌انداز فصلی بساز.
@@ -538,30 +574,38 @@ export function GoalsBlock({ goals, tasks, projects, stages, onOpenGoal, onIncre
           {goals.slice(0, 4).map((goal) => {
             const progress = computeGoalProgress(goal, tasks, { projects, stages });
             const pct = Math.max(0, Math.min(100, progress.percent));
-            const r = 22;
+            const r = 19;
             const c = 2 * Math.PI * r;
+            // «+» raises the typed number; linked and project goals are measured from their work.
+            const counted = progress.mode === 'manual';
             return (
-              <li key={goal.id} className="hc-goal">
+              <li key={goal.id} className="hc-goal" data-done={pct >= 100 ? 'true' : undefined}>
                 <button type="button" className="hc-goal__open" onClick={() => onOpenGoal(goal)}>
-                  <svg className="hc-goal__ring" viewBox="0 0 56 56" aria-hidden="true" focusable="false">
-                    <circle className="hc-goal__track" cx="28" cy="28" r={r} />
-                    <circle className="hc-goal__arc" cx="28" cy="28" r={r} strokeDasharray={`${((pct / 100) * c).toFixed(2)} ${c.toFixed(2)}`} transform="rotate(-90 28 28)" />
-                  </svg>
-                  <span className="hc-goal__pct">{fa(pct)}٪</span>
-                  <span className="hc-goal__title">{goal.title}</span>
-                  <span className="hc-goal__meta">
-                    {progress.mode === 'linked' ? `${fa(progress.done)} از ${fa(progress.total)} کار` : progress.mode === 'projects' ? 'از پروژه‌ها' : `${fa(progress.current)} از ${fa(progress.target)}`}
+                  <span className="hc-goal__dial" aria-hidden="true">
+                    <svg className="hc-goal__ring" viewBox="0 0 48 48" focusable="false">
+                      <circle className="hc-goal__track" cx="24" cy="24" r={r} />
+                      <circle className="hc-goal__arc" cx="24" cy="24" r={r} strokeDasharray={`${((pct / 100) * c).toFixed(2)} ${c.toFixed(2)}`} transform="rotate(-90 24 24)" />
+                    </svg>
+                    <span className="hc-goal__pct">{fa(pct)}٪</span>
+                  </span>
+                  <span className="hc-goal__text">
+                    <span className="hc-goal__title">{goal.title}</span>
+                    <span className="hc-goal__meta">
+                      {progress.mode === 'linked' ? `${fa(progress.done)} از ${fa(progress.total)} کار` : progress.mode === 'projects' ? 'از پیشرفت پروژه‌ها' : progress.mode === 'untracked' ? 'بدون مقدار هدف' : `${fa(progress.current)} از ${fa(progress.target)}`}
+                    </span>
                   </span>
                 </button>
-                <button type="button" className="hc-goal__plus" onClick={() => onIncrement(goal)} aria-label={`افزایش پیشرفت ${goal.title}`}>
-                  <Plus className="h-4 w-4" aria-hidden="true" />
-                </button>
+                {counted && (
+                  <button type="button" className="hc-goal__plus" onClick={() => onIncrement(goal)} disabled={progress.current >= progress.target} aria-label={`افزایش پیشرفت ${goal.title}`}>
+                    <Plus className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                )}
               </li>
             );
           })}
         </ul>
       )}
-    </section>
+    </HomeBlock>
   );
 }
 

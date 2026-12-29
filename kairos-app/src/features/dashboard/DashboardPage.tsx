@@ -1,6 +1,6 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { requestRoomLink, revealLinkedControl, useRoomLink, type RoomLink } from '@/lib/roomLinks';
-import { AlertCircle, ArrowUpLeft, Check, ChevronLeft, Planet, Plus, SlidersHorizontal } from '@/components/ui/icons';
+import { ArrowUpLeft, Check, ChevronLeft, Flame, ListChecks, Planet, Plus, SlidersHorizontal } from '@/components/ui/icons';
 import type { Goal, Habit, HabitLog, Task } from '@/types/domain';
 import {
   clearHabitLog,
@@ -41,7 +41,6 @@ import { triggerHaptic } from '@/lib/native';
 import { useAppActions, useAppStores } from '@/context/AppContext';
 import { SampleDataControl } from '@/components/settings/SampleDataControl';
 import { HabitIcon } from '@/components/ui/KairosMark';
-import { Rail, RailRow } from '@/components/ui/Rail';
 import {
   AnalyticsShowcase,
   CalendarShowcase,
@@ -59,9 +58,10 @@ import {
   upcomingByDay,
 } from '@/lib/homeMetrics';
 import type { HomeMode } from '@/types/domain';
-import { SectionHeader } from '@/components/ui/SectionHeader';
 import { FlagshipHero } from '@/components/ui/FlagshipHero';
-import { CommandStage } from '@/components/gl/CommandStage';
+import { CommandStage, stageHues } from '@/components/gl/CommandStage';
+import { hueOf } from '@/components/gl/palette';
+import { skyAt } from '@/components/gl/orbitKit';
 import { clearJournalDay, JOURNAL_DAY_EVENT, peekJournalDay } from '@/lib/journalFocus';
 import { ModalSheet } from '@/components/ui/ModalSheet';
 import { FunctionOverview, SystemStatusPanel } from './HomeOverview';
@@ -94,6 +94,7 @@ import {
   BriefingCard,
   buildTimeline,
   GoalsBlock,
+  HomeBlock,
   HomeLayoutSheet,
   NextStepCard,
   QuickCapture,
@@ -376,6 +377,19 @@ export function DashboardPage() {
   // The minute clock drives «now» for the ranking, the briefing phase and the
   // timeline's «اکنون» line; it re-renders Home at most once a minute.
   const minuteOfDay = useMinuteOfDay();
+  // One colour code and one light for the whole page (R33): the three orbit hues
+  // (from the accent, as in the stage) and the stage sky's time-of-day glow.
+  const homeLight = useMemo(() => {
+    const hues = stageHues(hueOf(settings.accentColor));
+    const glow = skyAt(minuteOfDay / 60).glow;
+    const srgb = (v: number) => Math.round(Math.min(1, Math.pow(Math.max(0, v), 1 / 2.2)) * 255);
+    return {
+      '--m-tasks-h': hues.tasks,
+      '--m-habits-h': hues.habits,
+      '--m-focus-h': hues.focus,
+      '--hc-sky': `rgb(${srgb(glow[0])} ${srgb(glow[1])} ${srgb(glow[2])})`,
+    } as CSSProperties;
+  }, [settings.accentColor, minuteOfDay]);
   const now = useMemo(() => {
     const date = new Date();
     date.setHours(Math.floor(minuteOfDay / 60), minuteOfDay % 60, 0, 0);
@@ -618,18 +632,9 @@ export function DashboardPage() {
       case 'tasks':
         return (
           <section key={id} className="hc-stack" aria-label="کارها">
-            {summary.overdueCount > 0 && (
-              <button type="button" onClick={() => setActiveTab('tasks')} className="hc-overdue">
-                <span className="hc-overdue__icon" aria-hidden="true"><AlertCircle className="h-5 w-5" /></span>
-                <span className="min-w-0 flex-1">
-                  <span className="hc-overdue__label">نیاز به رسیدگی</span>
-                  <span className="hc-overdue__value">{fa(summary.overdueCount)} وظیفه عقب‌افتاده</span>
-                </span>
-                <ArrowUpLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
-              </button>
-            )}
             <TasksShowcase
               dense={compact}
+              overdue={summary.overdueCount}
               breakdown={breakdown}
               nextTasks={nextTasks}
               onToggle={toggleTaskById}
@@ -691,12 +696,10 @@ export function DashboardPage() {
             />
             {detailed && <CalendarShowcase upcoming={upcoming} onOpen={() => setActiveTab('calendar')} />}
             {detailed && (
-              <Rail>
-                <RailRow as="button" onClick={() => setActiveTab('analytics')}>
-                  <span className="flex-1 text-[12px] text-[var(--text-2)]">گزارش ماهانه و تحلیل واقعی عملکرد</span>
-                  <ArrowUpLeft className="h-3.5 w-3.5 text-[var(--accent-fg)]" />
-                </RailRow>
-              </Rail>
+              <button type="button" className="hc-door" onClick={() => setActiveTab('analytics')}>
+                <span className="min-w-0 flex-1">گزارش ماهانه و تحلیل واقعی عملکرد</span>
+                <ArrowUpLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
+              </button>
             )}
           </section>
         );
@@ -740,83 +743,65 @@ export function DashboardPage() {
   // scheduled today, one tap from done.
   function renderTaskLedger() {
     return (
-      <section className="space-y-2">
-        <SectionHeader
-          size="section"
-          title="کارهای مهم امروز"
-          action={
-            <button type="button" onClick={() => setActiveTab('tasks')} className="flex min-h-11 items-center gap-1 px-1 text-[12px] font-medium text-[var(--accent-fg)]">
-              همه
-              <ArrowUpLeft className="h-3 w-3" />
-            </button>
-          }
-        />
+      <HomeBlock tone="tasks" icon={ListChecks} className="hc-ledger" eyebrow="فهرست کامل" title="کارهای مهم امروز" aside={
+        <button type="button" onClick={() => setActiveTab('tasks')} className="hc-link">
+          همه
+          <ArrowUpLeft className="h-3.5 w-3.5" aria-hidden="true" />
+        </button>
+      }>
         {todayTasks.length === 0 ? (
-          <Rail>
-            <RailRow as="button" onClick={() => openCreateTask({ defaultDueDate: todayKey })}>
-              <span className="flex-1 text-[12px] text-[var(--text-3)]">برای امروز کاری ثبت نشده است.</span>
-              <span className="text-[12px] font-medium text-[var(--accent-fg)]">افزودن</span>
-            </RailRow>
-          </Rail>
+          <button type="button" className="hc-empty hc-empty--action" onClick={() => openCreateTask({ defaultDueDate: todayKey })}>
+            <span className="flex-1">برای امروز کاری ثبت نشده است.</span>
+            <span className="font-bold text-[var(--accent-fg)]">افزودن</span>
+          </button>
         ) : (
-          <Rail>
+          <ul className="hc-ledger__list">
             {todayTasks.slice(0, 6).map((task) => {
               const isDone = task.status === 'completed';
               const doneSubs = task.subtasks.filter((sub) => sub.completed).length;
               return (
-                <RailRow key={task.id}>
+                <li key={task.id} data-done={isDone ? 'true' : undefined}>
                   <button
                     type="button"
                     onClick={() => void handleToggleTask(task)}
                     aria-label={isDone ? `بازگرداندن ${task.title}` : `تکمیل ${task.title}`}
                     aria-pressed={isDone}
-                    className="grid h-11 w-11 shrink-0 place-items-center"
+                    className="hc-ledger__check"
                   >
-                    <span className={`grid h-[20px] w-[20px] place-items-center rounded-[6px] border transition-colors ${isDone ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-on)]' : 'border-white/20 text-transparent'}`}>
-                      <Check className="h-3 w-3" strokeWidth={3} />
-                    </span>
+                    <span aria-hidden="true"><Check className="h-3 w-3" strokeWidth={3} /></span>
                   </button>
-                  <span aria-hidden="true" className="h-[18px] w-[2px] shrink-0 rounded-full" style={{ background: PRIORITY_META[task.priority].dotColor, opacity: isDone ? 0.3 : 0.9 }} />
-                  <button type="button" onClick={() => openEditTask(task)} className="min-h-11 min-w-0 flex-1 text-start">
-                    <span className={`block truncate text-[13px] ${isDone ? 'text-[var(--text-3)] line-through' : 'text-[var(--text)]'}`}>{task.title}</span>
+                  <span aria-hidden="true" className="hc-ledger__prio" style={{ background: PRIORITY_META[task.priority].dotColor }} />
+                  <button type="button" onClick={() => openEditTask(task)} className="hc-ledger__open">
+                    <span className="hc-ledger__title">{task.title}</span>
                     {(doneSubs > 0 || taskClock(task)) && (
-                      <span className="mt-0.5 flex items-center gap-1.5 text-[12px] text-[var(--text-3)]">
+                      <span className="hc-ledger__meta">
                         {taskClock(task) && <span>ساعت {fa(taskClock(task)!)}</span>}
                         {doneSubs > 0 && <span>{fa(doneSubs)} از {fa(task.subtasks.length)} زیرکار</span>}
                       </span>
                     )}
                   </button>
-                  <ChevronLeft className="h-3.5 w-3.5 shrink-0 text-[var(--text-3)]" />
-                </RailRow>
+                  <ChevronLeft className="h-3.5 w-3.5 shrink-0 text-[var(--text-3)]" aria-hidden="true" />
+                </li>
               );
             })}
-          </Rail>
+          </ul>
         )}
-      </section>
+      </HomeBlock>
     );
   }
 
   function renderHabitRail() {
     return (
-      <section className="space-y-2">
-        <SectionHeader
-          size="section"
-          title="عادت‌های امروز"
-          action={
-            <button type="button" onClick={() => setActiveTab('habits')} className="flex min-h-11 items-center gap-1 px-1 text-[12px] font-medium text-[var(--accent-fg)]">
-              همه
-              <ArrowUpLeft className="h-3 w-3" />
-            </button>
-          }
-        />
+      <HomeBlock tone="habits" icon={Flame} className="hc-ledger" eyebrow="یک لمس تا ثبت" title="عادت‌های امروز" aside={
+        <button type="button" onClick={() => setActiveTab('habits')} className="hc-link">
+          همه
+          <ArrowUpLeft className="h-3.5 w-3.5" aria-hidden="true" />
+        </button>
+      }>
         {todayHabits.length === 0 ? (
-          <Rail>
-            <RailRow>
-              <span className="text-[12px] text-[var(--text-3)]">عادتی برای امروز برنامه‌ریزی نشده است.</span>
-            </RailRow>
-          </Rail>
+          <p className="hc-empty">عادتی برای امروز برنامه‌ریزی نشده است.</p>
         ) : (
-          <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+          <div className="hc-chips no-scrollbar">
             {todayHabits.map(({ habit, log, stats }) => {
               const isCompleted = log?.status === 'completed';
               const currentVal = log?.value ?? 0;
@@ -826,18 +811,15 @@ export function DashboardPage() {
                   type="button"
                   aria-label={habit.trackingMode === 'quantitative' ? `${habit.name} — ${currentVal} از ${habit.targetValue}` : `${habit.name} — ${isCompleted ? 'ثبت شده' : 'ثبت نشده'}`}
                   onClick={() => void handleQuickHabitAction(habit, log ?? null)}
-                  className="flex min-h-11 shrink-0 items-center gap-2.5 rounded-[var(--r-rail)] border px-3 py-2.5 transition-colors"
-                  style={{
-                    borderColor: isCompleted ? 'color-mix(in srgb, var(--accent-fg) 45%, transparent)' : 'var(--border)',
-                    background: isCompleted ? 'color-mix(in srgb, var(--accent) 12%, transparent)' : 'var(--surface-1)',
-                  }}
+                  className="hc-chip-habit"
+                  data-done={isCompleted ? 'true' : undefined}
                 >
-                  <span className="grid h-7 w-7 place-items-center rounded-full" style={{ background: isCompleted ? 'var(--accent)' : 'color-mix(in srgb, var(--accent-fg) 12%, transparent)', color: isCompleted ? 'var(--accent-on)' : 'var(--accent-fg)' }}>
+                  <span className="hc-chip-habit__mark" aria-hidden="true">
                     {isCompleted ? <Check className="h-3.5 w-3.5" strokeWidth={3} /> : <HabitIcon name={habit.icon} className="h-3.5 w-3.5" color="currentColor" />}
                   </span>
                   <span className="text-start">
-                    <span className="block max-w-[112px] truncate text-[12px] font-medium text-[var(--text)]">{habit.name}</span>
-                    <span className="mt-0.5 flex items-center gap-1 text-[12px] text-[var(--text-3)]">
+                    <span className="hc-chip-habit__name">{habit.name}</span>
+                    <span className="hc-chip-habit__meta">
                       {habit.trackingMode === 'quantitative' ? <span>{fa(currentVal)} از {fa(habit.targetValue)} {habit.unit}</span> : <span>{isCompleted ? 'ثبت شد' : 'ثبت نشده'}</span>}
                       <span>، {fa(stats.currentStreak)} روز</span>
                     </span>
@@ -847,7 +829,7 @@ export function DashboardPage() {
             })}
           </div>
         )}
-      </section>
+      </HomeBlock>
     );
   }
 
@@ -855,13 +837,14 @@ export function DashboardPage() {
     // `home-ready` is the stable hook the suite waits on: the visual language has
     // changed several times behind it, and tests should not care which one is current.
     <NumeralScriptContext.Provider value="persian">
-    <div className="home-command space-y-4 pb-2" data-testid="home-ready" data-board={boardMode}>
+    <div className="home-command space-y-4 pb-2" data-testid="home-ready" data-board={boardMode} style={homeLight}>
       {/* ── «فرمانگاه امروز»: the first screen answers «what now?» ───────────
           The greeting and the day, one box that takes a sentence, the living
           orbit (the only place today's three numbers are shown) and the one
           step worth doing next. */}
       <FlagshipHero
         section="dashboard"
+        className="hc-hero"
         icon={Planet}
         eyebrow={sectionEyebrow('dashboard')}
         badge={<span className="hc-progress"><span>پیشرفت امروز</span><b>{fa(summary.dailyProgressPercent)}٪</b></span>}

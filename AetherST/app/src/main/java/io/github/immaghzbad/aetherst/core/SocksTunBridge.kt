@@ -431,86 +431,53 @@ class SocksTunBridge(
             " tun=${tunnelFlowCount.get()} dir=${directFlowCount.get()} assocRe=${associatePool.reuseCount.get()} assocNew=${associatePool.establishCount.get()}")
     }
 
-    private val associatePool = SharedAssociatePool()
-    private inner class SharedAssociatePool {
-        private val lock = Any()
-        private var ctrl: Socket? = null
-        private var relay: InetSocketAddress? = null
-        private var upstreamKey: String = ""
-        val reuseCount = AtomicLong(0)
-        val establishCount = AtomicLong(0)
-        @Volatile
-        var multiplexUnsupported: Boolean = false
-        fun relayFor(): InetSocketAddress? {
-            if (multiplexUnsupported) return null
-            synchronized(lock) {
-                val key = "$socksHost:$socksPort"
-                val c = ctrl
-                val r = relay
-                if (c != null && r != null && key == upstreamKey && !c.isClosed && c.isConnected) {
-                    reuseCount.incrementAndGet()
-                    return r
-                }
-                runCatching { ctrl?.close() }
-                ctrl = null
-                relay = null
-                val s = Socket()
-                if (!vpnService.protect(s)) {
-                    runCatching { s.close() }
-                    return null
-                }
-                s.tcpNoDelay = true
-                s.keepAlive = true
-                try {
-                    s.connect(InetSocketAddress(socksHost, socksPort), connectTimeoutMs())
-                } catch (_: Exception) {
-                    runCatching { s.close() }
-                    return null
-                }
-                val ins = s.getInputStream()
-                val out = s.getOutputStream()
-                if (!socksHandshake(ins, out)) {
-                    runCatching { s.close() }
-                    multiplexUnsupported = true
-                    LogRepository.w("[TunBridge] assoc shared handshake rejected, per-flow fallback")
-                    return null
-                }
-                out.write(socksRequest(3, null, ByteArray(4), 0))
-                out.flush()
-                val rep = readSocksReply(ins)
-                if (rep == null) {
-                    runCatching { s.close() }
-                    multiplexUnsupported = true
-                    LogRepository.w("[TunBridge] assoc shared reply rejected, per-flow fallback")
-                    return null
-                }
-                val host = if (rep.address.isAnyLocalAddress) runCatching { InetAddress.getByName(socksHost) }.getOrNull() ?: rep.address else rep.address
-                val addr = InetSocketAddress(host, rep.port)
-                ctrl = s
-                relay = addr
-                upstreamKey = key
-                establishCount.incrementAndGet()
-                if (establishCount.get() <= 3 || establishCount.get() % 25 == 0L) LogRepository.i("[TunBridge] assoc shared established relay=$addr via $key re=${reuseCount.get()}")
-                return addr
+    private val associatePool = SocksUdpAssociatePool(
+        currentUpstream = { socksHost to socksPort },
+        isRunning = { isRunning.get() && !stopRequested.get() },
+        connectTimeoutMs = ::connectTimeoutMs,
+        establish = ::establishSharedUdpAssociate,
+        onEstablished = { relay, key, reused, established ->
+            if (established <= 3 || established % 25 == 0L) {
+                LogRepository.i("[TunBridge] assoc shared established relay=$relay via $key re=$reused")
             }
+        },
+    )
+
+    private fun establishSharedUdpAssociate(
+        socket: Socket,
+        host: String,
+        port: Int,
+    ): SocksUdpAssociatePool.AssociationAttempt {
+        if (!vpnService.protect(socket)) return SocksUdpAssociatePool.AssociationAttempt(relay = null)
+        socket.tcpNoDelay = true
+        socket.keepAlive = true
+        try {
+            socket.connect(InetSocketAddress(host, port), connectTimeoutMs())
+        } catch (_: Exception) {
+            return SocksUdpAssociatePool.AssociationAttempt(relay = null)
         }
-        fun reset() {
-            synchronized(lock) {
-                runCatching { ctrl?.close() }
-                ctrl = null
-                relay = null
-                upstreamKey = ""
-            }
+        // SOCKS peers can accept TCP and then never answer. The pool tracks this socket so reset() can close it
+        // immediately; SO_TIMEOUT is a second bound if the peer ignores normal shutdown behavior.
+        socket.soTimeout = connectTimeoutMs()
+        val ins = socket.getInputStream()
+        val out = socket.getOutputStream()
+        if (!socksHandshake(ins, out)) {
+            LogRepository.w("[TunBridge] assoc shared handshake rejected, per-flow fallback")
+            return SocksUdpAssociatePool.AssociationAttempt(relay = null, multiplexUnsupported = true)
         }
-        fun onUpstreamChanged() {
-            synchronized(lock) {
-                runCatching { ctrl?.close() }
-                ctrl = null
-                relay = null
-                upstreamKey = ""
-                multiplexUnsupported = false
-            }
+        out.write(socksRequest(3, null, ByteArray(4), 0))
+        out.flush()
+        val reply = readSocksReply(ins)
+        if (reply == null) {
+            LogRepository.w("[TunBridge] assoc shared reply rejected, per-flow fallback")
+            return SocksUdpAssociatePool.AssociationAttempt(relay = null, multiplexUnsupported = true)
         }
+        val relayHost = if (reply.address.isAnyLocalAddress) {
+            runCatching { InetAddress.getByName(host) }.getOrNull() ?: reply.address
+        } else {
+            reply.address
+        }
+        return SocksUdpAssociatePool.AssociationAttempt(InetSocketAddress(relayHost, reply.port))
     }
     private fun processPacket(packet: ByteArray, len: Int) {
         noteGate()
@@ -1042,7 +1009,7 @@ class SocksTunBridge(
     ) {
         private val queue = java.util.concurrent.LinkedBlockingDeque<ByteArray>(8192)
         private val isClosed = AtomicBoolean(false)
-        private var sock: Socket? = null
+        @Volatile private var sock: Socket? = null
         private val mySeq = AtomicLong((100000..900000).random().toLong())
         private val myAck = AtomicLong((initialSeq + 1) and 0xFFFFFFFFL)
         private val connected = AtomicBoolean(false)
@@ -1211,6 +1178,10 @@ class SocksTunBridge(
                 state.set(TcpState.CONNECTING)
                 val s = Socket()
                 sock = s
+                if (isClosed.get() || !isRunning.get() || stopRequested.get()) {
+                    runCatching { s.close() }
+                    return
+                }
                 s.tcpNoDelay = true
                 s.keepAlive = true
                 s.receiveBufferSize = 262144
@@ -1245,6 +1216,7 @@ class SocksTunBridge(
                         sendRstOnce()
                         return
                     }
+                    s.soTimeout = connectTimeoutMs()
                     ins = s.getInputStream()
                     out = BufferedOutputStream(s.getOutputStream(), 131072)
                     if (!socksHandshake(ins, out)) {
@@ -1259,6 +1231,7 @@ class SocksTunBridge(
                         sendRstOnce()
                         return
                     }
+                    s.soTimeout = 0
                 }
                 connected.set(true)
                 state.set(TcpState.ESTABLISHED)
@@ -1424,8 +1397,8 @@ class SocksTunBridge(
     ) {
         private val payloadQueue = LinkedBlockingQueue<ByteArray>(2048)
         private val isClosed = AtomicBoolean(false)
-        private var ctrlSock: Socket? = null
-        private var udpSock: DatagramSocket? = null
+        @Volatile private var ctrlSock: Socket? = null
+        @Volatile private var udpSock: DatagramSocket? = null
         private val lastActivity = AtomicLong(SystemClock.elapsedRealtime())
 
         fun queue(data: ByteArray): Boolean {
@@ -1485,6 +1458,7 @@ class SocksTunBridge(
                     header = ByteArray(0)
                 } else {
                     sharedRelay = associatePool.relayFor()
+                    if (isClosed.get() || !isRunning.get() || stopRequested.get()) return
                     if (sharedRelay != null) {
                         relayHost = sharedRelay.address
                         relayPort = sharedRelay.port
@@ -1492,6 +1466,10 @@ class SocksTunBridge(
                     } else {
                         val ctrl = Socket()
                         ctrlSock = ctrl
+                        if (isClosed.get() || !isRunning.get() || stopRequested.get()) {
+                            runCatching { ctrl.close() }
+                            return
+                        }
                         if (!vpnService.protect(ctrl)) {
                             LogRepository.w("[TunBridge] UDP protect ctrl failed for $targetIpStr:$serverPort")
                         }
@@ -1503,6 +1481,7 @@ class SocksTunBridge(
                             close()
                             return
                         }
+                        ctrl.soTimeout = connectTimeoutMs()
                     val ins = ctrl.getInputStream()
                     val out = ctrl.getOutputStream()
                     if (!socksHandshake(ins, out)) {
@@ -1524,8 +1503,13 @@ class SocksTunBridge(
                     }
                 }
 
+                if (isClosed.get() || !isRunning.get() || stopRequested.get()) return
                 val relaySocket = DatagramSocket()
                 udpSock = relaySocket
+                if (isClosed.get() || !isRunning.get() || stopRequested.get()) {
+                    runCatching { relaySocket.close() }
+                    return
+                }
                 if (isDirect && directNetwork != null) {
                     val network = directNetwork
                     network.bindSocket(relaySocket)

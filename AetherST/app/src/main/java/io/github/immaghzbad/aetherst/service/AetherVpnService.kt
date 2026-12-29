@@ -33,6 +33,8 @@ import io.github.immaghzbad.aetherst.core.TorController
 import io.github.immaghzbad.aetherst.core.RoutingEngine
 import io.github.immaghzbad.aetherst.shared.core.IranBypass
 import io.github.immaghzbad.aetherst.core.SocksTunBridge
+import io.github.immaghzbad.aetherst.core.SocksTunBridgeOwner
+import io.github.immaghzbad.aetherst.core.SocksTunBridgeOwnerToken
 import io.github.immaghzbad.aetherst.platform.PlatformContext
 import io.github.immaghzbad.aetherst.platform.getSettings
 import io.github.immaghzbad.aetherst.shared.data.ActiveProxyProvider
@@ -71,6 +73,7 @@ class AetherVpnService : VpnService() {
     @Volatile private var vpnInterface: ParcelFileDescriptor? = null
     @Volatile private var hevEngine: HevTun2SocksEngine? = null
     @Volatile private var socksBridge: SocksTunBridge? = null
+    @Volatile private var socksBridgeOwnerToken: SocksTunBridgeOwnerToken? = null
     private var routingEngine: RoutingEngine? = null
     @Volatile private var activeTunnelEngine: TunnelEngine? = null
 
@@ -102,6 +105,7 @@ class AetherVpnService : VpnService() {
         @Volatile
         private var liveInstance: Int = 0
         private val instanceSeq = AtomicLong(0)
+        private val bridgeOwnerSeq = AtomicLong(0)
         const val ACTION_START = "io.github.immaghzbad.aetherst.ACTION_START"
         const val ACTION_STOP = "io.github.immaghzbad.aetherst.ACTION_STOP"
         const val ACTION_RESTART = "io.github.immaghzbad.aetherst.ACTION_RESTART"
@@ -464,17 +468,23 @@ class AetherVpnService : VpnService() {
             ACTION_START -> {
                 if (!commandInFlight && startupJob?.isActive == true) {
                     LogRepository.i("[VpnService] duplicate start received while attempt ${activeAttemptId.get()} is already bringing the tunnel up -> keeping that attempt")
-                    showInitialNotification()
+                    if (!showInitialNotification()) return START_NOT_STICKY
                 } else {
                     commandInFlight = true
                     val commandId = issueCommand(userStop = false)
-                    showInitialNotification()
+                    if (!showInitialNotification()) {
+                        commandInFlight = false
+                        return START_NOT_STICKY
+                    }
                     startAfterPendingReconnects(commandId)
                 }
             }
             ACTION_RESTART -> {
                 commandInFlight = true
-                showInitialNotification()
+                if (!showInitialNotification()) {
+                    commandInFlight = false
+                    return START_NOT_STICKY
+                }
                 restartTunnel(issueCommand(userStop = false))
             }
             ACTION_STOP -> {
@@ -483,7 +493,10 @@ class AetherVpnService : VpnService() {
                 stopVpnService(issueCommand(userStop = true))
             }
             ACTION_SWITCH_HEV -> {
-                showInitialNotification()
+                if (!showInitialNotification()) {
+                    ConnectionController.reportEngineSwitchResult(intent.getLongExtra("requestId", 0L), false)
+                    return START_NOT_STICKY
+                }
                 val host = intent.getStringExtra("host") ?: "127.0.0.1"
                 val port = intent.getIntExtra("port", Bridge.psiphonProxyPort.value ?: 0)
                 val requestId = intent.getLongExtra("requestId", 0L)
@@ -513,7 +526,10 @@ class AetherVpnService : VpnService() {
                     LogRepository.i("[VpnService] System-initiated start (always-on VPN) → connecting")
                     commandInFlight = true
                     val commandId = issueCommand(userStop = false)
-                    showInitialNotification()
+                    if (!showInitialNotification()) {
+                        commandInFlight = false
+                        return START_NOT_STICKY
+                    }
                     startAfterPendingReconnects(commandId)
                 } else {
                     LogRepository.i("[VpnService] Ignored unexpected action ${intent.action}")
@@ -550,10 +566,12 @@ class AetherVpnService : VpnService() {
         // wait here used to freeze the UI). A newer command supersedes this asynchronous revoke cleanup.
         val engine = hevEngine
         val bridge = socksBridge
+        val bridgeOwnerToken = socksBridgeOwnerToken
         val descriptor = vpnInterface
         // Keep the engine reference until it has drained: a quick reconnect must see the old native-loop owner and
         // wait for it, rather than starting a second loop after this asynchronous cleanup was superseded.
         socksBridge = null
+        socksBridgeOwnerToken = null
         vpnInterface = null
         activeTunnelEngine = null
         lastHevUpstream = null
@@ -578,8 +596,8 @@ class AetherVpnService : VpnService() {
                 LogRepository.w("[VpnService] revoke cleanup left the previous HEV loop owned; a replacement will wait for it")
             }
             try {
-                if (bridge?.stopAndAwait() == false) {
-                    LogRepository.w("[VpnService] SOCKS/TUN bridge did not drain within its shutdown bound after revoke")
+                if ((bridge != null || bridgeOwnerToken != null) && !SocksTunBridgeOwner.stop(bridge, bridgeOwnerToken)) {
+                    LogRepository.w("[VpnService] SOCKS/TUN bridge did not drain within its shutdown bound after revoke; replacement starts remain fenced")
                 }
             } finally {
                 runCatching { descriptor?.close() }
@@ -681,8 +699,17 @@ class AetherVpnService : VpnService() {
             startupToCancel?.cancelAndJoin()
             if (commandCounter.get() != commandId || isUserInitiatedStop) return@launch
             // The status collector may have dropped the foreground state (STOPPED) between the start command and
-            // this attempt; a startForegroundService() call is only honoured while the service is foreground.
-            ensureForeground()
+            // this attempt; never raise a TUN if Android refuses the required foreground state.
+            if (!ensureForeground()) {
+                LogRepository.e("[VpnService] refusing to raise a TUN without foreground-service ownership")
+                synchronized(commandCounter) {
+                    if (commandCounter.get() == commandId) {
+                        commandInFlight = false
+                        runCatching { stopSelf() }
+                    }
+                }
+                return@launch
+            }
 
             val currentStatus = ConnectionController.status.value
             if (!reattach && vpnInterface != null) {
@@ -726,7 +753,23 @@ class AetherVpnService : VpnService() {
 
             runCatching { wakeLock?.acquire(4 * 60 * 60 * 1000L) }.onFailure { LogRepository.w("[VpnService] wakeLock acquire failed: ${it.message}") }
 
+            val bridgeOwnerToken = SocksTunBridgeOwnerToken(
+                serviceInstanceId = instanceId,
+                commandId = commandId,
+                attemptId = attemptId,
+                ownerGeneration = bridgeOwnerSeq.incrementAndGet(),
+            )
             try {
+                val previousBridge = socksBridge
+                val previousBridgeToken = socksBridgeOwnerToken
+                if (!SocksTunBridgeOwner.stopBeforeNewAttempt(previousBridge, previousBridgeToken, bridgeOwnerToken)) {
+                    throw IllegalStateException("Previous SOCKS/TUN bridge did not drain; refusing to overlap bridge workers")
+                }
+                if (socksBridge === previousBridge) {
+                    socksBridge = null
+                    socksBridgeOwnerToken = null
+                }
+
                 val config = AetherConfigRepository.getInstance(getSettings(PlatformContext(this@AetherVpnService))).config.value
 
                 routingEngine = RoutingEngine(config.routingRules)
@@ -784,12 +827,6 @@ class AetherVpnService : VpnService() {
                 } else {
                     val psiphonUrl = ActiveProxyProvider.psiphonProxyUrl
                     val (bridgeHost, bridgePort) = resolveEffectiveSocks(config, psiphonUrl)
-                    socksBridge?.let { previousBridge ->
-                        socksBridge = null
-                        if (!previousBridge.stopAndAwait()) {
-                            throw IllegalStateException("Previous SOCKS/TUN bridge did not drain; refusing to overlap bridge workers")
-                        }
-                    }
                     val newBridge = SocksTunBridge(
                         vpnService = this@AetherVpnService,
                         tunDescriptor = descriptor,
@@ -799,10 +836,34 @@ class AetherVpnService : VpnService() {
                         blockedPackagesProvider = { val cfg = AetherConfigRepository.getInstance(getSettings(PlatformContext(this@AetherVpnService))).config.value
                             if (cfg.tunnelAllApps) emptySet() else cfg.blockedPackages },
                         routingEngine = routingEngine!!
-                    ).apply { start() }
+                    )
                     socksBridge = newBridge
-                    if (activeAttemptId.get() != attemptId) {
-                        discardStaleTunResources(attemptId, descriptor, bridge = newBridge)
+                    socksBridgeOwnerToken = bridgeOwnerToken
+                    val started = SocksTunBridgeOwner.start(newBridge, bridgeOwnerToken) {
+                        activeAttemptId.get() == attemptId &&
+                            commandCounter.get() == commandId &&
+                            vpnInterface === descriptor &&
+                            !isUserInitiatedStop
+                    }
+                    if (!started) {
+                        if (activeAttemptId.get() != attemptId || commandCounter.get() != commandId) {
+                            discardStaleTunResources(
+                                attemptId,
+                                descriptor,
+                                bridge = newBridge,
+                                bridgeOwnerToken = bridgeOwnerToken,
+                            )
+                            throw IllegalStateException("Connection attempt invalidated while the SOCKS bridge was starting")
+                        }
+                        throw IllegalStateException("Previous SOCKS/TUN bridge did not drain; refusing to overlap bridge workers")
+                    }
+                    if (activeAttemptId.get() != attemptId || commandCounter.get() != commandId) {
+                        discardStaleTunResources(
+                            attemptId,
+                            descriptor,
+                            bridge = newBridge,
+                            bridgeOwnerToken = bridgeOwnerToken,
+                        )
                         throw IllegalStateException("Connection attempt invalidated while the SOCKS bridge was starting")
                     }
                     lastBridgeUpstream = "$bridgeHost:$bridgePort"
@@ -953,15 +1014,19 @@ class AetherVpnService : VpnService() {
         descriptor: ParcelFileDescriptor,
         engine: HevTun2SocksEngine? = null,
         bridge: SocksTunBridge? = null,
+        bridgeOwnerToken: SocksTunBridgeOwnerToken? = null,
     ) {
         engine?.let {
             val stopped = awaitHevLoopStopped(it, "stale attempt $attemptId")
             if (stopped && hevEngine === it) hevEngine = null
         }
         bridge?.let {
-            if (socksBridge === it) socksBridge = null
-            if (!it.stopAndAwait()) {
-                LogRepository.w("[VpnService] SOCKS/TUN bridge did not drain for stale attempt $attemptId")
+            val drained = SocksTunBridgeOwner.stop(it, bridgeOwnerToken)
+            if (!drained) {
+                LogRepository.w("[VpnService] SOCKS/TUN bridge did not drain for stale attempt $attemptId; replacement starts remain fenced")
+            } else if (socksBridge === it) {
+                socksBridge = null
+                socksBridgeOwnerToken = null
             }
         }
         if (vpnInterface === descriptor) vpnInterface = null
@@ -1358,9 +1423,15 @@ class AetherVpnService : VpnService() {
                     hevEngine = null
                 }
                 val bridge = socksBridge
-                socksBridge = null
-                if (bridge != null && !bridge.stopAndAwait()) {
-                    LogRepository.w("[VpnService] SOCKS/TUN bridge did not drain within its shutdown bound")
+                val bridgeOwnerToken = socksBridgeOwnerToken
+                if (bridge != null || bridgeOwnerToken != null) {
+                    val drained = SocksTunBridgeOwner.stop(bridge, bridgeOwnerToken)
+                    if (!drained) {
+                        LogRepository.w("[VpnService] SOCKS/TUN bridge did not drain within its shutdown bound; replacement starts remain fenced")
+                    } else if (socksBridge === bridge) {
+                        socksBridge = null
+                        socksBridgeOwnerToken = null
+                    }
                 }
                 closeVpnInterface(attemptId)
                 activeTunnelEngine = null
@@ -1831,11 +1902,11 @@ class AetherVpnService : VpnService() {
 
     /**
      * Re-asserts the foreground state for an attempt that is already running inside this service (reattach,
-     * auto-reconnect, restart): it only repairs a state we dropped ourselves and never tears the session down
-     * if the platform refuses - the start commands still go through [showInitialNotification].
+     * auto-reconnect, restart). A refused re-assert must abort tunnel bring-up: a VPN session cannot safely outlive
+     * the foreground-service requirement that owns it.
      */
-    private fun ensureForeground() {
-        if (inForeground) return
+    private fun ensureForeground(): Boolean {
+        if (inForeground) return true
         try {
             val notification = buildNotification("Connecting...")
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -1845,12 +1916,14 @@ class AetherVpnService : VpnService() {
             }
             inForeground = true
             LogRepository.i("[VpnService] foreground state re-asserted for the running attempt")
+            return true
         } catch (e: Exception) {
             LogRepository.w("[VpnService] foreground re-assert refused: ${e.message}")
+            return false
         }
     }
 
-    private fun showInitialNotification() {
+    private fun showInitialNotification(): Boolean {
         val text = when (ConnectionController.status.value) {
             ConnectionStatus.RUNNING, ConnectionStatus.TUN_ACTIVE -> "VPN connected"
             ConnectionStatus.RECONNECTING -> "Reconnecting..."
@@ -1866,10 +1939,12 @@ class AetherVpnService : VpnService() {
                 startForeground(NOTIFICATION_ID, notification)
             }
             inForeground = true
+            return true
         } catch (e: Exception) {
             inForeground = false
             LogRepository.w("[VpnService] startForeground failed: ${e.message}")
             try { stopSelf() } catch (_: Exception) {}
+            return false
         }
     }
 
@@ -1998,9 +2073,11 @@ class AetherVpnService : VpnService() {
         stopStatsJob()
         val engineToStop = hevEngine
         val bridgeToStop = socksBridge
+        val bridgeOwnerToken = socksBridgeOwnerToken
         val descriptorToClose = vpnInterface
         hevEngine = null
         socksBridge = null
+        socksBridgeOwnerToken = null
         vpnInterface = null
         activeTunnelEngine = null
         scope.cancel()
@@ -2021,14 +2098,16 @@ class AetherVpnService : VpnService() {
         if (stopOwnedSession) {
             LogRepository.w("[VpnService] service destroyed while $st -> the session cannot outlive its TUN")
         }
-        if (engineToStop != null || bridgeToStop != null || descriptorToClose != null || stopOwnedSession) {
+        if (engineToStop != null || bridgeToStop != null || bridgeOwnerToken != null || descriptorToClose != null || stopOwnedSession) {
             CrashGuard.scope.launch {
                 engineSwitchMutex.withLock {
                     val drained = awaitHevLoopStopped(engineToStop, "VPN service destruction")
                     if (!drained) LogRepository.w("[VpnService] service destruction left the native HEV owner draining")
                     try {
-                        if (bridgeToStop?.stopAndAwait() == false) {
-                            LogRepository.w("[VpnService] service destruction left SOCKS/TUN bridge workers draining")
+                        if ((bridgeToStop != null || bridgeOwnerToken != null) &&
+                            !SocksTunBridgeOwner.stop(bridgeToStop, bridgeOwnerToken)
+                        ) {
+                            LogRepository.w("[VpnService] service destruction left SOCKS/TUN bridge workers draining; replacement starts remain fenced")
                         }
                     } finally {
                         runCatching { descriptorToClose?.close() }

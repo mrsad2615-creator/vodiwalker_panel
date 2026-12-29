@@ -8,8 +8,10 @@
 
 - شاخه: `arena/82ad2bbd-vodiwalker-panel`، وضعیت PR: باز.
 - نسخهٔ مرجع درخواستی: `8ec9d7e9ed5847b40f0cd0e830ac9478f187083d`؛ در مخزن حاضر موجود است.
-- HEAD هنگام ممیزی: `905029df32c6e4c69e88ef330796678d3ccc8ce0`؛ فرزند مستقیم/غیرمحصولی پس از مرجع، شامل به‌روزرسانی لاگ رندر CI.
-- فایل‌های پیش‌تر untracked یعنی `.agents/` و `skills-lock.json` دست‌نخورده نگه داشته شدند.
+- HEAD هنگام ممیزی اولیه: `905029df32c6e4c69e88ef330796678d3ccc8ce0`؛ snapshot آن زمان فرزند مستقیم/غیرمحصولی پس از مرجع بود.
+- HEAD در شروع ادامهٔ این ممیزی: `36d91ea75b9889e31cd9cf198271f82572376584` روی همان شاخهٔ PR باز؛ بنابراین گزارش اولیهٔ پایین‌تر به‌تنهایی وضعیت فعلی را توصیف نمی‌کرد.
+- تغییرات مرحلهٔ قبلی با commit `36d91ea` ثبت و push شدند. CI run `52597697274` برای همان SHA با موفقیت build، تست‌های unit/Robolectric، Desktop JVM، screenshots و quality gate را گذراند. به‌علت `[verify-only]`، انتشار و نصب/تأیید emulator اجرا نشدند.
+- فایل‌های پیش‌تر untracked یعنی `.agents/` و `skills-lock.json` در ممیزی اولیه دست‌نخورده نگه داشته شدند.
 - میزبان محلی Java/JDK ندارد و `ANDROID_HOME`/`ANDROID_SDK_ROOT` نیز تنظیم نیست؛ فایل‌های `adb` و `android.jar` در مسیرهای متداول workspace پیدا نشدند. اجرای `./gradlew :app:testDebugUnitTest --no-daemon` پیش از شروع Gradle با خطای `JAVA_HOME is not set and no 'java' command could be found` متوقف شد.
 - اجرای CI ثبت‌شده برای مرجع کد `8ec9d7e` قبلاً build، Desktop JVM compile، تست‌های unit/Robolectric، تصاویر UI و quality gate با امتیاز 98/100 را گذرانده بود. این نتیجه **تغییرات محلی همین ممیزی را پوشش نمی‌دهد**.
 - نصب روی emulator/device در CI قبلی به‌علت نبود دسترسی `/dev/kvm` اجرا نشد. هنوز هیچ تأیید واقعی روی POCO X3 Pro / Android 12 نداریم.
@@ -45,7 +47,26 @@
 - **شواهد پیش از اصلاح:** `SocksTunBridge.isVoipPort` در `SocksTunBridge.kt` هر پورت `>=1024` را VoIP می‌گرفت؛ این شامل بخش عمدهٔ پورت‌های پویا/خصوصی بود و مهلت نگهداری UDP را از 60 به 180 ثانیه افزایش می‌داد.
 - **اثر:** تشخیص نادرست نوع ترافیک، عمر بی‌دلیل socket/session و مصرف منابع بیشتر؛ پورت به‌تنهایی RTP پویا را از ترافیک عادی متمایز نمی‌کند.
 - **اصلاح محلی:** سیاست مستقل `UdpFlowIdlePolicy` مهلت 180 ثانیه را به پورت‌های سرویس شناخته‌شدهٔ SIP/STUN/TURN (`5060`, `3478`, `5349`) محدود می‌کند؛ پورت‌های ناشناخته و ephemeral از timeout عادی استفاده می‌کنند. بسته‌های فعال همچنان با مشاهدهٔ ترافیک timestamp خود را تازه می‌کنند.
-- **پس‌آزمون:** `UdpFlowIdlePolicyTest` موارد سرویس شناخته‌شده، DNS، پورت‌های ephemeral و شماره‌پورت نامعتبر را پوشش می‌دهد. تست‌ها هنوز اجرا نشده‌اند.
+- **پس‌آزمون:** `UdpFlowIdlePolicyTest` موارد سرویس شناخته‌شده، DNS، پورت‌های ephemeral و شماره‌پورت نامعتبر را در CI همان changeset قبلی پوشش داد.
+
+### P1 — SOCKS UDP handshake می‌توانست shutdown را معطل کند و timeout پس از آزادشدن قفل آغاز می‌شد — اصلاح محلی، CI pending
+
+- **شواهد:** `SharedAssociatePool.relayFor()` پیش‌تر کل TCP connect و SOCKS greeting/UDP ASSOCIATE response را داخل `synchronized(lock)` انجام می‌داد. peer می‌توانست TCP را بپذیرد ولی پاسخ SOCKS ندهد؛ read-timeout هم تنظیم نبود. `stop()` پس از cancel و بستن sessionها برای `associatePool.reset()` همان monitor را می‌خواست، بنابراین می‌توانست نامحدود پیش از ورود `stopAndAwait()` به `withTimeoutOrNull` متوقف بماند.
+- **اثر:** توقف/revoke/restart VPN ممکن بود منتظر peer معیوب بماند؛ timeout سه‌ثانیه‌ای ظاهری تضمین bounded shutdown نمی‌داد.
+- **اصلاح در worktree فعلی:** عملیات شبکه از state lock خارج شد؛ socket درحال handshake ثبت می‌شود تا reset/upstream-change آن را بدون گرفتن establishment lock ببندد؛ read-timeout اضافه شد. sessionهای TCP/UDP نیز socket را قبل از I/O منتشر می‌کنند و پس از stop، socket دیرساخته را می‌بندند تا force-close نتواند آن را از دست بدهد.
+- **پس‌آزمون افزوده‌شده:** `SocksUdpAssociatePoolLifecycleTest` peer خاموش را شبیه‌سازی می‌کند و بسته‌شدن socket و برگشت سریع reset را می‌سنجد. تست هنوز اجرا نشده است.
+
+### P1 — timeout teardown، reference bridge را رها می‌کرد و replacement قادر به جلوگیری از overlap نبود — اصلاح محلی، CI pending
+
+- **شواهد:** `cleanupResources` و `onDestroy`/`onRevoke` reference را پیش از اثبات drain پاک می‌کردند. وقتی `stopAndAwait()` false برمی‌گشت، bridge جاری دیگر در service بعدی قابل‌دسترسی نبود؛ start جدید می‌توانست یک worker set دیگر بسازد.
+- **اصلاح در worktree فعلی:** `SocksTunBridgeOwner` مالک process-wide را با token service-instance/command/attempt نگه می‌دارد. هر TUN جدید باید مالک قبلی را drain کند؛ اگر drain ناموفق باشد replacement شروع نمی‌شود. cleanup stale فقط bridge/token خودش را می‌بندد و مالک یک service جدید را متوقف نمی‌کند.
+- **پس‌آزمون افزوده‌شده:** `SocksTunBridgeOwnerLifecycleTest` تعویض service owner را می‌سنجد. CI و آزمون واقعی service/device هنوز pending هستند.
+
+### P2 — خطای re-assert foreground مانع bring-up تونل نمی‌شد — اصلاح محلی، device test pending
+
+- **شواهد:** `ensureForeground()` failure را فقط log می‌کرد و `startAttempt` همچنان به establish کردن TUN/core ادامه می‌داد؛ بنابراین در مسیر reattach/reconnect، تونل می‌توانست بدون foreground ownership لازم بالا بیاید.
+- **اصلاح در worktree فعلی:** foreground helper اکنون نتیجهٔ موفق/ناموفق برمی‌گرداند؛ start/restart/switchهایی که foreground اولیه را نتوانند ثبت کنند abort می‌شوند و `startAttempt` هنگام ردشدن re-assert اصلاً TUN نمی‌سازد و stop service را درخواست می‌کند.
+- **پس‌آزمون:** build/test CI برای همین patch و اجرای revoke/background transition روی Android واقعی هنوز انجام نشده‌اند.
 
 ## بررسی‌های ایستای انجام‌شده
 
@@ -55,7 +76,7 @@
 
 ## ریسک‌ها و کارهای باز باقیمانده
 
-1. **Lifecycle/TUN:** در کد محلی duplicate TUN descriptor، reader polling محدود، بستن DNS socketهای فعال و `SocksTunBridge.stopAndAwait()` با سقف 3s به teardownهای service افزوده شده و اگر bridge قبلی drain نشود start جدید رد می‌شود. `SocksTunBridgeLifecycleTest` و `LocalDnsResolverLifecycleTest` نوشته شده‌اند؛ build/Robolectric/runtime و آزمون POCO X3 Pro هنوز انجام نشده‌اند، پس lifecycle leak-free تأیید نیست.
+1. **Lifecycle/TUN:** نسخهٔ قبلی duplicate TUN descriptor، reader polling محدود، بستن DNS socketهای فعال و `SocksTunBridge.stopAndAwait()` با سقف 3s را اضافه کرده بود؛ CI همان نسخه را گذراند، اما دستگاه واقعی هنوز آزموده نشده است. در ادامهٔ فعلی دو race ایستا پیدا شد: handshake مشترک SOCKS UDP زیر monitor و بدون read-timeout می‌توانست `stop()` را پیش از آغاز timeout معطل کند؛ و teardown پس از timeout reference bridge را رها می‌کرد تا attempt/service بعدی نتواند overlap را منع کند. این patch حالا socket درحال اتصال را بیرون از lock قابل‌بستن می‌کند، read-timeout و post-close ownership checks می‌افزاید، مالکیت bridge را در process بین service instanceها نگه می‌دارد و در صورت عدم drain شروع بعدی را fail-closed رد می‌کند. تست‌های `SocksUdpAssociatePoolLifecycleTest` و `SocksTunBridgeOwnerLifecycleTest` افزوده شده‌اند؛ این patch هنوز در CI/اجرای Robolectric اعتبارسنجی نشده و POCO X3 Pro همچنان در دسترس آزمون این نوبت نیست.
 2. **Network correctness:** آزمون تغییر underlay، DNS، IPv4/IPv6، fragmentation، payloadهای malformed، backpressure و fail-closed بودن routeها روی آزمون‌های مناسب؛ اجرای دستگاه لازم است.
 3. **Native/JNI:** اجرای smoke test واقعی روی ABIهای تولیدی؛ تغییر APIهای حذف‌شده فقط با قابلیت پشتیبانی واقعی native انجام شود.
 4. **Credentials/security:** storage اندروید از `AndroidKeyStore` + AES-GCM و قواعد backup بهره می‌برد؛ argv محرمانه حذف شده، command log نمی‌شود و خروجی Core پیش از app log redaction می‌شود، اما هر چهار نوع credential Zero Trust هنوز در environment فرزندند (یافتهٔ P1 بالا). Core بسته‌بندی‌شده قرارداد pipe/FD یا FFI قابل‌استفاده نشان نداده؛ تا ارائهٔ artifact اصلاح‌شده، اجرای تست‌ها و آزمون زمان اجرا، امنیت end-to-end تأیید نیست.
@@ -66,11 +87,13 @@
 
 ## وضعیت تغییرات این نوبت
 
-تغییرات محلی و هنوز آزمایش‌نشده در manifest، `AetherWidgetProvider`, receiver خصوصی جدید، `SocksTunBridge`, `UdpFlowIdlePolicy`, `HevTun2SocksEngine`, `HevTun2SocksNative`, `AetherVpnService` و دو تست رگرسیون قرار دارند. هیچ‌کدام stage، commit یا push نشده‌اند. انتشار جدیدی از این تغییرات ساخته نشده است.
+تغییرات مرحلهٔ پیشین در commit `36d91ea75b9889e31cd9cf198271f82572376584` روی شاخه ثبت و push شدند؛ run `52597697274` برای همان SHA موفق شد. این نتایج به patch فعلی تعمیم داده نمی‌شوند.
+
+در ادامهٔ فعلی، تغییرات در `SocksTunBridge.kt`, `AetherVpnService.kt` و کلاس‌های جدید `SocksUdpAssociatePool.kt` و `SocksTunBridgeOwner.kt` به‌همراه دو تست lifecycle افزوده شده‌اند. این worktree هنوز اعتبارسنجی CI جدید ندارد. foreground start اکنون باید موفق شود وگرنه bring-up تونل متوقف می‌شود؛ bridge process-wide تا drain موفق مالک دارد، و handshake مشترک UDP هنگام stop قابل‌بستن است. انتشار، emulator و دستگاه واقعی اجرا نشده‌اند.
 
 ## گام بعدی
 
-1. پس از فراهم‌شدن JDK، اجرای `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:detekt`, buildهای debug/desktop و تست‌های C/JNI.
-2. اصلاح هر خطای کامپایل/آزمون پیش از گسترش refactor.
-3. ادامهٔ بررسی shutdown/session در `SocksTunBridge` و foreground/VPN lifecycle، سپس اضافه‌کردن تست‌های کنترل‌شده.
-4. ثبت هر نتیجهٔ device، performance و release فقط بعد از اجرای واقعی آن.
+1. اجرای تست‌های app unit/Robolectric، Android lint/detekt، buildهای debug/Desktop و screenshots روی CI برای patch فعلی؛ رفع خطاهای تازه پیش از ادعای تکمیل.
+2. بررسی خروجی CI و بازبینی diff برای races/cancellationهای باقی‌مانده در `onRevoke`, `onDestroy` و `stopAndAwait`.
+3. ادامهٔ P1 credentialهای Zero Trust در `AetherST/docs/AETHERST_SECURITY_REVIEW.md`: قرارداد CLI/Core هنوز token/client ID/secret را در child environment می‌گذارد و راه app-only امن وجود ندارد.
+4. آزمون واقعی Android 12/POCO X3 Pro برای foreground/revoke/reconnect، عملکرد، network correctness و release؛ فقط پس از اجرای حقیقی ثبت شود.

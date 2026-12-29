@@ -78,24 +78,15 @@ object AutoDetectRepository {
                     return@launch
                 }
                 updateState(_state.value.copy(currentStep = "Checking IPv6 connectivity...", progressPercent = 5))
-                val hasIPv6 = runCatching {
-                    var result = false
-                    repeat(3) { attempt ->
-                        updateState(_state.value.copy(currentStep = "Checking IPv6... attempt ${attempt + 1}/3", progressPercent = 5 + attempt))
-                        result = try { withTimeout(3500.milliseconds) { detectIPv6() } } catch (_: Exception) { false }
-                        if (result) return@runCatching true
-                        delay(350.milliseconds)
-                    }
-                    result
-                }.getOrDefault(false)
-                val hasUdp = runCatching {
-                    withTimeout(7000.milliseconds) { detectUdp() }
-                }.getOrDefault(true)
+                val hasIPv6 = detectIPv6WithRetries()
+                val hasUdp = withTimeoutOrNull(7000.milliseconds) {
+                    withContext(Dispatchers.IO) { detectUdp() }
+                } ?: NetworkCapability.UNKNOWN
                 updateState(
                     _state.value.copy(
                         liveFingerprint = NetworkFingerprint(
-                            networkType = "open",
-                            supportsDPI = false,
+                            networkType = NetworkCapabilityPolicy.networkType(NetworkCapability.UNKNOWN),
+                            supportsDPI = NetworkCapability.UNKNOWN,
                             supportsUDP = hasUdp,
                             supportsIPv6 = hasIPv6,
                             carrierOrIsp = "Detecting..."
@@ -104,13 +95,13 @@ object AutoDetectRepository {
                         progressPercent = 8
                     )
                 )
-                val isDPI = runCatching {
-                    withTimeout(7000.milliseconds) { detectDPI() }
-                }.getOrDefault(false)
+                val isDPI = withTimeoutOrNull(7000.milliseconds) {
+                    withContext(Dispatchers.IO) { detectDPI() }
+                } ?: NetworkCapability.UNKNOWN
                 updateState(
                     _state.value.copy(
                         liveFingerprint = NetworkFingerprint(
-                            networkType = if (isDPI) "restricted" else "open",
+                            networkType = NetworkCapabilityPolicy.networkType(isDPI),
                             supportsDPI = isDPI,
                             supportsUDP = hasUdp,
                             supportsIPv6 = hasIPv6,
@@ -131,7 +122,7 @@ object AutoDetectRepository {
                     res
                 }.getOrDefault(Pair("Unknown", "Unknown"))
                 val fingerprint = NetworkFingerprint(
-                    networkType = if (isDPI) "restricted" else "open",
+                    networkType = NetworkCapabilityPolicy.networkType(isDPI),
                     supportsDPI = isDPI,
                     supportsUDP = hasUdp,
                     supportsIPv6 = hasIPv6,
@@ -218,44 +209,55 @@ object AutoDetectRepository {
         }
     }
 
-    private fun detectIPv6(): Boolean {
-        val timeout = 2500
-        return try {
-            val sock = Socket()
-            try {
-                sock.connect(InetSocketAddress("2606:4700:4700::1111", 443), timeout)
-                sock.close()
-                true
-            } catch (_: Exception) {
-                try { sock.close() } catch (_: Exception) {}
-                try {
-                    val sock2 = Socket()
-                    sock2.connect(InetSocketAddress("2606:4700:4700::1111", 80), timeout)
-                    sock2.close()
-                    true
-                } catch (_: Exception) { false }
-            }
-        } catch (_: Exception) { false }
+    private suspend fun detectIPv6WithRetries(): NetworkCapability {
+        val observations = mutableListOf<NetworkCapability>()
+        repeat(3) { attempt ->
+            updateState(
+                _state.value.copy(
+                    currentStep = "Checking IPv6... attempt ${attempt + 1}/3",
+                    progressPercent = 5 + attempt
+                )
+            )
+            val result = withTimeoutOrNull(3500.milliseconds) {
+                withContext(Dispatchers.IO) { detectIPv6() }
+            } ?: NetworkCapability.UNKNOWN
+            observations += result
+            if (result == NetworkCapability.SUPPORTED || result == NetworkCapability.UNSUPPORTED) return result
+            if (attempt < 2) delay(350.milliseconds)
+        }
+        return NetworkCapabilityPolicy.combine(observations)
     }
 
-    private fun detectUdp(): Boolean {
-        return try {
-            val samples = measureUdpDnsLatency(UDP_TARGET_HOST, UDP_TARGET_PORT, 2)
-            samples.isNotEmpty()
-        } catch (_: Exception) { true }
+    private fun detectIPv6(): NetworkCapability = NetworkCapabilityPolicy.probe {
+        try {
+            Socket().use { it.connect(InetSocketAddress("2606:4700:4700::1111", 443), 2500) }
+            true
+        } catch (unsupported: UnsupportedOperationException) {
+            throw unsupported
+        } catch (_: Exception) {
+            Socket().use { it.connect(InetSocketAddress("2606:4700:4700::1111", 80), 2500) }
+            true
+        }
     }
 
-    private fun detectDPI(): Boolean {
+    private fun detectUdp(): NetworkCapability = NetworkCapabilityPolicy.probe {
+        measureUdpDnsLatency(UDP_TARGET_HOST, UDP_TARGET_PORT, 2).isNotEmpty()
+    }
+
+    private fun detectDPI(): NetworkCapability {
         return try {
-            val tcpOk = measureTcpLatency(TCP_TARGET_HOST, TCP_TARGET_PORT, 1).isNotEmpty()
-            val httpsOk = measureHttpsLatency(1).isNotEmpty()
-            if (tcpOk && !httpsOk) return true
-            val request = Request.Builder().url(CONNECTIVITY_CHECK_URL).header("User-Agent", "AetherST-AutoDetect/1.0").build()
+            val request = Request.Builder()
+                .url(CONNECTIVITY_CHECK_URL)
+                .header("User-Agent", "AetherST-AutoDetect/1.0")
+                .build()
             httpsClient.newCall(request).execute().use { response ->
-                if (response.isSuccessful || response.code == 204) return false
-                return response.code == 403 || response.code == 407
+                NetworkCapabilityPolicy.dpiResponse(response.code)
             }
-        } catch (_: Exception) { false }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            NetworkCapability.UNKNOWN
+        }
     }
 
     private fun detectIsp(): String {
@@ -343,18 +345,25 @@ object AutoDetectRepository {
         repeat(sampleCount) {
             try {
                 val query = buildDnsQuery("google.com")
-                val socket = DatagramSocket()
-                socket.soTimeout = 1200
-                val packet = DatagramPacket(query, query.size, InetSocketAddress(host, port))
-                val buffer = ByteArray(512)
-                val resp = DatagramPacket(buffer, buffer.size)
-                val start = System.nanoTime()
-                socket.send(packet)
-                socket.receive(resp)
-                val elapsed = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start)
-                socket.close()
-                if (elapsed in 1..4000 && resp.length > 12) samples.add(elapsed)
-            } catch (_: Exception) {}
+                DatagramSocket().use { socket ->
+                    socket.soTimeout = 1200
+                    val packet = DatagramPacket(query, query.size, InetSocketAddress(host, port))
+                    val buffer = ByteArray(512)
+                    val response = DatagramPacket(buffer, buffer.size)
+                    val start = System.nanoTime()
+                    socket.send(packet)
+                    socket.receive(response)
+                    val elapsed = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start)
+                    val matchingDnsReply = response.length > 12 &&
+                        buffer[0] == query[0] && buffer[1] == query[1] &&
+                        (buffer[2].toInt() and 0x80) != 0
+                    if (elapsed in 1..4000 && matchingDnsReply) samples.add(elapsed)
+                }
+            } catch (unsupported: UnsupportedOperationException) {
+                throw unsupported
+            } catch (_: Exception) {
+                // A UDP timeout or failed DNS endpoint is not proof that the network lacks UDP support.
+            }
             if (sampleCount > 1) Thread.sleep(60)
         }
         return samples
@@ -620,7 +629,7 @@ object AutoDetectRepository {
     ): AutoDetectResult {
         val successfulProtocols = protocolResults.filter { it.status == ProbeStatus.SUCCESS }
         val recommendedProtocol = if (successfulProtocols.isNotEmpty()) {
-            if (fingerprint.supportsDPI) {
+            if (fingerprint.supportsDPI == NetworkCapability.SUPPORTED) {
                 successfulProtocols.filter { it.protocol == AetherProtocol.MASQUE || it.protocol == AetherProtocol.GOOL }.minByOrNull { it.latencyMs }?.protocol ?: successfulProtocols.minByOrNull { it.latencyMs }!!.protocol
             } else {
                 successfulProtocols.minByOrNull { it.latencyMs }!!.protocol
@@ -636,7 +645,7 @@ object AutoDetectRepository {
         val recommendedScanMode = scanModeResults.filter { it.status == ProbeStatus.SUCCESS && it.gatewayFound }.map { it.scanMode }.firstOrNull()
             ?: when {
                 successfulProtocols.isEmpty() -> AetherScanMode.THOROUGH
-                fingerprint.supportsDPI -> AetherScanMode.IRONCLAD
+                fingerprint.supportsDPI == NetworkCapability.SUPPORTED -> AetherScanMode.IRONCLAD
                 else -> AetherScanMode.BALANCED
             }
         val confidence = calculateConfidence(protocolResults, mtuResult, noiseResults, scanModeResults)
@@ -645,10 +654,10 @@ object AutoDetectRepository {
             recommendedNoise = recommendedNoise,
             recommendedScanMode = recommendedScanMode,
             recommendedMtu = if (mtuResult.status == ProbeStatus.SUCCESS) mtuResult.discoveredMtu else 1100,
-            recommendedIpMode = if (fingerprint.supportsIPv6) AetherIpMode.DUAL else AetherIpMode.IPV4,
+            recommendedIpMode = if (fingerprint.supportsIPv6 == NetworkCapability.SUPPORTED) AetherIpMode.DUAL else AetherIpMode.IPV4,
             recommendedH2Mode = recommendedProtocol == AetherProtocol.MASQUE,
-            recommendedEch = fingerprint.supportsDPI && recommendedProtocol == AetherProtocol.MASQUE,
-            recommendedFragment = fingerprint.supportsDPI && recommendedProtocol == AetherProtocol.MASQUE,
+            recommendedEch = fingerprint.supportsDPI == NetworkCapability.SUPPORTED && recommendedProtocol == AetherProtocol.MASQUE,
+            recommendedFragment = fingerprint.supportsDPI == NetworkCapability.SUPPORTED && recommendedProtocol == AetherProtocol.MASQUE,
             recommendedNoDataCheck = recommendedProtocol != AetherProtocol.MASQUE,
             confidence = confidence,
             networkFingerprint = fingerprint

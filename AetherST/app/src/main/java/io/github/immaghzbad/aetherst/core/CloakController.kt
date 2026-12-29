@@ -1,19 +1,28 @@
 package io.github.immaghzbad.aetherst.core
 
 import android.content.Context
+import io.github.immaghzbad.aetherst.shared.core.ZeroTrustLogRedactor
 import io.github.immaghzbad.aetherst.shared.data.LogRepository
 import io.github.immaghzbad.aetherst.shared.model.AetherConfig
 import io.github.immaghzbad.aetherst.shared.model.AetherProtocol
 import java.io.File
 import java.net.ServerSocket
+import java.nio.charset.StandardCharsets
+import java.util.concurrent.locks.ReentrantLock
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 object CloakController {
     @Volatile private var cloakPort: Int = 40443
-    @Volatile private var running = false
+    private val lifecycle = CloakLifecycleState()
+    /** Serializes native start/stop; a stop request invalidates a start before waiting for this lock. */
+    private val nativeLifecycleLock = ReentrantLock(true)
     private val tailScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
+    private val tailLock = Any()
     private var tailJob: kotlinx.coroutines.Job? = null
+    private var tailToken: CloakLifecycleState.Token? = null
+
+    private const val MAX_LOG_TAIL_CHUNK_BYTES = 64 * 1024
 
     fun isSupported(config: AetherConfig): Boolean {
         return config.cloakEnabled && config.protocol == AetherProtocol.MASQUE && config.h2Mode
@@ -128,78 +137,184 @@ object CloakController {
             LogRepository.w("Cloak native library not available", "Cloak")
             return false
         }
-        try {
-            val level = when (config.cloakLogLevel) {
-                "error" -> 0
-                "warn" -> 1
-                "info" -> 2
-                else -> 3
-            }
-            CloakNative.setLogLevel(level)
-            val confPath = prepareConfig(context, config)
-            val rc = CloakNative.start(confPath)
-            running = rc == 0
-            if (running) {
-                LogRepository.i("Cloak started on 127.0.0.1:$cloakPort conf=$confPath", "Cloak")
-                startLogTail(context)
-            } else {
-                LogRepository.e("Cloak start failed rc=$rc", "Cloak")
-            }
-            return running
-        } catch (e: Exception) {
-            LogRepository.e("Cloak start exception: ${e.message}", "Cloak")
-            return false
+
+        val token = lifecycle.beginStart()
+        val level = when (config.cloakLogLevel) {
+            "error" -> 0
+            "warn" -> 1
+            "info" -> 2
+            else -> 3
         }
+        nativeLifecycleLock.lock()
+        try {
+            if (!lifecycle.isStarting(token)) return false
+            val rc = try {
+                // Clear any native instance left behind by a timed-out prior start before allocating a new port.
+                CloakNative.stop()
+                if (CloakNative.isRunning() != 0) {
+                    lifecycle.completeStart(token, started = false)
+                    LogRepository.e("Cloak previous native instance did not stop; refusing an overlapping start", "Cloak")
+                    return false
+                }
+                CloakNative.setLogLevel(level)
+                val confPath = prepareConfig(context, config)
+                CloakNative.start(confPath)
+            } catch (failure: Exception) {
+                lifecycle.completeStart(token, started = false)
+                runCatching { CloakNative.stop() }
+                LogRepository.e("Cloak start exception: ${failure.message}", "Cloak")
+                return false
+            } catch (failure: LinkageError) {
+                lifecycle.completeStart(token, started = false)
+                runCatching { CloakNative.stop() }
+                LogRepository.e("Cloak native start failed: ${failure.javaClass.simpleName}", "Cloak")
+                return false
+            }
+
+            if (!lifecycle.completeStart(token, started = rc == 0)) {
+                // stop() or a newer start invalidated this result while native start was running.
+                runCatching { CloakNative.stop() }
+                LogRepository.i("Cloak start completed after its lifecycle attempt was superseded; native instance stopped", "Cloak")
+                return false
+            }
+            if (rc != 0) {
+                runCatching { CloakNative.stop() }
+                LogRepository.e("Cloak start failed rc=$rc", "Cloak")
+                return false
+            }
+        } finally {
+            nativeLifecycleLock.unlock()
+        }
+
+        if (!lifecycle.isRunning(token)) return false
+        LogRepository.i("Cloak started on 127.0.0.1:$cloakPort", "Cloak")
+        startLogTail(context, config, token)
+        return lifecycle.isRunning(token) && isRunning()
     }
 
     fun stop() {
-        if (!running) return
+        val stopRequest = lifecycle.beginStop()
+        cancelLogTail(stopRequest.invalidatedToken)
+        nativeLifecycleLock.lock()
         try {
-            CloakNative.stop()
-            LogRepository.i("Cloak stopped", "Cloak")
-        } catch (e: Exception) {
-            LogRepository.w("Cloak stop failed: ${e.message}", "Cloak")
+            // A newer start supersedes this stop request; its native start is queued behind this lock.
+            if (!lifecycle.isStopped(stopRequest.token)) return
+            if (CloakNative.isAvailable()) {
+                // Native stop also reaps a worker that already exited, before a later start reuses JNI state.
+                val nativeActive = stopRequest.mayOwnNativeResources ||
+                    runCatching { CloakNative.isRunning() != 0 }.getOrDefault(false)
+                val rc = CloakNative.stop()
+                if (rc != 0) {
+                    LogRepository.w("Cloak native stop returned rc=$rc", "Cloak")
+                } else if (nativeActive) {
+                    LogRepository.i("Cloak stopped", "Cloak")
+                }
+            }
+        } catch (failure: Exception) {
+            LogRepository.w("Cloak stop failed: ${failure.message}", "Cloak")
+        } catch (failure: LinkageError) {
+            LogRepository.w("Cloak native stop failed: ${failure.javaClass.simpleName}", "Cloak")
+        } finally {
+            nativeLifecycleLock.unlock()
         }
-        running = false
-        tailJob?.cancel()
-        tailJob = null
     }
 
     fun isRunning(): Boolean {
-        return try { CloakNative.isRunning() != 0 } catch (e: Exception) {
-            LogRepository.w("Cloak isRunning check failed: ${e.message}", "Cloak")
-            running
+        val token = lifecycle.currentRunningToken() ?: return false
+        val nativeRunning = try {
+            CloakNative.isRunning() != 0
+        } catch (failure: Exception) {
+            LogRepository.w("Cloak isRunning check failed: ${failure.message}", "Cloak")
+            return lifecycle.isRunning(token)
+        } catch (failure: LinkageError) {
+            LogRepository.w("Cloak native isRunning check failed: ${failure.javaClass.simpleName}", "Cloak")
+            return lifecycle.isRunning(token)
+        }
+        if (!nativeRunning && lifecycle.markNativeStopped(token)) {
+            cancelLogTail(token)
+        }
+        return nativeRunning && lifecycle.isRunning(token)
+    }
+
+    /** Cancel only the tail belonging to the generation observed by the caller. */
+    private fun cancelLogTail(token: CloakLifecycleState.Token) {
+        synchronized(tailLock) {
+            if (tailToken != token) return
+            tailJob?.cancel()
+            tailJob = null
+            tailToken = null
         }
     }
 
-    private fun startLogTail(context: Context) {
+    private fun startLogTail(context: Context, config: AetherConfig, token: CloakLifecycleState.Token) {
         try {
             val logFile = File(File(context.filesDir, "cloak"), "cloak.log")
-            tailJob?.cancel()
-            tailJob = tailScope.launch {
-                var offset = logFile.length()
-                while (isRunning()) {
-                    try {
-                        if (logFile.exists() && logFile.length() > offset) {
-                            val raf = java.io.RandomAccessFile(logFile, "r")
-                            raf.seek(offset)
-                            val bytes = ByteArray((logFile.length() - offset).toInt())
-                            raf.readFully(bytes)
-                            offset = logFile.length()
-                            raf.close()
-                            val text = String(bytes)
-                            text.lineSequence().filter { it.isNotBlank() }.forEach {
-                                LogRepository.i(it, "CloakCore")
+            synchronized(tailLock) {
+                if (!lifecycle.isRunning(token)) return
+                tailJob?.cancel()
+                tailToken = token
+                tailJob = tailScope.launch {
+                    var offset = logFile.length()
+                    var pendingLine = StringBuilder()
+                    var droppingOversizedLine = false
+                    while (lifecycle.isRunning(token) && isRunning()) {
+                        try {
+                            if (logFile.exists()) {
+                                val length = logFile.length()
+                                if (length < offset) {
+                                    offset = 0L
+                                    pendingLine = StringBuilder()
+                                    droppingOversizedLine = false
+                                }
+                                val bytesToRead = (length - offset).coerceAtMost(MAX_LOG_TAIL_CHUNK_BYTES.toLong()).toInt()
+                                if (bytesToRead > 0) {
+                                    val buffer = ByteArray(bytesToRead)
+                                    val read = java.io.RandomAccessFile(logFile, "r").use { file ->
+                                        file.seek(offset)
+                                        file.read(buffer)
+                                    }
+                                    if (read > 0) {
+                                        offset += read
+                                        val text = String(buffer, 0, read, StandardCharsets.UTF_8)
+                                        var cursor = 0
+                                        while (cursor < text.length) {
+                                            val newline = text.indexOf('\n', cursor)
+                                            val end = if (newline >= 0) newline else text.length
+                                            val segment = text.substring(cursor, end)
+                                            if (droppingOversizedLine) {
+                                                if (newline >= 0) {
+                                                    droppingOversizedLine = false
+                                                    LogRepository.w("Cloak log line omitted (exceeded bounded tail buffer)", "CloakCore")
+                                                }
+                                            } else if (pendingLine.length + segment.length > MAX_LOG_TAIL_CHUNK_BYTES) {
+                                                pendingLine = StringBuilder()
+                                                droppingOversizedLine = newline < 0
+                                                LogRepository.w("Cloak log line omitted (exceeded bounded tail buffer)", "CloakCore")
+                                            } else {
+                                                pendingLine.append(segment)
+                                                if (newline >= 0) {
+                                                    val line = pendingLine.toString().trimEnd('\r')
+                                                    pendingLine = StringBuilder()
+                                                    if (line.isNotBlank()) {
+                                                        LogRepository.i(ZeroTrustLogRedactor.redact(line, config), "CloakCore")
+                                                    }
+                                                }
+                                            }
+                                            if (newline < 0) break
+                                            cursor = newline + 1
+                                        }
+                                    }
+                                }
                             }
+                        } catch (failure: Exception) {
+                            LogRepository.w("Cloak log tail read failed: ${failure.message}", "Cloak")
                         }
-                    } catch (e: Exception) {
-                        LogRepository.w("Cloak log tail read failed: ${e.message}", "Cloak")
+                        delay(1000)
                     }
-                    delay(1000)
                 }
             }
-        } catch (e: Exception) {
-            LogRepository.w("startLogTail failed: ${e.message}", "Cloak")
+        } catch (failure: Exception) {
+            LogRepository.w("startLogTail failed: ${failure.message}", "Cloak")
         }
     }
 

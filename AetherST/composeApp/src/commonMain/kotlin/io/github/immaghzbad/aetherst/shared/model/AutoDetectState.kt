@@ -41,11 +41,18 @@ data class ScanModeProbeResult(
 )
 
 @Serializable
+enum class NetworkCapability {
+    SUPPORTED,
+    UNSUPPORTED,
+    UNKNOWN,
+}
+
+@Serializable
 data class NetworkFingerprint(
-    val networkType: String = "",
-    val supportsDPI: Boolean = false,
-    val supportsUDP: Boolean = true,
-    val supportsIPv6: Boolean = false,
+    val networkType: String = "unknown",
+    val supportsDPI: NetworkCapability = NetworkCapability.UNKNOWN,
+    val supportsUDP: NetworkCapability = NetworkCapability.UNKNOWN,
+    val supportsIPv6: NetworkCapability = NetworkCapability.UNKNOWN,
     val dnsServers: List<String> = emptyList(),
     val carrierOrIsp: String = "",
     val ipAddress: String = ""

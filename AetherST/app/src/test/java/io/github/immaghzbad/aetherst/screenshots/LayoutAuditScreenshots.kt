@@ -377,7 +377,7 @@ class LayoutAuditScreenshots {
                 downloadSpeedBps = 2_411_000.0,
             ),
             ip = IpInfo(ip = "104.28.212.9", country = "آلمان", countryCode = "DE"),
-            ping = PingState(ms = 38L),
+            ping = PingState(tcpConnectMs = 38L),
         )
     }
 
@@ -446,7 +446,7 @@ class LayoutAuditScreenshots {
                     status = ConnectionStatus.RUNNING,
                     elapsed = 14 * 60L + 9L,
                     ip = IpInfo(ip = "203.0.113.42", country = "هلند", countryCode = "NL"),
-                    ping = PingState(ms = 180L),
+                    ping = PingState(tcpConnectMs = 180L),
                     cfg = config(fa = true).copy(dualLayer = true, psiphonEnabled = true),
                 )
             }
@@ -465,7 +465,7 @@ class LayoutAuditScreenshots {
                     status = ConnectionStatus.RUNNING,
                     elapsed = 14 * 60L + 9L,
                     ip = IpInfo(ip = "203.0.113.42", country = "هلند", countryCode = "NL"),
-                    ping = PingState(ms = 180L),
+                    ping = PingState(tcpConnectMs = 180L),
                     cfg = config(fa = true).copy(dualLayer = true, psiphonEnabled = true),
                 )
             }
@@ -494,7 +494,7 @@ class LayoutAuditScreenshots {
                         downloadSpeedBps = 1_140_000.0,
                     ),
                     ip = IpInfo(ip = "203.0.113.42", country = "هلند", countryCode = "NL"),
-                    ping = PingState(ms = 212L),
+                    ping = PingState(tcpConnectMs = 212L),
                     cfg = config(fa = true).copy(dualLayer = true, psiphonEnabled = true),
                 )
             }

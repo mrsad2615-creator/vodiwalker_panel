@@ -1458,7 +1458,7 @@ fun IosStatusHeroCard(
                                 .shimmerLoading(active = pingState.isPinging)
                                 .padding(2.dp)
                         ) {
-                            Box(modifier = Modifier.spinOnce(pingState.ms)) {
+                            Box(modifier = Modifier.spinOnce(pingState.displayLatencyMs)) {
                                 if (pingState.isPinging) {
                                     CircularProgressIndicator(
                                         modifier = Modifier.size((11 * scaleFactor).dp),
@@ -1479,7 +1479,7 @@ fun IosStatusHeroCard(
                                 text = when {
                                     pingState.isPinging -> "..."
                                     pingState.error != null -> strings.DASHBOARD_PING_TIMEOUT
-                                    pingState.ms >= 0 -> "${pingState.ms} ms"
+                                    pingState.displayLatencyMs >= 0 -> "${pingState.displayMetric} ${pingState.displayLatencyMs} ms"
                                     else -> strings.DASHBOARD_PING
                                 },
                                 style = MaterialTheme.typography.titleMedium,

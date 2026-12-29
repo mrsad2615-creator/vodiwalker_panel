@@ -743,6 +743,7 @@ object StringsFa : AppStrings {
     override val AUTODETECT_NETWORK_RESTRICTED = "محدود"
     override val AUTODETECT_YES = "آره"
     override val AUTODETECT_NO = "نه"
+    override val AUTODETECT_UNKNOWN = "نامشخص"
     override val AD_STEP_CHECKING_INTERNET = "داریم اینترنت رو چک می‌کنیم..."
     override val AD_STEP_NO_INTERNET = "اینترنت وصلی نیست. به یه شبکه سالم وصل شو و دوباره امتحان کن."
     override val AD_STEP_CHECKING_IPV6 = "داریم IPv6 رو چک می‌کنیم..."

@@ -758,6 +758,7 @@ interface AppStrings {
     val AUTODETECT_NETWORK_RESTRICTED: String
     val AUTODETECT_YES: String
     val AUTODETECT_NO: String
+    val AUTODETECT_UNKNOWN: String
     val AD_STEP_CHECKING_INTERNET: String
     val AD_STEP_NO_INTERNET: String
     val AD_STEP_CHECKING_IPV6: String

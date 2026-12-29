@@ -30,28 +30,28 @@ object PingRepository {
     ) {
         if (!mutex.tryLock()) return
         try {
-            _pingState.value = _pingState.value.copy(isPinging = true, error = null)
+            _pingState.value = PingState(isPinging = true)
             val result = withContext(Dispatchers.IO) {
                 val url = pingUrl.trim().ifEmpty { "https://www.gstatic.com/generate_204" }
                 val resolvedHost = socksHost.trim().ifEmpty { "127.0.0.1" }
                 val resolvedPort = if (socksPort in 1..65535) socksPort else 1819
                 val target = parseTarget(url)
                 val tcpMs = measureTcpConnect(target.host, target.port, resolvedHost, resolvedPort, useProxy)
-                if (tcpMs < 0) {
-                    return@withContext -1L to "Tcping failed"
-                }
                 val httpMs = measureHttpWarm(url, resolvedHost, resolvedPort, useProxy)
-                if (httpMs < 0) {
-                    return@withContext -1L to "HTTP 204 failed"
-                }
-                httpMs to null
+                PingMeasurements(tcpConnectMs = tcpMs, httpResponseMs = httpMs)
             }
-            if (result.first >= 0) {
-                _pingState.value = PingState(ms = result.first, isPinging = false)
-                LogRepository.i("Ping: ${result.first}ms via $pingUrl (tcp ${result.first}ms)", "Ping")
+            if (result.tcpConnectMs >= 0 || result.httpResponseMs >= 0) {
+                _pingState.value = PingState(
+                    tcpConnectMs = result.tcpConnectMs,
+                    httpResponseMs = result.httpResponseMs,
+                )
+                LogRepository.i(
+                    "Ping measured: TCP connect=${result.tcpConnectMs.formatLatency()} HTTP response=${result.httpResponseMs.formatLatency()} viaProxy=$useProxy",
+                    "Ping",
+                )
             } else {
-                _pingState.value = PingState(ms = -1, isPinging = false, error = "Timeout")
-                LogRepository.w("Ping failed: ${result.second}", "Ping")
+                _pingState.value = PingState(isPinging = false, error = "Timeout")
+                LogRepository.w("Ping failed: TCP connect and HTTP response probes both failed", "Ping")
             }
         } finally {
             mutex.unlock()
@@ -85,8 +85,13 @@ object PingRepository {
             val socket = if (useProxy) Socket(proxy) else Socket()
             socket.use { s ->
                 s.soTimeout = TCP_TIMEOUT_MS
+                val address = if (useProxy) {
+                    InetSocketAddress.createUnresolved(host, port)
+                } else {
+                    InetSocketAddress(host, port)
+                }
                 val start = System.nanoTime()
-                s.connect(InetSocketAddress.createUnresolved(host, port), TCP_TIMEOUT_MS)
+                s.connect(address, TCP_TIMEOUT_MS)
                 (System.nanoTime() - start) / 1_000_000
             }
         } catch (_: Exception) {
@@ -139,5 +144,8 @@ object PingRepository {
         _pingState.value = PingState()
     }
 
+    private fun Long.formatLatency(): String = if (this >= 0) "${this}ms" else "n/a"
+
+    private data class PingMeasurements(val tcpConnectMs: Long, val httpResponseMs: Long)
     private data class Target(val host: String, val port: Int)
 }

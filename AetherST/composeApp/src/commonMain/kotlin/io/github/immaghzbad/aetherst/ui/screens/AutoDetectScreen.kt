@@ -84,6 +84,7 @@ import io.github.immaghzbad.aetherst.shared.model.AutoDetectPhase
 import io.github.immaghzbad.aetherst.shared.model.AutoDetectResult
 import io.github.immaghzbad.aetherst.shared.model.AutoDetectState
 import io.github.immaghzbad.aetherst.shared.model.MtuProbeResult
+import io.github.immaghzbad.aetherst.shared.model.NetworkCapability
 import io.github.immaghzbad.aetherst.shared.model.NoiseProbeResult
 import io.github.immaghzbad.aetherst.shared.model.ProbeStatus
 import io.github.immaghzbad.aetherst.shared.model.ProtocolProbeResult
@@ -415,6 +416,16 @@ private fun AutoDetectProgressCard(state: AutoDetectState, scaleFactor: Float) {
 private fun NetworkFingerprintCard(state: AutoDetectState, scaleFactor: Float) {
     val strings = LocalAppStrings.current
     val fingerprint = state.finalResult?.networkFingerprint ?: state.liveFingerprint
+    fun statusLabel(status: NetworkCapability?): String = when (status) {
+        NetworkCapability.SUPPORTED -> strings.AUTODETECT_YES
+        NetworkCapability.UNSUPPORTED -> strings.AUTODETECT_NO
+        NetworkCapability.UNKNOWN, null -> strings.AUTODETECT_UNKNOWN
+    }
+    fun statusColor(status: NetworkCapability?, unsupportedColor: Color = IosSecondaryLabel): Color = when (status) {
+        NetworkCapability.SUPPORTED -> IosActiveGreen
+        NetworkCapability.UNSUPPORTED -> unsupportedColor
+        NetworkCapability.UNKNOWN, null -> IosSecondaryLabel
+    }
     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides if (strings is io.github.immaghzbad.aetherst.shared.i18n.StringsFa) androidx.compose.ui.unit.LayoutDirection.Rtl else androidx.compose.ui.unit.LayoutDirection.Ltr) {
         Card(
             modifier = Modifier.fillMaxWidth(),
@@ -424,30 +435,38 @@ private fun NetworkFingerprintCard(state: AutoDetectState, scaleFactor: Float) {
             Column(modifier = Modifier.padding((14 * scaleFactor).dp), verticalArrangement = Arrangement.spacedBy((8 * scaleFactor).dp)) {
                 FingerprintRow(
                     label = strings.AUTODETECT_PILL_NETWORK,
-                    value = when (fingerprint?.networkType) {
-                        "open" -> strings.AUTODETECT_NETWORK_OPEN
-                        "restricted" -> strings.AUTODETECT_NETWORK_RESTRICTED
-                        else -> "—"
+                    value = when (fingerprint?.supportsDPI) {
+                        NetworkCapability.SUPPORTED -> strings.AUTODETECT_NETWORK_RESTRICTED
+                        NetworkCapability.UNSUPPORTED -> strings.AUTODETECT_NETWORK_OPEN
+                        NetworkCapability.UNKNOWN, null -> strings.AUTODETECT_UNKNOWN
                     },
-                    color = if (fingerprint?.supportsDPI == true) IosAmber else IosActiveGreen,
+                    color = when (fingerprint?.supportsDPI) {
+                        NetworkCapability.SUPPORTED -> IosAmber
+                        NetworkCapability.UNSUPPORTED -> IosActiveGreen
+                        NetworkCapability.UNKNOWN, null -> IosSecondaryLabel
+                    },
                     scaleFactor = scaleFactor
                 )
                 FingerprintRow(
                     label = strings.AUTODETECT_PILL_DPI_DETECTED,
-                    value = when (fingerprint?.supportsDPI) { true -> strings.AUTODETECT_YES; false -> strings.AUTODETECT_NO; null -> "—" },
-                    color = if (fingerprint?.supportsDPI == true) IosErrorRed else IosActiveGreen,
+                    value = statusLabel(fingerprint?.supportsDPI),
+                    color = when (fingerprint?.supportsDPI) {
+                        NetworkCapability.SUPPORTED -> IosErrorRed
+                        NetworkCapability.UNSUPPORTED -> IosActiveGreen
+                        NetworkCapability.UNKNOWN, null -> IosSecondaryLabel
+                    },
                     scaleFactor = scaleFactor
                 )
                 FingerprintRow(
                     label = strings.AUTODETECT_PILL_IPV6,
-                    value = when (fingerprint?.supportsIPv6) { true -> strings.AUTODETECT_YES; false -> strings.AUTODETECT_NO; null -> "—" },
-                    color = if (fingerprint?.supportsIPv6 == true) IosActiveGreen else IosSecondaryLabel,
+                    value = statusLabel(fingerprint?.supportsIPv6),
+                    color = statusColor(fingerprint?.supportsIPv6, IosErrorRed),
                     scaleFactor = scaleFactor
                 )
                 FingerprintRow(
                     label = "UDP",
-                    value = when (fingerprint?.supportsUDP) { true -> strings.AUTODETECT_YES; false -> strings.AUTODETECT_NO; null -> "—" },
-                    color = if (fingerprint?.supportsUDP == true) IosActiveGreen else IosErrorRed,
+                    value = statusLabel(fingerprint?.supportsUDP),
+                    color = statusColor(fingerprint?.supportsUDP, IosErrorRed),
                     scaleFactor = scaleFactor
                 )
                 FingerprintRow(
@@ -1226,7 +1245,7 @@ private fun DnsResultRow(result: DnsProbeResult, onCopy: () -> Unit, scaleFactor
 }
 
 private fun buildResultForProtocol(protocol: AetherProtocol, base: AutoDetectResult): AutoDetectResult {
-    val isDPI = base.networkFingerprint.supportsDPI
+    val isDPI = base.networkFingerprint.supportsDPI == NetworkCapability.SUPPORTED
     return when (protocol) {
         AetherProtocol.MASQUE -> base.copy(
             recommendedProtocol = protocol,

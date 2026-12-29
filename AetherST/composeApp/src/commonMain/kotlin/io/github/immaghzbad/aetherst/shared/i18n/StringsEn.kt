@@ -743,6 +743,7 @@ object StringsEn : AppStrings {
     override val AUTODETECT_NETWORK_RESTRICTED = "RESTRICTED"
     override val AUTODETECT_YES = "YES"
     override val AUTODETECT_NO = "NO"
+    override val AUTODETECT_UNKNOWN = "UNKNOWN"
     override val AD_STEP_CHECKING_INTERNET = "Checking internet connection..."
     override val AD_STEP_NO_INTERNET = "No internet connection. Connect to a working network and try again."
     override val AD_STEP_CHECKING_IPV6 = "Checking IPv6 connectivity..."

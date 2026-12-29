@@ -135,7 +135,7 @@ class DashboardScreenshots {
                 downloadSpeedBps = 2_411_000.0,
             ),
             ip = IpInfo(ip = "104.28.212.9", country = "Germany", countryCode = "DE"),
-            ping = PingState(ms = 38L),
+            ping = PingState(tcpConnectMs = 38L),
         )
         capture("dashboard_connected")
     }

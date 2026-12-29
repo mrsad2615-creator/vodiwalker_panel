@@ -15,6 +15,7 @@
 #include <errno.h>
 #include <ctype.h>
 #include <stdarg.h>
+#include <stdatomic.h>
 #ifdef __ANDROID__
 #include <android/log.h>
 #endif
@@ -1324,19 +1325,32 @@ static void *handle_client(void *arg) {
 }
 
 static volatile sig_atomic_t g_shutdown_requested = 0;
+#ifdef __ANDROID__
+static atomic_int g_jni_shutdown_requested = ATOMIC_VAR_INIT(0);
+#endif
 
 static void handle_shutdown_signal(int sig) {
     (void)sig;
     g_shutdown_requested = 1;
 }
 
-static void *summary_thread(void *arg) {
+static int summary_shutdown_requested(void *arg) {
+#ifdef __ANDROID__
+    if (arg != NULL) {
+        return atomic_load_explicit((atomic_int *)arg, memory_order_acquire) != 0;
+    }
+#else
     (void)arg;
+#endif
+    return g_shutdown_requested != 0;
+}
+
+static void *summary_thread(void *arg) {
     int interval = g_cfg.summary_interval_sec > 0 ? g_cfg.summary_interval_sec : 60;
 
-    while (!g_shutdown_requested) {
-        for (int i = 0; i < interval && !g_shutdown_requested; i++) sleep(1);
-        if (g_shutdown_requested) break;
+    while (!summary_shutdown_requested(arg)) {
+        for (int i = 0; i < interval && !summary_shutdown_requested(arg); i++) sleep(1);
+        if (summary_shutdown_requested(arg)) break;
 
         pthread_mutex_lock(&g_summary_lock);
         int total = g_summary_total, ok = g_summary_ok, failed = g_summary_failed;
@@ -1479,16 +1493,18 @@ int main(int argc, char **argv) {
 
 #ifdef __ANDROID__
 #include <jni.h>
-static int g_jni_listen_fd = -1;
 static pthread_t g_jni_thread;
-static int g_jni_running = 0;
+static pthread_mutex_t g_jni_lifecycle_lock = PTHREAD_MUTEX_INITIALIZER;
+/* A stopped worker must be joined before a new start resets its shutdown flag. */
+static int g_jni_thread_joinable = 0;
+static atomic_int g_jni_running = ATOMIC_VAR_INIT(0);
 static char g_jni_config_path[1024];
 
 static void* jni_cloak_thread(void* arg) {
     const char* path = (const char*)arg;
     if (load_config(path) < 0) {
         LOGE("jni", "failed to load config %s", path);
-        g_jni_running = 0;
+        atomic_store_explicit(&g_jni_running, 0, memory_order_release);
         return NULL;
     }
     if (g_cfg.log_file_path[0] != '\0') {
@@ -1498,7 +1514,7 @@ static void* jni_cloak_thread(void* arg) {
     expand_servers();
     if (g_cfg.server_count == 0) {
         LOGE("jni", "connect_list empty");
-        g_jni_running = 0;
+        atomic_store_explicit(&g_jni_running, 0, memory_order_release);
         return NULL;
     }
     if (g_cfg.sni_count == 0) parse_sni_list("www.hcaptcha.com,www.speedtest.net,www.bing.com");
@@ -1507,7 +1523,7 @@ static void* jni_cloak_thread(void* arg) {
     int fd = socket(AF_INET, SOCK_STREAM, 0);
     if (fd < 0) {
         LOGE("jni", "socket failed %s", strerror(errno));
-        g_jni_running = 0;
+        atomic_store_explicit(&g_jni_running, 0, memory_order_release);
         return NULL;
     }
     int yes = 1;
@@ -1520,62 +1536,93 @@ static void* jni_cloak_thread(void* arg) {
     if (bind(fd, (struct sockaddr*)&addr, sizeof(addr)) < 0) {
         LOGE("jni", "bind %d failed %s", g_cfg.listen_port, strerror(errno));
         close(fd);
-        g_jni_running = 0;
+        atomic_store_explicit(&g_jni_running, 0, memory_order_release);
         return NULL;
     }
     listen(fd, 64);
-    g_jni_listen_fd = fd;
     LOGI("jni", "cloak listening on 127.0.0.1:%d", g_cfg.listen_port);
     pthread_t summary_tid;
-    (void)pthread_create(&summary_tid, NULL, summary_thread, NULL);
-    pthread_detach(summary_tid);
-    while (!g_shutdown_requested) {
+    int summary_started = pthread_create(
+        &summary_tid,
+        NULL,
+        summary_thread,
+        &g_jni_shutdown_requested
+    ) == 0;
+    if (!summary_started) {
+        LOGW("jni", "summary thread could not be started");
+    }
+    while (atomic_load_explicit(&g_jni_shutdown_requested, memory_order_acquire) == 0) {
         struct pollfd pfd = { .fd = fd, .events = POLLIN };
         int rc = poll(&pfd, 1, 500);
         if (rc <= 0) continue;
+        if (atomic_load_explicit(&g_jni_shutdown_requested, memory_order_acquire) != 0) break;
         struct sockaddr_in ca;
         socklen_t cl = sizeof(ca);
         int *cfd = (int*)malloc(sizeof(int));
+        if (cfd == NULL) continue;
         *cfd = accept(fd, (struct sockaddr*)&ca, &cl);
         if (*cfd < 0) { free(cfd); continue; }
         pthread_t tid;
-        (void)pthread_create(&tid, NULL, handle_client, cfd);
-        pthread_detach(tid);
+        if (pthread_create(&tid, NULL, handle_client, cfd) == 0) {
+            pthread_detach(tid);
+        } else {
+            close(*cfd);
+            free(cfd);
+        }
     }
     close(fd);
-    g_jni_listen_fd = -1;
-    g_jni_running = 0;
+    if (summary_started) pthread_join(summary_tid, NULL);
+    atomic_store_explicit(&g_jni_running, 0, memory_order_release);
     return NULL;
 }
 
 JNIEXPORT jint JNICALL Java_io_github_immaghzbad_aetherst_core_CloakNative_start(JNIEnv* env, jclass clazz, jstring jPath) {
-    if (g_jni_running) return -1;
+    if (jPath == NULL) return -1;
     const char* path = (*env)->GetStringUTFChars(env, jPath, 0);
-    strncpy(g_jni_config_path, path, sizeof(g_jni_config_path)-1);
-    (*env)->ReleaseStringUTFChars(env, jPath, path);
-    g_shutdown_requested = 0;
-    g_jni_running = 1;
-    if (pthread_create(&g_jni_thread, NULL, jni_cloak_thread, g_jni_config_path) != 0) {
-        g_jni_running = 0;
+    if (path == NULL) return -1;
+
+    pthread_mutex_lock(&g_jni_lifecycle_lock);
+    if (g_jni_thread_joinable) {
+        pthread_mutex_unlock(&g_jni_lifecycle_lock);
+        (*env)->ReleaseStringUTFChars(env, jPath, path);
         return -1;
     }
-    pthread_detach(g_jni_thread);
-    return 0;
+    strncpy(g_jni_config_path, path, sizeof(g_jni_config_path) - 1);
+    g_jni_config_path[sizeof(g_jni_config_path) - 1] = '\0';
+    atomic_store_explicit(&g_jni_shutdown_requested, 0, memory_order_release);
+    atomic_store_explicit(&g_jni_running, 1, memory_order_release);
+    int rc = pthread_create(&g_jni_thread, NULL, jni_cloak_thread, g_jni_config_path);
+    if (rc == 0) {
+        g_jni_thread_joinable = 1;
+    } else {
+        atomic_store_explicit(&g_jni_running, 0, memory_order_release);
+    }
+    pthread_mutex_unlock(&g_jni_lifecycle_lock);
+    (*env)->ReleaseStringUTFChars(env, jPath, path);
+    return rc == 0 ? 0 : -1;
 }
 
 JNIEXPORT jint JNICALL Java_io_github_immaghzbad_aetherst_core_CloakNative_stop(JNIEnv* env, jclass clazz) {
-    g_shutdown_requested = 1;
-    if (g_jni_listen_fd >= 0) {
-        shutdown(g_jni_listen_fd, SHUT_RDWR);
-        close(g_jni_listen_fd);
-        g_jni_listen_fd = -1;
+    pthread_mutex_lock(&g_jni_lifecycle_lock);
+    atomic_store_explicit(&g_jni_shutdown_requested, 1, memory_order_release);
+    if (!g_jni_thread_joinable) {
+        atomic_store_explicit(&g_jni_running, 0, memory_order_release);
+        pthread_mutex_unlock(&g_jni_lifecycle_lock);
+        return 0;
     }
-    g_jni_running = 0;
-    return 0;
+
+    /* The listener owns its socket; its poll timeout observes shutdown and closes it before join returns. */
+    int rc = pthread_join(g_jni_thread, NULL);
+    if (rc == 0) {
+        g_jni_thread_joinable = 0;
+        atomic_store_explicit(&g_jni_running, 0, memory_order_release);
+    }
+    pthread_mutex_unlock(&g_jni_lifecycle_lock);
+    return rc == 0 ? 0 : -1;
 }
 
 JNIEXPORT jint JNICALL Java_io_github_immaghzbad_aetherst_core_CloakNative_isRunning(JNIEnv* env, jclass clazz) {
-    return g_jni_running;
+    return atomic_load_explicit(&g_jni_running, memory_order_acquire);
 }
 
 JNIEXPORT void JNICALL Java_io_github_immaghzbad_aetherst_core_CloakNative_setLogLevel(JNIEnv* env, jclass clazz, jint level) {

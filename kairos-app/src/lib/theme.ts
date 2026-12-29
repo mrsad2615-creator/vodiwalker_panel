@@ -54,9 +54,9 @@ export const BACKGROUND_PRESETS: BackgroundPreset[] = [
 ];
 
 export const MOTION_LABELS: Record<MotionLevel, { label: string; hint: string }> = {
-  standard: { label: 'STANDARD', hint: 'سبک — باتری و روانی روی دستگاه ضعیف' },
-  cinematic: { label: 'CINEMATIC', hint: 'پیش‌فرض — موشن کامل و متعادل' },
-  ultra: { label: 'ULTRA', hint: 'حداکثر جزئیات — برای دستگاه‌های قوی' },
+  standard: { label: 'سبک', hint: 'کم‌مصرف و روان، برای باتری کم یا دستگاه ضعیف' },
+  cinematic: { label: 'سینمایی', hint: 'موشن کامل و متعادل' },
+  ultra: { label: 'حداکثر', hint: 'بیشترین جزئیات، برای دستگاه‌های قوی' },
 };
 
 /* ---------------------------------------------------------------------------
@@ -124,6 +124,24 @@ export function contrastRatio(a: string, b: string): number {
   const light = Math.max(la, lb);
   const dark = Math.min(la, lb);
   return (light + 0.05) / (dark + 0.05);
+}
+
+/**
+ * The dark surfaces accent-coloured text is drawn on (`:root` in
+ * design-system.css; a test keeps the two in sync). Contrast checks must use
+ * real hex values: the maths only reads hex, and a CSS variable string would
+ * silently fall back to the default accent.
+ */
+export const SURFACE_TOKENS = {
+  bg: '#0A0A0C',
+  'surface-1': '#111114',
+  'surface-2': '#16161A',
+  'surface-3': '#1C1C21',
+} as const;
+
+/** Lowest contrast of `fg` against every surface it can appear on. */
+export function worstSurfaceContrast(fg: string): number {
+  return Math.min(...Object.values(SURFACE_TOKENS).map((surface) => contrastRatio(fg, surface)));
 }
 
 export function hexToOklch(hex: string): Oklch {

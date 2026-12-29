@@ -100,4 +100,18 @@ describe('Home board modes', () => {
     );
     expect(screen.getByText('کارهای مهم امروز')).toBeInTheDocument();
   });
+
+  it('keeps exactly one system panel through every board switch', async () => {
+    // Regression: the system panel and the showcase board once shared a React
+    // key, so each switch left stale copies of the panel behind.
+    const { container } = await bootHome();
+    const panels = () => container.querySelectorAll('.hs-status').length;
+    await waitFor(() => expect(panels()).toBe(1));
+    for (const mode of ['جزئی', 'فشرده', 'سینمایی', 'جزئی']) {
+      fireEvent.click(screen.getByRole('button', { name: mode }));
+      expect(screen.getByRole('button', { name: mode })).toHaveAttribute('aria-pressed', 'true');
+      await waitFor(() => expect(panels()).toBe(1));
+      expect(panels()).toBe(1);
+    }
+  });
 });

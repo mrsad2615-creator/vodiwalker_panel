@@ -1,7 +1,10 @@
 import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
-import type { Habit, HabitLog, Task } from '@/types/domain';
-import { addDays, getTodayKey, parseDateKey } from './date';
+import type { Habit, HabitLog, KairosReminder, ReminderSource, Task, UserSettings } from '@/types/domain';
+import { addDays, diffDays, getTodayKey, parseDateKey, toDateKey } from './date';
+import { computeHabitStats, isHabitScheduledOnDate } from './analytics';
+import { composeMessage, type VoiceContext } from './reminderVoice';
+import { applyQuietHours, nextCustomAlert, quietHoursOf } from './reminderPlan';
 import { getAudioContext } from './audioContext';
 
 function stableNotificationId(key: string): number {
@@ -192,6 +195,8 @@ export function getHabitReminderDates(habit: Habit, logs: HabitLog[], now: Date 
   const todayKey = getTodayKey(now);
   for (let offset = 0; offset < daysAhead; offset++) {
     const dateKey = addDays(todayKey, offset);
+    // A habit that starts later never reminds before its first day.
+    if (habit.startDate && dateKey < habit.startDate) continue;
     const date = parseDateKey(dateKey);
     // JS Sunday=0; KAIROS Persian weekday index starts Saturday=0.
     const persianWeekday = (date.getDay() + 1) % 7;
@@ -211,67 +216,273 @@ let habitReminderSyncQueue: Promise<void> = Promise.resolve();
 /** Sync task reminders without cancelling unrelated instant notifications. */
 export function syncTaskRemindersNative(
   tasks: Task[],
-  notificationsEnabled: boolean
+  notificationsEnabled: boolean,
+  settings?: Partial<UserSettings>
 ): Promise<void> {
   if (!Capacitor.isNativePlatform()) return Promise.resolve();
-  reminderSyncQueue = reminderSyncQueue.catch(() => undefined).then(() => syncTaskRemindersNativeNow(tasks, notificationsEnabled));
+  reminderSyncQueue = reminderSyncQueue.catch(() => undefined).then(() => syncTaskRemindersNativeNow(tasks, notificationsEnabled, settings)).then(
+    (count) => { noteSync('task', count); },
+    (error) => { noteSyncError('task', error); throw error; },
+  );
   return reminderSyncQueue;
 }
 
 /** Sync local habit reminders independently from task reminders. */
-export function syncHabitRemindersNative(habits: Habit[], logs: HabitLog[], notificationsEnabled: boolean): Promise<void> {
+export function syncHabitRemindersNative(habits: Habit[], logs: HabitLog[], notificationsEnabled: boolean, settings?: Partial<UserSettings>): Promise<void> {
   if (!Capacitor.isNativePlatform()) return Promise.resolve();
   habitReminderSyncQueue = habitReminderSyncQueue.catch(() => undefined).then(async () => {
     const pending = await LocalNotifications.getPending();
-    const own = pending.notifications.filter((notification) => typeof notification.extra?.habitId === 'string');
+    // Own rows, plus a snoozed habit alert for a day that has been recorded since.
+    const logged = new Set(logs.map((log) => `${log.habitId}::${log.dateKey}`));
+    const own = pending.notifications.filter((notification) =>
+      typeof notification.extra?.habitId === 'string' ||
+      (notification.extra?.snoozed === true && notification.extra?.kairos?.source === 'habit' && logged.has(`${notification.extra.kairos.entityId}::${notification.extra.kairos.dateKey}`))
+    );
     if (own.length) await LocalNotifications.cancel({ notifications: own });
-    if (!notificationsEnabled || await getNotificationPermission() !== 'granted') return;
+    if (!notificationsEnabled || await getNotificationPermission() !== 'granted') { noteSync('habit', 0); return; }
     const now = new Date();
+    const quiet = quietHoursOf(settings ?? {});
     const candidates = habits.flatMap((habit) => getHabitReminderDates(habit, logs, now, 8).map((at) => ({ habit, at })));
-    const notifications = candidates.slice(0, 120).map(({ habit, at }) => ({
-      id: stableNotificationId(`habit:${habit.id}:${at.getFullYear()}-${at.getMonth()}-${at.getDate()}`),
-      title: `یادآوری عادت • ${habit.name}`,
-      body: habit.description || 'زمان ثبت عادت امروز است.',
-      schedule: { at, allowWhileIdle: true },
-      extra: { habitId: habit.id },
-    }));
+    const notifications = candidates.slice(0, 120).map(({ habit, at }) => {
+      const dateKey = toDateKey(at);
+      const fire = applyQuietHours(at, quiet).at;
+      const message = composeMessage({
+        source: 'habit', kind: 'habit', title: habit.name, seed: `${habit.id}:${dateKey}`,
+        hour: fire.getHours(), gentle: settings?.reminderTone === 'gentle', ...habitVoice(habit, logs, now),
+      });
+      return {
+        id: stableNotificationId(`habit:${habit.id}:${at.getFullYear()}-${at.getMonth()}-${at.getDate()}`),
+        title: message.title,
+        body: message.body,
+        schedule: { at: fire, allowWhileIdle: true },
+        group: 'kairos-habits',
+        actionTypeId: REMINDER_ACTION_TYPES.habit,
+        extra: { habitId: habit.id, kairos: { source: 'habit', entityId: habit.id, dateKey, title: habit.name, tone: message.tone } },
+      };
+    });
     if (notifications.length) await LocalNotifications.schedule({ notifications });
+    noteSync('habit', notifications.length);
+  }).catch((error) => {
+    noteSyncError('habit', error);
+    throw error;
   });
   return habitReminderSyncQueue;
 }
 
 async function syncTaskRemindersNativeNow(
   tasks: Task[],
-  notificationsEnabled: boolean
-): Promise<void> {
-  if (!Capacitor.isNativePlatform()) return;
+  notificationsEnabled: boolean,
+  settings?: Partial<UserSettings>
+): Promise<number> {
+  if (!Capacitor.isNativePlatform()) return 0;
   const pending = await LocalNotifications.getPending();
+  // Own rows, plus a «۱۵ دقیقه بعد» alert whose task is already done or gone.
+  const openIds = new Set(tasks.filter((task) => task.status !== 'completed' && !task.archived).map((task) => task.id));
   const taskReminders = pending.notifications.filter((notification) =>
-    typeof notification.extra?.taskId === 'string'
+    typeof notification.extra?.taskId === 'string' ||
+    (notification.extra?.snoozed === true && notification.extra?.kairos?.source === 'task' && !openIds.has(notification.extra.kairos.entityId))
   );
   if (taskReminders.length > 0) {
     await LocalNotifications.cancel({ notifications: taskReminders });
   }
-  if (!notificationsEnabled) return;
+  if (!notificationsEnabled) return 0;
 
   const perm = await getNotificationPermission();
-  if (perm !== 'granted') return;
+  if (perm !== 'granted') return 0;
 
   const nowMs = Date.now();
+  const quiet = quietHoursOf(settings ?? {});
   const upcoming = tasks
     .map((t) => ({ task: t, at: getTaskReminderDate(t) }))
     .filter((item): item is { task: Task; at: Date } => !!item.at && item.at.getTime() > nowMs)
     .slice(0, 48);
 
-  if (upcoming.length === 0) return;
+  if (upcoming.length === 0) return 0;
 
   await LocalNotifications.schedule({
-    notifications: upcoming.map(({ task, at }) => ({
-      id: stableNotificationId(task.id),
-      title: `یادآوری کایروس • ${task.title}`,
-      body: task.description || 'زمان انجام این وظیفه فرا رسیده است.',
-      schedule: { at, allowWhileIdle: true },
-      extra: { taskId: task.id },
-    })),
+    notifications: upcoming.map(({ task, at }) => {
+      const fire = applyQuietHours(at, quiet).at;
+      const message = composeMessage(taskVoice(task, fire, settings));
+      return {
+        id: stableNotificationId(task.id),
+        title: message.title,
+        body: message.body,
+        schedule: { at: fire, allowWhileIdle: true },
+        group: 'kairos-tasks',
+        actionTypeId: REMINDER_ACTION_TYPES.task,
+        extra: { taskId: task.id, kairos: { source: 'task', entityId: task.id, dateKey: task.dueDate, title: task.title, tone: message.tone } },
+      };
+    }),
   });
+  return upcoming.length;
+}
+
+// ── Voice context, action types, custom reminders and sync status (R21) ───
+
+/** Native action buttons, registered once at start-up (see registerReminderActions). */
+export const REMINDER_ACTION_TYPES: Record<ReminderSource, string> = {
+  task: 'KAIROS_TASK',
+  habit: 'KAIROS_HABIT',
+  custom: 'KAIROS_CUSTOM',
+};
+
+export const SNOOZE_MINUTES = 15;
+
+export async function registerReminderActions(): Promise<boolean> {
+  if (!Capacitor.isNativePlatform() || typeof LocalNotifications.registerActionTypes !== 'function') return false;
+  try {
+    await LocalNotifications.registerActionTypes({
+      types: [
+        { id: REMINDER_ACTION_TYPES.task, actions: [{ id: 'done', title: 'انجام شد' }, { id: 'snooze', title: '۱۵ دقیقه بعد' }, { id: 'later', title: 'فردا' }] },
+        { id: REMINDER_ACTION_TYPES.habit, actions: [{ id: 'done', title: 'انجام شد' }, { id: 'snooze', title: '۱۵ دقیقه بعد' }, { id: 'later', title: 'امروز نه' }] },
+        { id: REMINDER_ACTION_TYPES.custom, actions: [{ id: 'done', title: 'انجام شد' }, { id: 'snooze', title: '۱۵ دقیقه بعد' }, { id: 'later', title: 'فردا' }] },
+      ],
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function taskVoice(task: Task, fire: Date, settings?: Partial<UserSettings>): VoiceContext {
+  const offset = Math.max(0, task.reminderOffsetMin || 0);
+  return {
+    source: 'task',
+    kind: offset > 0 ? 'lead' : 'due',
+    title: task.title,
+    seed: `${task.id}:${task.dueDate}`,
+    minutesBefore: offset,
+    postponeCount: task.postponeCount ?? 0,
+    overdueDays: task.dueDate ? Math.max(0, diffDays(task.dueDate, getTodayKey(fire))) : 0,
+    important: task.quadrant === 'q1' || task.quadrant === 'q2' || task.priority === 'high',
+    hour: fire.getHours(),
+    gentle: settings?.reminderTone === 'gentle',
+  };
+}
+
+function habitVoice(habit: Habit, logs: HabitLog[], now: Date): Pick<VoiceContext, 'streak' | 'recentSlips'> {
+  try {
+    const todayKey = getTodayKey(now);
+    const stats = computeHabitStats(habit, logs, todayKey);
+    let slips = 0;
+    for (let i = 1; i <= 3; i++) {
+      const dateKey = addDays(todayKey, -i);
+      if (habit.scheduleType === 'weekly_target' || !isHabitScheduledOnDate(habit, dateKey)) continue;
+      const log = logs.find((row) => row.habitId === habit.id && row.dateKey === dateKey);
+      if (!log || log.status === 'missed') slips++;
+    }
+    return { streak: stats.currentStreak, recentSlips: slips };
+  } catch {
+    return {};
+  }
+}
+
+let customReminderSyncQueue: Promise<void> = Promise.resolve();
+
+/** The user's own reminders: the next alert of each, honouring snooze and quiet hours. */
+export function syncCustomRemindersNative(reminders: KairosReminder[], notificationsEnabled: boolean, settings?: Partial<UserSettings>): Promise<void> {
+  if (!Capacitor.isNativePlatform()) return Promise.resolve();
+  customReminderSyncQueue = customReminderSyncQueue.catch(() => undefined).then(async () => {
+    const pending = await LocalNotifications.getPending();
+    const own = pending.notifications.filter((notification) => typeof notification.extra?.reminderId === 'string');
+    if (own.length) await LocalNotifications.cancel({ notifications: own });
+    if (!notificationsEnabled || await getNotificationPermission() !== 'granted') { noteSync('custom', 0); return; }
+    const now = new Date();
+    const quiet = quietHoursOf(settings ?? {});
+    const notifications = reminders.flatMap((reminder) => {
+      const at = nextCustomAlert(reminder, now);
+      if (!at || at.getTime() <= now.getTime()) return [];
+      const fire = applyQuietHours(at, quiet).at;
+      const message = composeMessage({
+        source: 'custom', kind: 'custom', title: reminder.title, seed: `${reminder.id}:${reminder.dateKey}`,
+        postponeCount: reminder.postponeCount ?? 0, important: reminder.priority === 'high',
+        hour: fire.getHours(), gentle: settings?.reminderTone === 'gentle',
+      });
+      return [{
+        id: stableNotificationId(`custom:${reminder.id}:${reminder.dateKey}`),
+        title: message.title,
+        body: reminder.note ? `${reminder.note}\n${message.body}` : message.body,
+        schedule: { at: fire, allowWhileIdle: true },
+        group: 'kairos-custom',
+        actionTypeId: REMINDER_ACTION_TYPES.custom,
+        extra: { reminderId: reminder.id, kairos: { source: 'custom', entityId: reminder.id, dateKey: reminder.dateKey, title: reminder.title, tone: message.tone } },
+      }];
+    }).slice(0, 64);
+    if (notifications.length) await LocalNotifications.schedule({ notifications });
+    noteSync('custom', notifications.length);
+  }).catch((error) => {
+    noteSyncError('custom', error);
+    throw error;
+  });
+  return customReminderSyncQueue;
+}
+
+/** One extra alert after «۱۵ دقیقه بعد». It carries no taskId/habitId, so the next sync leaves it alone. */
+export async function scheduleSnoozedAlert(input: { source: ReminderSource; entityId: string; title: string; dateKey?: string; at: Date; settings?: Partial<UserSettings> }): Promise<boolean> {
+  if (!Capacitor.isNativePlatform()) return false;
+  try {
+    if (await getNotificationPermission() !== 'granted') return false;
+    const message = composeMessage({ source: input.source, kind: input.source === 'habit' ? 'habit' : 'custom', title: input.title, seed: `${input.entityId}:snooze:${input.at.getTime()}`, hour: input.at.getHours(), gentle: input.settings?.reminderTone === 'gentle', postponeCount: 1 });
+    await LocalNotifications.schedule({
+      notifications: [{
+        id: stableNotificationId(`snooze:${input.source}:${input.entityId}`),
+        title: message.title,
+        body: message.body,
+        schedule: { at: input.at, allowWhileIdle: true },
+        group: `kairos-${input.source === 'task' ? 'tasks' : input.source === 'habit' ? 'habits' : 'custom'}`,
+        actionTypeId: REMINDER_ACTION_TYPES[input.source],
+        extra: { snoozed: true, kairos: { source: input.source, entityId: input.entityId, dateKey: input.dateKey, title: input.title, tone: message.tone } },
+      }],
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export interface ReminderSyncStatus {
+  at: string | null;
+  ok: boolean;
+  /** Alerts handed to the system in the last successful sync, per source. */
+  scheduled: Record<ReminderSource, number>;
+  error: string | null;
+}
+
+let syncStatus: ReminderSyncStatus = { at: null, ok: true, scheduled: { task: 0, habit: 0, custom: 0 }, error: null };
+const syncListeners = new Set<() => void>();
+
+function noteSync(source: ReminderSource, count: number): void {
+  syncStatus = { at: new Date().toISOString(), ok: true, scheduled: { ...syncStatus.scheduled, [source]: count }, error: null };
+  syncListeners.forEach((listener) => listener());
+}
+
+function noteSyncError(source: ReminderSource, error: unknown): void {
+  syncStatus = { ...syncStatus, at: new Date().toISOString(), ok: false, error: `${source}: ${error instanceof Error ? error.message : String(error)}` };
+  syncListeners.forEach((listener) => listener());
+}
+
+export function readReminderSyncStatus(): ReminderSyncStatus {
+  return syncStatus;
+}
+
+export function subscribeReminderSync(listener: () => void): () => void {
+  syncListeners.add(listener);
+  return () => syncListeners.delete(listener);
+}
+
+/** What the system reports right now: alerts waiting and alerts sitting in the tray. */
+export async function readDeviceReminderCounts(): Promise<{ pending: number; delivered: number | null } | null> {
+  if (!Capacitor.isNativePlatform()) return null;
+  try {
+    const pending = await LocalNotifications.getPending();
+    const ownPending = pending.notifications.filter((row) => row.extra && (row.extra.taskId || row.extra.habitId || row.extra.reminderId || row.extra.kairos)).length;
+    let delivered: number | null = null;
+    if (typeof LocalNotifications.getDeliveredNotifications === 'function') {
+      const shown = await LocalNotifications.getDeliveredNotifications();
+      delivered = shown.notifications.length;
+    }
+    return { pending: ownPending, delivered };
+  } catch {
+    return null;
+  }
 }

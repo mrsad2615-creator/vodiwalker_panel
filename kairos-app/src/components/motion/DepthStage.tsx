@@ -20,6 +20,11 @@ export function DepthStage({ children, className = '', intensity = 4, perspectiv
   const level = useMotionLevel();
   const interactive = !reduced && level !== 'standard';
   const [active, setActive] = useState(false);
+  // R32: the 3D transform is applied only once a mouse has moved over the stage.
+  // On a touch screen the tilt never runs, but the (identity) perspective
+  // transform still made the stage a 3D compositing layer, and every card
+  // painted after it was promoted for overlap on each scroll frame.
+  const [engaged, setEngaged] = useState(false);
   const pointerX = useMotionValue(0);
   const pointerY = useMotionValue(0);
   const springX = useSpring(pointerX, { stiffness: 180, damping: 22, mass: 0.6 });
@@ -31,6 +36,7 @@ export function DepthStage({ children, className = '', intensity = 4, perspectiv
 
   const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
     if (!interactive || (event.pointerType && event.pointerType !== 'mouse')) return;
+    if (!engaged) setEngaged(true);
     const rect = event.currentTarget.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
     pointerX.set(Math.max(-1, Math.min(1, ((event.clientX - rect.left) / rect.width - 0.5) * 2)));
@@ -52,9 +58,9 @@ export function DepthStage({ children, className = '', intensity = 4, perspectiv
       data-depth-active={active ? 'true' : 'false'}
       onPointerMove={handlePointerMove}
       onPointerLeave={resetPointer}
-      style={interactive ? { rotateX, rotateY, transformPerspective: perspective } : undefined}
+      style={interactive && engaged ? { rotateX, rotateY, transformPerspective: perspective } : undefined}
     >
-      {interactive && <m.span className="depth-stage__glare" aria-hidden="true" style={{ left: lightX, top: lightY }} />}
+      {interactive && engaged && <m.span className="depth-stage__glare" aria-hidden="true" style={{ left: lightX, top: lightY }} />}
       <div className="depth-stage__content">{children}</div>
     </m.div>
   );

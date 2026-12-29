@@ -11,7 +11,7 @@
   - Lavender `#B69AEF`
   - Soft White `#F4F1F8`
 - **تایپوگرافی 100% آفلاین (Fontsource)**:
-  - متن فارسی: `Vazirmatn`
+  - متن و تیترهای فارسی: `Estedad` (متغیر، وزن ۱۰۰ تا ۹۰۰)
   - اعداد شاخص و آمار بزرگ (Bold Condensed + Tabular): `Barlow Condensed`
   - اعداد هندسی دقیق، نمودارها و ساعت (Geometric Editorial + Tabular): `Space Grotesk` + `Manrope`
 

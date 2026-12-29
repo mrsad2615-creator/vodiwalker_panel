@@ -1,5 +1,5 @@
 <resources>
     <!-- Static resource fonts, not a downloadable font provider. -->
-    <style name="KairosWidgetText"><item name="android:fontFamily">@font/kairos_vazirmatn_regular</item><item name="android:includeFontPadding">false</item></style>
-    <style name="KairosWidgetTitle" parent="KairosWidgetText"><item name="android:fontFamily">@font/kairos_vazirmatn_bold</item></style>
+    <style name="KairosWidgetText"><item name="android:fontFamily">@font/kairos_estedad_regular</item><item name="android:includeFontPadding">false</item></style>
+    <style name="KairosWidgetTitle" parent="KairosWidgetText"><item name="android:fontFamily">@font/kairos_estedad_bold</item></style>
 </resources>

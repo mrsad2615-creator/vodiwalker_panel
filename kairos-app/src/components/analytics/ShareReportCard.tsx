@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Share2, Copy } from '@/components/ui/icons';
 import { Numeric } from '@/components/ui/Numeric';
-import { useApp } from '@/context/AppContext';
+import { useAppActions } from '@/context/AppContext';
 import type { FocusSession, HabitLog, Task } from '@/types/domain';
 import { buildWeeklyReport, reportToText, shareReportText } from '@/lib/report';
 
@@ -19,7 +19,7 @@ interface ShareReportCardProps {
  * Android the system sheet takes it; on the web it goes to the clipboard.
  */
 export function ShareReportCard({ tasks, habitLogs, focusSessions }: ShareReportCardProps) {
-  const { pushToast } = useApp();
+  const { pushToast } = useAppActions();
   const [busy, setBusy] = useState(false);
 
   const report = useMemo(

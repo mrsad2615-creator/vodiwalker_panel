@@ -24,6 +24,14 @@ async function boot() {
 }
 
 describe('shortcut model', () => {
+  it('gives a slot that held a retired room (R21 journal or reminders) to a free default and keeps the rest', () => {
+    expect(normalizeShortcuts(['journal', 'projects', 'calendar', 'settings'])).toEqual(['tasks', 'projects', 'calendar', 'settings']);
+    expect(normalizeShortcuts(['tasks', 'reminders', 'journal', 'focus'])).toEqual(['tasks', 'habits', 'motivation', 'focus']);
+    expect(normalizeShortcuts(['habits', 'journal', 'tasks', 'motivation'])).toEqual(['habits', 'focus', 'tasks', 'motivation']);
+    // Anything else that is not a room still resets the dock, as before.
+    expect(normalizeShortcuts(['journal', 'nope', 'tasks', 'focus'])).toEqual(DEFAULT_SHORTCUTS);
+  });
+
   it('rejects corrupted settings and swaps an existing destination without duplicates', () => {
     expect(normalizeShortcuts(['tasks', 'tasks', 'focus', 'settings'])).toEqual(DEFAULT_SHORTCUTS);
     const original = [...DEFAULT_SHORTCUTS];

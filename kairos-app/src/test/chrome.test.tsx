@@ -82,9 +82,13 @@ describe('Top bar behaves like a product, not a fixed slab', () => {
     expect(grains.length).toBeGreaterThan(4);
     for (const value of grains) expect(value).toBeLessThanOrEqual(0.03);
 
-    // The grain layer's own opacity must always come from the token.
-    const after = css.match(/\.kairos-ambient-bg::after\s*\{([^}]*)\}/);
-    expect(after?.[1]).toContain('opacity: var(--atmosphere-grain');
-    expect(css).not.toMatch(/kairos-ambient-bg::after\s*\{[^}]*opacity:\s*0?\.[5-9]/);
+    // The grain layer's own opacity must always come from the token. Since R32
+    // the grain is painted inside the living backdrop (one layer with the
+    // atmosphere) instead of a fixed ::after of the shell.
+    const shell = readFileSync(join(process.cwd(), 'src/styles/living-shell.css'), 'utf8');
+    const grain = shell.match(/\.living-backdrop__grain\s*\{([^}]*)\}/);
+    expect(grain?.[1]).toContain('opacity: var(--atmosphere-grain');
+    expect(shell).not.toMatch(/living-backdrop__grain\s*\{[^}]*opacity:\s*0?\.[5-9]/);
+    expect(css).not.toMatch(/kairos-ambient-bg::(before|after)\s*\{/);
   });
 });

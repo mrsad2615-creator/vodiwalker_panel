@@ -21,6 +21,7 @@ public class KairosWidgetsPlugin extends Plugin {
                 .edit().putString("snapshot", snapshot.toString()).apply();
         try {
             SectionWidget.refresh(getContext());
+            AgendaWidget.refresh(getContext());
             call.resolve();
         } catch (Exception error) {
             call.reject("widget_refresh_failed", error);

@@ -119,7 +119,7 @@
   color: #eee9df !important;
   box-shadow: inset 0 1px rgba(255, 255, 255, .07), 0 5px 16px -13px rgba(195, 169, 126, .3);
 }
-.motivation-filter:active { transform: scale(.965); }
+.motivation-filter:is(:active, [data-pressed]) { transform: scale(.965); }
 
 .motivation-page .motivation-letter.civic-lesson {
   position: relative;
@@ -280,7 +280,7 @@
   font-size: .85rem;
   transition: border-color 180ms ease, background-color 180ms ease, transform 180ms ease;
 }
-.motivation-page > .grid > .rail:active { transform: scale(.985); }
+.motivation-page > .grid > .rail:is(:active, [data-pressed]) { transform: scale(.985); }
 
 /* Lesson changes use only opacity and a short transform; no full-card blur or heavy backdrop effects. */
 .motivation-page [data-lesson-entrance] .motivation-letter__body h2,

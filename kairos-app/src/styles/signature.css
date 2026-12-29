@@ -1,0 +1,138 @@
+/* ===========================================================================
+   KAIROS · Section signatures (the hybrid palette)
+
+   One interactive colour, twelve atmospheres.
+   - The user's accent (--accent*) still paints every control in every room:
+     buttons, inputs, toggles, selected states, focus rings, links.
+   - Each room owns one decorative signature hue (--sig*), used only for art:
+     living scenes, the backdrop aurora, glows, seams, chart strokes and the
+     eyebrow ink. Never for a control's fill, border, text or focus ring.
+   - The twelve hues share one OKLCH lightness and chroma, so they read as one
+     family. Values mirror lib/sectionSignature.ts (a test keeps them in sync).
+   =========================================================================== */
+
+@property --sig {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: oklch(0.74 0.125 292);
+}
+@property --sig-ink {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: oklch(0.86 0.07 292);
+}
+@property --sig-deep {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: oklch(0.44 0.085 292);
+}
+
+/* Signature scopes (R25). Each scope owns its hue and derives its colours from
+   it. Rooms (.room-frame) carry their own static hue; the shell surfaces that
+   follow the active room (backdrop, header, dock, sheet host) carry the active
+   one. Before R25 the hue lived on :root and changed with every navigation:
+   an inherited custom property on the root re-styled every element on the page,
+   and :root also *transitioned* the registered colours for 720 ms — a full
+   style recalculation on every frame of every room switch (measured: four
+   recalcs of ~1,900 elements per switch). Now a switch re-styles only the few
+   shell elements whose hue actually changes. */
+:root,
+[data-sig] {
+  --sig: oklch(0.74 0.125 var(--sig-h));
+  --sig-ink: oklch(0.86 0.07 var(--sig-h));
+  --sig-deep: oklch(0.44 0.085 var(--sig-h));
+  /* Derived, always through color-mix so a hue change cascades everywhere. */
+  --sig-soft: color-mix(in oklab, var(--sig) 16%, transparent);
+  --sig-glow: color-mix(in oklab, var(--sig) 34%, transparent);
+  --sig-rim: color-mix(in oklab, var(--sig) 42%, var(--border-strong));
+  --sig-mix: color-mix(in oklab, var(--sig) 55%, var(--accent-fg));
+}
+
+:root { --sig-h: 292; }
+[data-sig='dashboard'] { --sig-h: 292; }
+[data-sig='assistant'] { --sig-h: 318; }
+[data-sig='analytics'] { --sig-h: 345; }
+[data-sig='motivation'] { --sig-h: 18; }
+[data-sig='tasks'] { --sig-h: 45; }
+[data-sig='calendar'] { --sig-h: 85; }
+[data-sig='habits'] { --sig-h: 150; }
+[data-sig='planner'] { --sig-h: 180; }
+[data-sig='projects'] { --sig-h: 205; }
+[data-sig='settings'] { --sig-h: 225; }
+[data-sig='focus'] { --sig-h: 245; }
+[data-sig='knowledge'] { --sig-h: 268; }
+
+/* Crossing rooms morphs the colour instead of snapping it (OKLab interpolation
+   of the registered colours, so no rainbow detour through unrelated hues) —
+   only where the active room's colour is actually painted: the backdrop (a
+   handful of layers) and the few glows of the header and the dock. The
+   header and the dock themselves take the new hue at once (one style pass of
+   their small subtrees); the painted leaves then glide to it, so each frame of
+   the morph re-styles a few elements, not the shell. A room's own content
+   never changes hue, so a switch never re-styles it. */
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion='standard']) .living-backdrop[data-sig],
+  :root:not([data-motion='standard']) .shell-header::after,
+  :root:not([data-motion='standard']) .shell-scroll-progress,
+  :root:not([data-motion='standard']) .kairos-nav-dock::before,
+  :root:not([data-motion='standard']) .kairos-nav-glider::after {
+    transition: --sig 720ms cubic-bezier(0.22, 1, 0.36, 1), --sig-ink 720ms cubic-bezier(0.22, 1, 0.36, 1), --sig-deep 720ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+/* Derived glows follow the gliding colour on the leaves that paint them. */
+.shell-scroll-progress,
+.kairos-nav-glider::after {
+  --sig-glow: color-mix(in oklab, var(--sig) 34%, transparent);
+}
+
+/* ---------------------------------------------------------------------------
+   Living scenes are pure decoration (aria-hidden, no controls), so inside a
+   scene the accent tokens are re-pointed at the room's signature. Every scene
+   rule written against --accent* recolours itself without being rewritten.
+   --------------------------------------------------------------------------- */
+.room-scene {
+  --accent-fg: var(--sig);
+  --accent: var(--sig-deep);
+  --accent-hover: color-mix(in oklab, var(--sig) 70%, white);
+  --accent-glow: var(--sig-glow);
+  --accent-soft: var(--sig-soft);
+}
+
+/* Eyebrows are the one text use: --sig-ink is ≥ 12:1 on the canvas. */
+.eyebrow,
+.flagship-hero__eyebrow,
+.section-header__eyebrow {
+  color: var(--sig-ink);
+}
+
+/* ---------------------------------------------------------------------------
+   Flagship hero: the decorative layers take the signature, controls do not.
+   --------------------------------------------------------------------------- */
+.flagship-hero {
+  border-color: var(--sig-rim);
+  background:
+    radial-gradient(125% 95% at 100% -8%, color-mix(in oklab, var(--sig) 24%, transparent), transparent 58%),
+    radial-gradient(85% 75% at -6% 108%, color-mix(in oklab, var(--accent) 12%, transparent), transparent 62%),
+    linear-gradient(165deg, var(--surface-2), var(--surface-1) 56%, color-mix(in srgb, var(--surface-1) 55%, var(--bg)));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 26px 52px -32px var(--sig-glow);
+}
+.flagship-hero::after {
+  background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--sig) 70%, transparent), transparent);
+}
+.flagship-hero__emblem {
+  color: var(--sig-ink);
+  background: radial-gradient(circle at 50% 35%, color-mix(in oklab, var(--sig) 26%, transparent), transparent 72%), var(--surface-2);
+  border-color: color-mix(in oklab, var(--sig) 38%, var(--border));
+}
+.flagship-hero__orbit {
+  background: conic-gradient(from 0deg, transparent 0 64%, color-mix(in oklab, var(--sig) 90%, transparent) 84%, transparent 93%);
+}
+.flagship-stage {
+  border-color: color-mix(in oklab, var(--sig) 22%, var(--border));
+}
+
+/* The route-level atmosphere (MotionAtmosphere) follows the signature too. */
+[data-motion-section] {
+  --section-motion-accent: var(--sig);
+  --section-motion-glow: var(--sig-soft);
+}

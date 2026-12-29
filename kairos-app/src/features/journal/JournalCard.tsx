@@ -1,13 +1,13 @@
 import { useMemo, useState } from 'react';
 import { BookOpen, ChevronLeft } from '@/components/ui/icons';
-import { LuxuryCard } from '@/components/ui/LuxuryCard';
 import { Numeric } from '@/components/ui/Numeric';
+import { HomeBlock } from '@/features/dashboard/CommandCenter';
 import { upsertJournalEntry } from '@/lib/db';
-import { useJournal } from '@/lib/queries';
+import { useJournal, useSettings } from '@/lib/queries';
 import { MOODS, computeJournalStats } from '@/lib/journal';
 import { formatJalaaliFull, getTodayKey } from '@/lib/date';
 import { triggerHaptic } from '@/lib/native';
-import { useApp } from '@/context/AppContext';
+import { useAppActions } from '@/context/AppContext';
 import type { JournalEntry } from '@/types/domain';
 import { JournalSheet } from './JournalSheet';
 
@@ -21,8 +21,10 @@ import { JournalSheet } from './JournalSheet';
  * The streak line is the reason this card earns its space: it turns a note-taking
  * feature into a habit with a visible chain.
  */
-export function JournalCard() {
-  const { settings, pushToast } = useApp();
+/** Home's «ژورنال امروز» card; «لحظه‌ها و تاریخچه» opens the full journal over Home. */
+export function JournalCard({ onOpenJournal }: { onOpenJournal: () => void }) {
+  const { pushToast } = useAppActions();
+  const settings = useSettings();
   const entries = useJournal();
   const [sheetOpen, setSheetOpen] = useState(false);
   const [quickEntry, setQuickEntry] = useState<JournalEntry | null>(null);
@@ -44,60 +46,39 @@ export function JournalCard() {
     }
   };
 
+  const todayMood = todayEntry ? MOODS.find((mood) => mood.value === todayEntry.mood) ?? null : null;
+
+  // Home's shell (R33): the day as the eyebrow, the chain as the aside, and the
+  // five moods as one scale — the level marks are the reading, not decoration.
   return (
     <>
-      <LuxuryCard className="space-y-3 p-4">
-        <div className="flex items-start justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <BookOpen className="h-4 w-4 text-[var(--accent-fg)]" />
-            <div>
-              <p className="text-xs font-bold text-[var(--text)]">ژورنال امروز</p>
-              <p className="mt-0.5 text-[10px] text-[var(--text-3)]">
-                {dateInfo.weekday} · <Numeric value={dateInfo.day} variant="geo" />{' '}
-                {dateInfo.month}
-              </p>
-            </div>
-          </div>
-
-          <span className="text-[10px] text-[var(--text-3)]">
-            {stats.streak > 0 ? (
-              <>
-                <Numeric value={stats.streak} variant="geo" /> روز پیوسته
-              </>
-            ) : (
-              'شروع تازه'
-            )}
+      <HomeBlock
+        icon={BookOpen}
+        className="hc-journal"
+        eyebrow={<>{dateInfo.weekday} <Numeric value={dateInfo.day} variant="geo" /> {dateInfo.month}</>}
+        title="ژورنال امروز"
+        aside={
+          <span className="hc-head__meta">
+            {stats.streak > 0 ? <><Numeric value={stats.streak} variant="geo" /> روز پیوسته</> : 'شروع تازه'}
           </span>
-        </div>
-
+        }
+      >
         {todayEntry ? (
-          <button
-            type="button"
-            onClick={() => setSheetOpen(true)}
-            className="w-full rounded-[var(--r-field)] bg-[var(--surface-1)] px-3 py-2.5 text-start transition-colors active:bg-[var(--surface-2)]"
-          >
-            <span className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-semibold text-[var(--accent-fg)]">
-                {MOODS.find((mood) => mood.value === todayEntry.mood)?.label ?? 'ثبت شد'}
-              </span>
-              <ChevronLeft className="h-3 w-3 text-[var(--text-3)]" />
+          <button type="button" onClick={() => setSheetOpen(true)} className="hc-journal__entry">
+            <span className="hc-mood-mark" data-level={todayEntry.mood ?? 0} aria-hidden="true"><i /><i /><i /><i /><i /></span>
+            <span className="min-w-0 flex-1">
+              <span className="hc-journal__mood">{todayMood?.label ?? 'ثبت شد'}</span>
+              <span className="hc-journal__line">{todayEntry.highlight || todayEntry.note || 'یادداشت کوتاه امروز…'}</span>
             </span>
-            <span className="mt-1 block truncate text-[11px] text-[var(--text-2)]">
-              {todayEntry.highlight || todayEntry.note || 'یادداشت کوتاه امروز…'}
-            </span>
+            <ChevronLeft className="h-4 w-4 shrink-0 text-[var(--text-3)]" aria-hidden="true" />
           </button>
         ) : (
-          <div>
-            <p className="mb-2 text-[11px] text-[var(--text-2)]">امروز چطور بود؟</p>
-            <div className="flex items-center justify-between gap-1.5">
+          <div className="hc-journal__ask">
+            <p className="hc-journal__q">امروز چطور بود؟</p>
+            <div className="hc-moods" role="group" aria-label="حال امروز">
               {MOODS.map((mood) => (
-                <button
-                  key={mood.value}
-                  type="button"
-                  onClick={() => void quickMood(mood.value)}
-                  aria-label={`حال ${mood.label}`}
-                  className="min-h-11 min-w-0 flex-1 rounded-[var(--r-field)] border border-[var(--border)] bg-[var(--surface-2)] px-1 py-2 text-[11px] text-[var(--text-2)] transition-colors active:border-[var(--accent-fg)]/40 active:text-[var(--accent-fg)]"
-                >
+                <button key={mood.value} type="button" onClick={() => void quickMood(mood.value)} aria-label={`حال ${mood.label}`} className="hc-mood">
+                  <span className="hc-mood-mark" data-level={mood.value} aria-hidden="true"><i /><i /><i /><i /><i /></span>
                   {mood.label}
                 </button>
               ))}
@@ -105,27 +86,20 @@ export function JournalCard() {
           </div>
         )}
 
-        <div className="flex items-center justify-between gap-2 border-t border-[var(--border)] pt-2.5">
-          <span className="text-[10px] text-[var(--text-3)]">
+        <div className="hc-journal__foot">
+          <span className="hc-hint">
             {stats.weekAverage !== null ? (
-              <>
-                میانگین هفته: <Numeric value={stats.weekAverage} variant="geo" /> از ۵
-              </>
+              <>میانگین هفته: <Numeric value={stats.weekAverage} variant="geo" /> از ۵</>
             ) : (
-              <>
-                <Numeric value={stats.total} variant="geo" /> یادداشت ثبت شده
-              </>
+              <><Numeric value={stats.total} variant="geo" /> یادداشت ثبت شده</>
             )}
           </span>
-          <button
-            type="button"
-            onClick={() => setSheetOpen(true)}
-            className="min-h-11 px-2 text-xs font-semibold text-[var(--accent-fg)]"
-          >
-            {todayEntry ? 'ویرایش' : 'نوشتن'}
-          </button>
+          <span className="flex items-center">
+            <button type="button" onClick={onOpenJournal} className="hc-link hc-link--quiet">لحظه‌ها و تاریخچه</button>
+            <button type="button" onClick={() => setSheetOpen(true)} className="hc-link">{todayEntry ? 'ویرایش' : 'نوشتن'}</button>
+          </span>
         </div>
-      </LuxuryCard>
+      </HomeBlock>
 
       <JournalSheet
         open={sheetOpen}

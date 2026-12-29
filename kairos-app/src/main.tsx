@@ -4,7 +4,7 @@ import { Capacitor } from '@capacitor/core';
 
 // Typography: variable fonts, bundled offline — one file per family covers
 // every weight (no 8 static faces to download, smoother interpolation).
-import '@fontsource-variable/vazirmatn';
+import '@fontsource-variable/estedad';
 import '@fontsource-variable/space-grotesk';
 import '@fontsource-variable/fraunces';
 
@@ -15,14 +15,30 @@ import '@/styles/motion-details.css';
 import '@/styles/motivation-flagship.css';
 import '@/styles/annual-heatmap.css';
 import '@/styles/habit-day-status.css';
+import '@/styles/section-flagship.css';
+import '@/styles/room-scenes.css';
+import '@/styles/room-features.css';
+import '@/styles/signature.css';
+import '@/styles/living-shell.css';
+import '@/styles/flagship-rooms.css';
+import '@/styles/section-scenes.css';
+import '@/styles/home-command.css';
+import '@/styles/field-stages.css';
+import '@/styles/motion-engine.css';
+// Last on purpose: the type floor wins over every size it replaces (R24).
+import '@/styles/readability.css';
 import { startSafeAreaSync } from '@/lib/safeArea';
 import { bootstrapAppearance } from '@/lib/theme';
+import { ambientLoopsEnabled, holdAmbientStill } from '@/lib/ambientRest';
 import { installAudioUnlock } from '@/lib/audioContext';
+import { installStaleBuildRecovery } from '@/lib/staleBuild';
 import App from './App';
 
 // Theme before the first paint: the accent, background and motion level are
 // read from the synchronous cache, so a custom accent never flashes violet.
 bootstrapAppearance();
+// Decorative loops hold still from the very first frame (R29, lib/ambientRest).
+if (!ambientLoopsEnabled()) holdAmbientStill();
 
 // Publish notch / status-bar / gesture-bar insets before the first paint so the
 // shell never renders underneath the system bars, then keep them fresh.
@@ -30,7 +46,7 @@ startSafeAreaSync();
 
 // Warm the two faces the shell paints with (avoids a late swap mid-launch).
 if (typeof document !== 'undefined' && document.fonts?.load) {
-  void document.fonts.load('600 16px "Vazirmatn Variable"').catch(() => undefined);
+  void document.fonts.load('600 16px "Estedad Variable"').catch(() => undefined);
   void document.fonts.load('600 16px "Space Grotesk Variable"').catch(() => undefined);
   void document.fonts.load('600 16px "Fraunces Variable"').catch(() => undefined);
 }
@@ -80,6 +96,8 @@ function configureServiceWorker(): void {
 }
 
 configureServiceWorker();
+// After a web update, a lazy part of the old build may be gone: reload once instead of the error screen.
+installStaleBuildRecovery();
 installAudioUnlock();
 
 createRoot(document.getElementById('root')!).render(

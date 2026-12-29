@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { clearTaskDraft, readTaskDraft, writeTaskDraft } from '@/lib/taskDraft';
 import { Bell, Calendar, Check, Clock, Plus, Repeat, Tag, Trash2, X } from '@/components/ui/icons';
 import type {
@@ -9,7 +9,7 @@ import type {
   TaskPriority,
   TaskStatus,
 } from '@/types/domain';
-import { useApp } from '@/context/AppContext';
+import { useAppActions, useTaskModalState } from '@/context/AppContext';
 import { archiveTask, createTask, deleteTask, setTaskStatus } from '@/lib/db';
 import {
   CATEGORY_META,
@@ -23,16 +23,20 @@ import { triggerHaptic } from '@/lib/native';
 import { ModalSheet } from '@/components/ui/ModalSheet';
 import { JalaliDatePicker } from '@/components/ui/JalaliDatePicker';
 import { Numeric } from '@/components/ui/Numeric';
-import { useGoals, useProjects } from '@/lib/queries';
+import { useGoals, useProjects, useTasks, useSettings } from '@/lib/queries';
+import { dependencyCandidates } from '@/lib/priorityModel';
 
 export function TaskModal() {
-  const { taskModal, closeTaskModal, pushToast, settings } = useApp();
+  const { closeTaskModal, pushToast } = useAppActions();
+  const settings = useSettings();
+  const taskModal = useTaskModalState();
   const editing = taskModal.task;
   // A task can be the work that moves a goal. Optional on purpose: most tasks
   // are just today, and forcing a goal on them would be a second inbox.
   const goals = useGoals();
   const openGoals = goals.filter((goal) => !goal.completed);
   const projects = useProjects().filter((project) => project.status === 'active');
+  const allTasks = useTasks();
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -54,64 +58,60 @@ export function TaskModal() {
   const [goalId, setGoalId] = useState<string>('');
   const [projectId, setProjectId] = useState<string>('');
   const [estimateMin, setEstimateMin] = useState<string>('');
+  const [dependsOn, setDependsOn] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [recoveredDraft, setRecoveredDraft] = useState(false);
 
-  // Reset the form whenever the modal opens or its target task / defaults
-  // change — adjusted during render, never in an effect.
-  const modalKey = `${taskModal.open}|${editing?.id ?? 'new'}|${taskModal.defaultDueDate ?? ''}|${taskModal.defaultQuadrant ?? ''}`;
-  const [prevModalKey, setPrevModalKey] = useState<string | null>(null);
-  if (prevModalKey !== modalKey) {
-    setPrevModalKey(modalKey);
-    if (taskModal.open) {
-      if (editing) {
-        setTitle(editing.title);
-        setDescription(editing.description);
-        setDueDate(editing.dueDate);
-        setDueTime(editing.dueTime ?? '');
-        setPlannedStartTime(editing.plannedStartTime ?? '');
-        setPriority(editing.priority);
-        setQuadrant(editing.quadrant);
-        setCategory(editing.category);
-        setStatus(editing.status);
-        setTags([...editing.tags]);
-        setSubtasks(editing.subtasks.map((s) => ({ ...s })));
-        setRecurrence(editing.recurrence);
-        setReminderEnabled(editing.reminderEnabled);
-        setReminderOffsetMin(editing.reminderOffsetMin);
-        setGoalId(editing.goalId ?? '');
-        setProjectId(editing.projectId ?? '');
-        setEstimateMin(editing.estimateMin ? String(editing.estimateMin) : '');
-        setRecoveredDraft(false);
-      } else {
-        const defQ = taskModal.defaultQuadrant ?? 'q2';
-        const draft = readTaskDraft();
-        setTitle(draft?.title ?? '');
-        setDescription(draft?.description ?? '');
-        setRecoveredDraft(Boolean(draft?.title || draft?.description));
-        setDueDate(taskModal.defaultDueDate ?? null);
-        setDueTime('');
-        setPlannedStartTime('');
-        setQuadrant(defQ);
-        setPriority(defQ === 'q1' ? 'high' : defQ === 'q4' ? 'low' : 'medium');
-        setCategory('work');
-        setStatus('todo');
-        setTags([]);
-        setSubtasks([]);
-        setRecurrence('none');
-        setReminderEnabled(false);
-        setReminderOffsetMin(15);
-        setGoalId('');
-        setProjectId('');
-        setEstimateMin('');
-      }
-      setTagInput('');
-      setSubtaskInput('');
-      setShowDatePicker(false);
-      setConfirmDelete(false);
+  useEffect(() => {
+    if (!taskModal.open) return;
+    if (editing) {
+      setTitle(editing.title);
+      setDescription(editing.description);
+      setDueDate(editing.dueDate);
+      setDueTime(editing.dueTime ?? '');
+      setPlannedStartTime(editing.plannedStartTime ?? '');
+      setPriority(editing.priority);
+      setQuadrant(editing.quadrant);
+      setCategory(editing.category);
+      setStatus(editing.status);
+      setTags([...editing.tags]);
+      setSubtasks(editing.subtasks.map((s) => ({ ...s })));
+      setRecurrence(editing.recurrence);
+      setReminderEnabled(editing.reminderEnabled);
+      setReminderOffsetMin(editing.reminderOffsetMin);
+      setGoalId(editing.goalId ?? '');
+      setProjectId(editing.projectId ?? '');
+      setEstimateMin(editing.estimateMin ? String(editing.estimateMin) : '');
+      setDependsOn([...(editing.dependsOn ?? [])]);
+    } else {
+      const defQ = taskModal.defaultQuadrant ?? 'q2';
+      const draft = readTaskDraft();
+      setTitle(draft?.title ?? '');
+      setDescription(draft?.description ?? '');
+      setRecoveredDraft(Boolean(draft?.title || draft?.description));
+      setDueDate(taskModal.defaultDueDate ?? null);
+      setDueTime('');
+      setPlannedStartTime('');
+      setQuadrant(defQ);
+      setPriority(defQ === 'q1' ? 'high' : defQ === 'q4' ? 'low' : 'medium');
+      setCategory('work');
+      setStatus('todo');
+      setTags([]);
+      setSubtasks([]);
+      setRecurrence('none');
+      setReminderEnabled(false);
+      setReminderOffsetMin(15);
+      setGoalId('');
+      setProjectId('');
+      setEstimateMin('');
+      setDependsOn([]);
     }
-  }
+    setTagInput('');
+    setSubtaskInput('');
+    setShowDatePicker(false);
+    setConfirmDelete(false);
+  }, [taskModal.open, editing, taskModal.defaultDueDate, taskModal.defaultQuadrant]);
 
   const handleAddTag = () => {
     const clean = tagInput.trim().replace(/^#/, '');
@@ -143,6 +143,7 @@ export function TaskModal() {
       priority, quadrant, category, tags, subtasks, recurrence, reminderEnabled, reminderOffsetMin,
       goalId: goalId || null, projectId: projectId || null,
       estimateMin: estimateMin ? Math.max(5, Number(estimateMin) || 0) : null,
+      dependsOn,
     };
     setSaving(true);
     try {
@@ -540,6 +541,15 @@ export function TaskModal() {
           )}
         </div>
 
+        {/* Dependencies: what this task waits for. The priority field reads it. */}
+        <DependencyPicker
+          taskId={editing?.id ?? null}
+          value={dependsOn}
+          onChange={setDependsOn}
+          candidates={dependencyCandidates(editing?.id ?? null, allTasks)}
+          titleOf={(id) => allTasks.find((task) => task.id === id)?.title ?? null}
+        />
+
         {/* Subtasks */}
         <div>
           <label className="mb-1.5 block text-xs font-medium text-[var(--text-2)]">زیرکارها</label>
@@ -721,5 +731,58 @@ export function TaskModal() {
         </div>
       </div>
     </ModalSheet>
+  );
+}
+
+function DependencyPicker({ taskId, value, onChange, candidates, titleOf }: {
+  taskId: string | null;
+  value: string[];
+  onChange: (next: string[]) => void;
+  candidates: Array<{ id: string; title: string }>;
+  titleOf: (id: string) => string | null;
+}) {
+  const options = candidates.filter((task) => !value.includes(task.id));
+  const selectId = `task-depends-${taskId ?? 'new'}`;
+  if (value.length === 0 && options.length === 0) return null;
+  return (
+    <div>
+      <label htmlFor={selectId} className="mb-1.5 block text-xs font-medium text-[var(--text-2)]">
+        منتظر کار دیگر
+        <span className="ms-1 text-[11px] font-normal text-[var(--text-3)]">(تا آن تمام نشود، این کار «منتظر» نشان داده می‌شود)</span>
+      </label>
+      {value.length > 0 && (
+        <ul className="mb-2 flex flex-wrap gap-1.5" aria-label="وابستگی‌ها">
+          {value.map((id) => {
+            const title = titleOf(id);
+            return (
+              <li key={id}>
+                <button
+                  type="button"
+                  onClick={() => onChange(value.filter((item) => item !== id))}
+                  className="inline-flex min-h-11 items-center gap-1 rounded-full border border-[var(--border)] px-3 text-xs text-[var(--text)]"
+                  aria-label={`حذف وابستگی ${title ?? 'کار حذف‌شده'}`}
+                >
+                  <span>{title ?? 'کار حذف‌شده'}</span>
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {options.length > 0 && (
+        <select
+          id={selectId}
+          value=""
+          onChange={(event) => { if (event.target.value) onChange([...value, event.target.value]); }}
+          className="luxury-input py-2 text-xs"
+        >
+          <option value="" className="bg-[var(--surface-2)] text-[var(--text)]">افزودن کاری که باید اول تمام شود…</option>
+          {options.slice(0, 80).map((task) => (
+            <option key={task.id} value={task.id} className="bg-[var(--surface-2)] text-[var(--text)]">{task.title}</option>
+          ))}
+        </select>
+      )}
+    </div>
   );
 }

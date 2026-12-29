@@ -103,7 +103,9 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks: {
-          vendor: ['react', 'react-dom', 'framer-motion'],
+          // react-dom/client is its own entry point; without it the renderer
+          // lands in the app chunk and is re-downloaded with every app change.
+          vendor: ['react', 'react-dom', 'react-dom/client', 'framer-motion'],
           db: ['dexie', 'dexie-react-hooks', 'jalaali-js'],
           icons: ['@phosphor-icons/react'],
         },

@@ -18,20 +18,32 @@ import type {
 } from '@/types/domain';
 import { Capacitor } from '@capacitor/core';
 import { db, ensureSettings, setTaskStatus, updateSettings } from '@/lib/db';
-import { useHabits, useHabitLogs, useSettings, useTasks } from '@/lib/queries';
+import { useHabits, useHabitLogs, useReminders, useSettings, useTasks } from '@/lib/queries';
 import { getTodayKey } from '@/lib/date';
+import { requestRoomLink } from '@/lib/roomLinks';
 import { applyAppearance, cacheAppearance, normalizeAppearance } from '@/lib/theme';
+import { initialNavState, navigate, type NavState } from '@/lib/roomCache';
+import { deviceTier, keepAliveFor } from '@/lib/deviceTier';
+import { createStore, useStore, useStoreSelector, type Store } from './store';
+import { useEffectiveMotion } from '@/lib/useEffectiveMotion';
 import { createId } from '@/lib/format';
 import { initNativeShell, triggerHaptic } from '@/lib/native';
+import { deferNativeSync } from '@/lib/nativeSyncQueue';
 import {
   fireInstantNotification,
   getNotificationPermission,
   getTaskReminderDate,
   playLuxuryChime,
   requestNotificationPermission,
+  registerReminderActions,
+  syncCustomRemindersNative,
   syncHabitRemindersNative,
   syncTaskRemindersNative,
+  taskVoice,
 } from '@/lib/notifications';
+import { LocalNotifications } from '@capacitor/local-notifications';
+import { composeMessage } from '@/lib/reminderVoice';
+import { applyQuietHours, nextCustomAlert, quietHoursOf } from '@/lib/reminderPlan';
 import {
   pauseClock,
   resolvePlan,
@@ -139,33 +151,77 @@ interface AppContextValue {
   skipPomodoroPhase: () => void;
 }
 
-const AppContext = createContext<AppContextValue | null>(null);
+/** Everything in AppContextValue that never changes identity: the actions. */
+export type AppActions = Omit<AppContextValue, 'ready' | 'activeTab' | 'settings' | 'toasts' | 'taskModal' | 'focus' | 'searchOpen'>;
+
+/** Per-provider stores for the values that change often (see ./store). */
+export interface AppStores {
+  ready: Store<boolean>;
+  nav: Store<NavState>;
+  toasts: Store<ToastMessage[]>;
+  searchOpen: Store<boolean>;
+  taskModal: Store<TaskModalRequest>;
+  focus: Store<FocusState>;
+}
+
+interface AppCore {
+  stores: AppStores;
+  actions: AppActions;
+}
+
+/** The context value never changes after mount: readers of often-changing state subscribe to its store. */
+const AppContext = createContext<AppCore | null>(null);
+
+const DEFAULT_FOCUS_CONFIG: ChronoConfig = {
+  focusMinutes: 25,
+  shortBreakMinutes: 5,
+  longBreakMinutes: 15,
+  cyclesBeforeLong: 4,
+  blocks: 4,
+  blockMinutes: 45,
+  restMinutes: 10,
+  countdownMinutes: 30,
+};
+
+function createAppStores(): AppStores {
+  return {
+    ready: createStore(false),
+    nav: createStore<NavState>(initialNavState()),
+    toasts: createStore<ToastMessage[]>([]),
+    searchOpen: createStore(false),
+    taskModal: createStore<TaskModalRequest>({ open: false }),
+    focus: createStore<FocusState>(freshFocusState('pomodoro', DEFAULT_FOCUS_CONFIG)),
+  };
+}
 
 export function AppProvider({ children }: { children: ReactNode }) {
-  const [ready, setReady] = useState(false);
-  const [activeTab, setActiveTab] = useState<NavTab>('dashboard');
-  const [toasts, setToasts] = useState<ToastMessage[]>([]);
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [taskModal, setTaskModal] = useState<TaskModalRequest>({ open: false });
+  const [stores] = useState(createAppStores);
+  const ready = useStore(stores.ready);
+  const setReady = stores.ready.set;
+  const setToasts = stores.toasts.set;
+  const setSearchOpen = useCallback((open: boolean) => stores.searchOpen.set(open), [stores]);
+  const setTaskModal = stores.taskModal.set;
+  // How many rooms stay alive depends on the device's memory (lib/deviceTier).
+  // The host renders the list deferred, so the room that makes way is
+  // unmounted in the room switch's own render, never inside the tap.
+  const setActiveTab = useCallback((tab: NavTab) => stores.nav.set((state) => navigate(state, tab, keepAliveFor(deviceTier()))), [stores]);
 
   const settings = useSettings();
   const allTasks = useTasks();
   const allHabits = useHabits();
   const allHabitLogs = useHabitLogs();
+  const allReminders = useReminders();
   const firedRemindersRef = useRef<Set<string>>(new Set());
-
-  const [focus, setFocus] = useState<FocusState>(() =>
-    freshFocusState('pomodoro', {
-      focusMinutes: 25,
-      shortBreakMinutes: 5,
-      longBreakMinutes: 15,
-      cyclesBeforeLong: 4,
-      blocks: 4,
-      blockMinutes: 45,
-      restMinutes: 10,
-      countdownMinutes: 30,
-    })
+  // Only the settings that shape reminder text and timing; other edits never re-plan alerts.
+  const reminderPrefs = useMemo(
+    () => ({ quietHoursEnabled: settings.quietHoursEnabled, quietStart: settings.quietStart, quietEnd: settings.quietEnd, reminderTone: settings.reminderTone }),
+    [settings.quietHoursEnabled, settings.quietStart, settings.quietEnd, settings.reminderTone]
   );
+
+  // The provider itself reads the clock (its effects follow the session); its
+  // children do not re-render from that, because the context value is stable.
+  const focus = useStore(stores.focus);
+  const setFocus = stores.focus.set;
 
   const pushToast = useCallback((toast: Omit<ToastMessage, 'id'>) => {
     const id = createId('tst');
@@ -173,11 +229,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     window.setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
     }, 4200);
-  }, []);
+  }, [setToasts]);
 
   const dismissToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
-  }, []);
+  }, [setToasts]);
 
   // Bootstrap the local database and native shell without inventing user history.
   useEffect(() => {
@@ -220,36 +276,81 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [setFocus, setReady]);
 
   // Appearance: accent, environment and motion level are tokens on :root.
   // Applying them here keeps the DB row as the single source of truth while the
-  // synchronous cache (main.tsx) guarantees a flash-free next boot.
+  // synchronous cache (main.tsx) guarantees a flash-free next boot. The motion
+  // level written is the *effective* one: an automatic preference follows the
+  // battery (see lib/motionGovernor), so the cache also boots at the last level.
+  const effectiveMotion = useEffectiveMotion(settings).level;
   useEffect(() => {
     const appearance = normalizeAppearance({
       accent: settings.accentColor,
       backgroundId: settings.backgroundId,
-      motionLevel: settings.motionLevel,
+      motionLevel: effectiveMotion,
     });
     applyAppearance(appearance);
     cacheAppearance(appearance);
-  }, [settings.accentColor, settings.backgroundId, settings.motionLevel]);
+  }, [settings.accentColor, settings.backgroundId, effectiveMotion]);
 
+  // Native reminders follow the data. Each sync cancels and reschedules a whole
+  // family of alarms over the bridge, so a burst of edits (four habits ticked in
+  // a row) is coalesced into one sync after a short quiet spell; a pending sync
+  // runs at once when the app goes to the background (see deferNativeSync).
   // Sync Native Android LocalNotifications whenever tasks or notification toggle change
   useEffect(() => {
-    if (!ready) return;
-    void syncTaskRemindersNative(allTasks, settings.notificationsEnabled).catch(() => {
-      window.dispatchEvent(new Event('kairos-reminder-sync-error'));
-    });
-  }, [ready, allTasks, settings.notificationsEnabled]);
+    if (!ready) return undefined;
+    return deferNativeSync(() => syncTaskRemindersNative(allTasks, settings.notificationsEnabled, reminderPrefs));
+  }, [ready, allTasks, settings.notificationsEnabled, reminderPrefs]);
 
   // Keep upcoming habit reminders native and separate from task notification ownership.
   useEffect(() => {
-    if (!ready) return;
-    void syncHabitRemindersNative(allHabits, allHabitLogs, settings.notificationsEnabled).catch(() => {
-      window.dispatchEvent(new Event('kairos-reminder-sync-error'));
-    });
-  }, [ready, allHabits, allHabitLogs, settings.notificationsEnabled]);
+    if (!ready) return undefined;
+    return deferNativeSync(() => syncHabitRemindersNative(allHabits, allHabitLogs, settings.notificationsEnabled, reminderPrefs));
+  }, [ready, allHabits, allHabitLogs, settings.notificationsEnabled, reminderPrefs]);
+
+  // The user's own reminders (R21): native alerts with done / snooze / later buttons.
+  useEffect(() => {
+    if (!ready) return undefined;
+    return deferNativeSync(() => syncCustomRemindersNative(allReminders, settings.notificationsEnabled, reminderPrefs));
+  }, [ready, allReminders, settings.notificationsEnabled, reminderPrefs]);
+
+  // Native notification buttons: registered once, handled through the normal write paths.
+  const reminderPrefsRef = useRef(reminderPrefs);
+  useEffect(() => { reminderPrefsRef.current = reminderPrefs; }, [reminderPrefs]);
+  useEffect(() => {
+    if (!ready || !Capacitor.isNativePlatform()) return undefined;
+    let removed = false;
+    let handle: { remove: () => Promise<void> } | null = null;
+    void registerReminderActions();
+    if (typeof LocalNotifications.addListener === 'function') {
+      void LocalNotifications.addListener('localNotificationActionPerformed', (event) => {
+        const extra = event.notification?.extra;
+        // Loaded on first use: the action code is not needed to start the app.
+        void import('@/lib/reminderActions').then(({ handleReminderAction, readKairosExtra, reminderTapTarget }) => {
+          const target = readKairosExtra(extra);
+          if (!target) return undefined;
+          if (event.actionId === 'tap') {
+            // A tap opens the item's own place; a custom reminder's is its card in Settings → «روی گوشی».
+            const open = reminderTapTarget(target.source);
+            if (open.link) requestRoomLink(open.link);
+            setActiveTab(open.tab);
+          }
+          return handleReminderAction(event.actionId, extra, reminderPrefsRef.current);
+        }).catch(() => {
+          window.dispatchEvent(new Event('kairos-reminder-sync-error'));
+        });
+      }).then((listener) => {
+        if (removed) void listener.remove();
+        else handle = listener;
+      }).catch(() => undefined);
+    }
+    return () => {
+      removed = true;
+      void handle?.remove();
+    };
+  }, [ready, setActiveTab]);
 
   // Real-time Web/PWA Reminder Scheduler (fires in-app luxury reminder + browser Notification)
   useEffect(() => {
@@ -257,32 +358,44 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
     const checkDueReminders = () => {
       const nowMs = Date.now();
-      for (const task of allTasks) {
-        const at = getTaskReminderDate(task);
-        if (!at) continue;
+      const quiet = quietHoursOf(reminderPrefs);
+      const fire = (key: string, at: Date, message: { title: string; body: string; tone: string }, log: { source: 'task' | 'custom'; entityId: string; title: string }) => {
         const delta = nowMs - at.getTime();
         // Fire if within the past 60 seconds and not yet fired
-        const key = `${task.id}::${at.getTime()}`;
-        if (delta >= 0 && delta < 60_000 && !firedRemindersRef.current.has(key)) {
-          firedRemindersRef.current.add(key);
-          void fireInstantNotification(
-            `یادآوری کایروس • ${task.title}`,
-            task.description || 'زمان انجام این وظیفه فرا رسیده است.',
-            { soundEnabled: settings.soundEnabled }
-          );
-          pushToast({
-            title: `یادآوری: ${task.title}`,
-            description: task.dueTime ? `ساعت ${task.dueTime}` : 'زمان انجام فرا رسیده است',
-            tone: 'reminder',
-          });
+        if (delta < 0 || delta >= 60_000 || firedRemindersRef.current.has(key)) return;
+        firedRemindersRef.current.add(key);
+        // Native builds deliver through the system scheduler; this path is the web/PWA one.
+        if (!Capacitor.isNativePlatform()) {
+          void fireInstantNotification(message.title, message.body, { soundEnabled: settings.soundEnabled });
+          void import('@/lib/reminderStore')
+            .then(({ logReminderEvent }) => logReminderEvent({ ...log, event: 'delivered', tone: message.tone as never, body: message.body }))
+            .catch(() => undefined);
         }
+        pushToast({ title: message.title, description: message.body, tone: 'reminder' });
+      };
+      for (const task of allTasks) {
+        const raw = getTaskReminderDate(task);
+        if (!raw) continue;
+        const at = applyQuietHours(raw, quiet).at;
+        fire(`${task.id}::${raw.getTime()}`, at, composeMessage(taskVoice(task, at, reminderPrefs)), { source: 'task', entityId: task.id, title: task.title });
+      }
+      for (const reminder of allReminders) {
+        const raw = nextCustomAlert(reminder, new Date(nowMs));
+        if (!raw) continue;
+        const at = applyQuietHours(raw, quiet).at;
+        const message = composeMessage({
+          source: 'custom', kind: 'custom', title: reminder.title, seed: `${reminder.id}:${reminder.dateKey}`,
+          postponeCount: reminder.postponeCount ?? 0, important: reminder.priority === 'high',
+          hour: at.getHours(), gentle: reminderPrefs.reminderTone === 'gentle',
+        });
+        fire(`custom:${reminder.id}::${raw.getTime()}`, at, message, { source: 'custom', entityId: reminder.id, title: reminder.title });
       }
     };
 
     checkDueReminders();
     const timer = window.setInterval(checkDueReminders, 20_000);
     return () => window.clearInterval(timer);
-  }, [ready, allTasks, settings.notificationsEnabled, settings.soundEnabled, pushToast]);
+  }, [ready, allTasks, allReminders, reminderPrefs, settings.notificationsEnabled, settings.soundEnabled, pushToast]);
 
   // Ref for latest settings & tasks inside interval callback
   useEffect(() => {
@@ -301,21 +414,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const settingsRef = useRef(settings);
   const committedSettingsRef = useRef(settings);
   const pendingChronoSettings = useRef<Record<string, number>>({});
+  committedSettingsRef.current = settings;
+  // Dexie's live query can lag behind an optimistic timer configuration. Keep
+  // the user's latest values until the corresponding database values arrive.
+  for (const [key, value] of Object.entries(pendingChronoSettings.current)) {
+    if (settings[key as keyof UserSettings] === value) delete pendingChronoSettings.current[key];
+  }
+  settingsRef.current = { ...settings, ...pendingChronoSettings.current };
   const tasksRef = useRef(allTasks);
-
-  // Latest-values sync lives in an effect instead of the render body: reading or
-  // mutating refs during render breaks concurrent semantics. Everything below
-  // reads these refs inside async callbacks, so effect-time sync is sufficient.
-  useEffect(() => {
-    // Dexie's live query can lag behind an optimistic timer configuration.
-    // Keep the user's latest values until the corresponding database values arrive.
-    for (const [key, value] of Object.entries(pendingChronoSettings.current)) {
-      if (settings[key as keyof UserSettings] === value) delete pendingChronoSettings.current[key];
-    }
-    committedSettingsRef.current = settings;
-    settingsRef.current = { ...settings, ...pendingChronoSettings.current };
-    tasksRef.current = allTasks;
-  });
+  tasksRef.current = allTasks;
 
   const commitFocusRecord = useCallback(
     async (
@@ -386,13 +493,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // never run fast, can never drift, and catches up exactly after the WebView
   // was frozen. State is only replaced when a visible value changes, which means
   // one render per second instead of four.
-  const focusRef = useRef(focus);
-
-  // The focus ref follows the live focus state — sync in an effect, not the
-  // render body, so it is never touched mid-render.
-  useEffect(() => {
-    focusRef.current = focus;
-  });
+  // Always the store's current value: two quick actions before a re-render
+  // can never act on a stale session. Assigning it writes the store.
+  const focusRef = useMemo(() => ({
+    get current(): FocusState { return stores.focus.get(); },
+    set current(next: FocusState) { stores.focus.set(next); },
+  }), [stores]);
   // A completed phase and its recovery state must reach disk together. During
   // that small critical section controls cannot replace the same session.
   const focusCommitInFlight = useRef(false);
@@ -427,7 +533,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
       focusCommitInFlight.current = true;
       void commitFocusRecord(prev.mode, result.completedFocusSeconds, prev.linkedTaskId,
         prev.sessionStartedAt, true, next).then(async () => {
-        focusRef.current = next;
         setFocus(next);
         if (!Capacitor.isNativePlatform()) playLuxuryChime(s.soundEnabled);
         void triggerHaptic('success', s.hapticsEnabled);
@@ -455,14 +560,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    focusRef.current = result.state;
     setFocus(result.state);
     if (result.completedPhase === 'break') {
       if (!Capacitor.isNativePlatform()) playLuxuryChime(s.soundEnabled);
       void triggerHaptic('success', s.hapticsEnabled);
       pushToast({ title: 'زمان استراحت به پایان رسید', description: 'آماده شروع چرخه جدید تمرکز هستید.', tone: 'default' });
     }
-  }, [commitFocusRecord, pushToast]);
+  }, [commitFocusRecord, pushToast, focusRef, setFocus]);
 
   useEffect(() => {
     if (!focus.isRunning) return;
@@ -499,7 +603,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }));
     clearFocusRecovery();
     void stopChronoNotification();
-  }, [clearFocusRecovery]);
+  }, [clearFocusRecovery, setFocus]);
 
   const setChronoConfig = useCallback((patch: Partial<ChronoConfig>) => {
     if (focusCommitInFlight.current) return;
@@ -532,7 +636,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }));
     clearFocusRecovery();
     void stopChronoNotification();
-  }, [clearFocusRecovery, pushToast]);
+  }, [clearFocusRecovery, pushToast, setFocus]);
 
   const seekFocusSegment = useCallback((index: number) => {
     if (focusCommitInFlight.current) return;
@@ -540,13 +644,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const base = prev.isRunning ? pauseClock(prev, Date.now()) : prev;
       return seekSegment(base, index, settingsRef.current.pomodoroCyclesBeforeLong);
     });
-  }, []);
+  }, [setFocus]);
 
   const setAutoAdvance = useCallback((value: boolean) => {
     if (focusCommitInFlight.current) return;
     setFocus((prev) => ({ ...prev, autoAdvance: value }));
     void updateSettings({ autoAdvance: value });
-  }, []);
+  }, [setFocus]);
 
   const setFocusDurations = useCallback(
     (focusMin: number, shortMin: number, longMin: number) => {
@@ -576,7 +680,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         };
       });
     },
-    []
+    [setFocus]
   );
 
   const setFocusLinkedTask = useCallback((taskId: string | null) => {
@@ -584,7 +688,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     // Enforce the attribution invariant here as well as in the UI: a stale
     // screen or another caller must not reassign already accrued focus time.
     setFocus((prev) => hasProgress(prev) ? prev : { ...prev, linkedTaskId: taskId });
-  }, []);
+  }, [setFocus]);
 
   /**
    * Turning the switch on is a two-step promise: persist the preference, then ask
@@ -644,7 +748,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     void triggerHaptic('light', settingsRef.current.hapticsEnabled);
     setFocus((prev) => startClock(prev, Date.now()));
     applyDnd(focusRef.current.phase === 'focus');
-  }, [applyDnd, pushToast]);
+  }, [applyDnd, pushToast, focusRef, setFocus]);
 
   const pauseFocus = useCallback(() => {
     if (focusCommitInFlight.current) return;
@@ -652,7 +756,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setFocus((prev) => pauseClock(prev, Date.now()));
     // Pausing is a pause for the phone too: notifications are not held hostage.
     applyDnd(false);
-  }, [applyDnd]);
+  }, [applyDnd, setFocus]);
 
   const resetFocus = useCallback(() => {
     if (focusCommitInFlight.current) return;
@@ -667,7 +771,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     clearFocusRecovery();
     void stopChronoNotification();
     applyDnd(false);
-  }, [applyDnd, clearFocusRecovery]);
+  }, [applyDnd, clearFocusRecovery, setFocus]);
 
   const finishAndSaveFocus = useCallback(async () => {
     if (focusCommitInFlight.current) return;
@@ -691,7 +795,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
         ...freshFocusState(snap.mode, chronoConfigFromSettings(settingsRef.current)),
         linkedTaskId: snap.linkedTaskId, autoAdvance: snap.autoAdvance,
       };
-      focusRef.current = fresh;
       setFocus(fresh);
       if (!Capacitor.isNativePlatform()) playLuxuryChime(settingsRef.current.soundEnabled);
       void triggerHaptic('success', settingsRef.current.hapticsEnabled);
@@ -704,7 +807,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     } finally {
       focusCommitInFlight.current = false;
     }
-  }, [commitFocusRecord, pushToast, applyDnd]);
+  }, [commitFocusRecord, pushToast, applyDnd, focusRef, setFocus]);
 
   /**
    * Advances past the current segment. In a cyclic plan (pomodoro) it wraps to the
@@ -721,7 +824,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const next = current + 1 >= plan.length ? (cyclic ? 0 : plan.length - 1) : current + 1;
       return seekSegment(prev, next, settingsRef.current.pomodoroCyclesBeforeLong);
     });
-  }, []);
+  }, [setFocus]);
 
   // ── Chrono Core: durability ───────────────────────────────────────────────
   // The session is written to IndexedDB on every structural change and once every
@@ -747,7 +850,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [ready, focus.mode, focus.isRunning, focus.phase, focus.segmentIndex, focus.plan,
     focus.anchorMs, focus.anchorRemaining, focus.anchorElapsed, focus.completedCycles,
     focus.accruedFocusSeconds, focus.recordedFocusSeconds, focus.finished,
-    focus.linkedTaskId, focus.sessionStartedAt, focus.autoAdvance, pausedRemaining, pausedElapsed, reportFocusStorageFailure]);
+    focus.linkedTaskId, focus.sessionStartedAt, focus.autoAdvance, pausedRemaining, pausedElapsed, reportFocusStorageFailure,
+    focusRef,]);
 
   // ── Chrono Core: notification mirror ──────────────────────────────────────
   // Only structural moments are pushed: the shade counts down on its own.
@@ -787,7 +891,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       cancelled = true;
       dispose();
     };
-  }, [finishAndSaveFocus, pauseFocus, startOrResumeFocus]);
+  }, [finishAndSaveFocus, pauseFocus, startOrResumeFocus, focusRef]);
 
   const openCreateTask = useCallback(
     (opts?: { defaultDueDate?: string | null; defaultQuadrant?: EisenhowerQuadrant }) => {
@@ -798,37 +902,30 @@ export function AppProvider({ children }: { children: ReactNode }) {
         defaultQuadrant: opts?.defaultQuadrant ?? 'q2',
       });
     },
-    []
+    [setTaskModal]
   );
 
   const openEditTask = useCallback((task: Task) => {
     setTaskModal({ open: true, task });
-  }, []);
+  }, [setTaskModal]);
 
   const closeTaskModal = useCallback(() => {
     setTaskModal({ open: false, task: null });
-  }, []);
+  }, [setTaskModal]);
 
-  const value = useMemo<AppContextValue>(
+  const actions = useMemo<AppActions>(
     () => ({
-      ready,
-      activeTab,
       setActiveTab,
-      settings,
-      toasts,
       pushToast,
       dismissToast,
-      taskModal,
       openCreateTask,
       openEditTask,
       closeTaskModal,
-      focus,
       setFocusMode,
       setFocusDurations,
       setChronoConfig,
       seekFocusSegment,
       setAutoAdvance,
-      searchOpen,
       setSearchOpen,
       setDndInFocus,
       setFocusLinkedTask,
@@ -839,23 +936,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
       skipPomodoroPhase,
     }),
     [
-      ready,
-      activeTab,
-      settings,
-      toasts,
+      setActiveTab,
       pushToast,
       dismissToast,
-      taskModal,
       openCreateTask,
       openEditTask,
       closeTaskModal,
-      focus,
       setFocusMode,
       setFocusDurations,
       setChronoConfig,
       seekFocusSegment,
       setAutoAdvance,
-      searchOpen,
       setSearchOpen,
       setDndInFocus,
       setFocusLinkedTask,
@@ -866,12 +957,84 @@ export function AppProvider({ children }: { children: ReactNode }) {
       skipPomodoroPhase,
     ]
   );
+  const value = useMemo<AppCore>(() => ({ stores, actions }), [stores, actions]);
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }
 
-export function useApp() {
+function useAppCore(): AppCore {
   const ctx = useContext(AppContext);
   if (!ctx) throw new Error('useApp must be used inside AppProvider');
   return ctx;
+}
+
+/** Stable callbacks only: reading them never re-renders a component. */
+export function useAppActions(): AppActions {
+  return useAppCore().actions;
+}
+
+/** The stores themselves, for imperative reads in handlers and the shell's scroll memory. */
+export function useAppStores(): AppStores {
+  return useAppCore().stores;
+}
+
+export function useAppReady(): boolean {
+  return useStore(useAppCore().stores.ready);
+}
+
+const selectTab = (state: NavState) => state.tab;
+const selectAlive = (state: NavState) => state.alive;
+
+export function useActiveTab(): NavTab {
+  return useStoreSelector(useAppCore().stores.nav, selectTab);
+}
+
+/** Rooms kept mounted (first-visit order); see lib/roomCache. */
+export function useAliveRooms(): readonly NavTab[] {
+  return useStoreSelector(useAppCore().stores.nav, selectAlive);
+}
+
+export function useToasts(): ToastMessage[] {
+  return useStore(useAppCore().stores.toasts);
+}
+
+export function useTaskModalState(): TaskModalRequest {
+  return useStore(useAppCore().stores.taskModal);
+}
+
+export function useSearchOpen(): boolean {
+  return useStore(useAppCore().stores.searchOpen);
+}
+
+/** The whole clock: re-renders on every visible second while a session runs. */
+export function useFocusState(): FocusState {
+  return useStore(useAppCore().stores.focus);
+}
+
+/**
+ * One fact about the session (a boolean, an id): re-renders only when it changes.
+ * Pass a module-level function, or a useCallback, so the selector is stable.
+ */
+export function useFocusSelector<T>(selector: (focus: FocusState) => T): T {
+  return useStoreSelector(useAppCore().stores.focus, selector);
+}
+
+/**
+ * Compatibility: everything at once. It subscribes to every store, so a
+ * component using it re-renders on each focus tick and navigation — use the
+ * narrow hooks above in app code.
+ */
+export function useApp(): AppContextValue {
+  const { stores, actions } = useAppCore();
+  const settings = useSettings();
+  const ready = useStore(stores.ready);
+  const activeTab = useStoreSelector(stores.nav, selectTab);
+  const toasts = useStore(stores.toasts);
+  const taskModal = useStore(stores.taskModal);
+  const focus = useStore(stores.focus);
+  const searchOpen = useStore(stores.searchOpen);
+  return useMemo(
+    () => ({ ...actions, ready, activeTab, settings, toasts, taskModal, focus, searchOpen }),
+    [actions, ready, activeTab, settings, toasts, taskModal, focus, searchOpen]
+  );
 }

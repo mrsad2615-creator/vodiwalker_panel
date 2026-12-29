@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 import { toEnDigits } from '@/lib/format';
+import { fa } from '@/lib/persianDigits';
+import { useNumeralScript } from '@/lib/numeralScript';
 
 interface NumericProps {
   value: string | number;
@@ -21,10 +23,12 @@ export function Numeric({
   suffix,
   prefix,
 }: NumericProps) {
-  const formatted = toEnDigits(value);
+  // Home provides Persian digits (lib/numeralScript); the rooms keep the Latin signature.
+  const persian = useNumeralScript() === 'persian';
+  const formatted = persian ? fa(toEnDigits(value)) : toEnDigits(value);
   return (
     <span
-      dir="ltr"
+      dir={persian ? 'rtl' : 'ltr'}
       className={`${variant === 'display' ? 'num-display' : 'num-geo'} inline-flex items-baseline ${className}`}
     >
       {prefix}

@@ -1,5 +1,6 @@
 import { focusDurationMinutes, sumFocusMinutes } from '@/lib/focusDuration';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { revealLinkedControl, useRoomLink, type RoomLink } from '@/lib/roomLinks';
 import {
   Check,
   CheckCircle2,
@@ -12,17 +13,20 @@ import {
   RotateCcw,
   SkipForward,
   Sliders,
+  Target,
   Trash2,
 } from '@/components/ui/icons';
 import { deleteFocusSession, setTaskStatus } from '@/lib/db';
-import { useFocusSessions, useTasks } from '@/lib/queries';
+import { useFocusSessions, useTasks, useSettings } from '@/lib/queries';
 import { addDays, formatJalaaliShort, getTodayKey } from '@/lib/date';
 import { formatDurationShort } from '@/lib/format';
-import { useApp } from '@/context/AppContext';
+import { useAppActions, useFocusState } from '@/context/AppContext';
 import { Numeric } from '@/components/ui/Numeric';
 import { ComparisonChart } from '@/components/charts/ComparisonChart';
 import { NumericInput } from '@/components/ui/NumericInput';
 import { CinematicFocusTimer } from '@/components/focus/CinematicFocusTimer';
+import { FlagshipHero } from '@/components/ui/FlagshipHero';
+import { sectionEyebrow } from '@/lib/sections';
 import { DepthStage } from '@/components/motion/DepthStage';
 import { ChronoTimeline } from '@/components/focus/ChronoTimeline';
 import { SoundStudio } from '@/components/focus/SoundStudio';
@@ -36,25 +40,28 @@ import { hasProgress } from '@/lib/chrono/persistence';
 
 const PRESET_DURATIONS = [15, 25, 45, 60, 90] as const;
 
+const FOCUS_LINKS: readonly RoomLink[] = ['focus-timers', 'focus-auto-advance', 'focus-dnd'];
+
 export function FocusPage() {
-  const {
-    settings,
-    focus,
-    setFocusMode,
-    setChronoConfig,
-    seekFocusSegment,
-    setAutoAdvance,
-    setDndInFocus,
-    setFocusLinkedTask,
-    startOrResumeFocus,
-    pauseFocus,
-    resetFocus,
-    finishAndSaveFocus,
-    skipPomodoroPhase,
-    pushToast,
-  } = useApp();
+  const { setFocusMode, setChronoConfig, seekFocusSegment, setAutoAdvance, setDndInFocus, setFocusLinkedTask, startOrResumeFocus, pauseFocus, resetFocus, finishAndSaveFocus, skipPomodoroPhase, pushToast } = useAppActions();
+  const settings = useSettings();
+  const focus = useFocusState();
 
   const [showCustomConfig, setShowCustomConfig] = useState(false);
+
+  // Settings search hands over here for the timer lengths, auto-advance and DND
+  // (R19: those controls live only in this room).
+  useRoomLink(FOCUS_LINKS, (link) => {
+    if (link === 'focus-timers') {
+      setShowCustomConfig(true);
+      // A session in progress keeps its lengths (its note shows instead) and free
+      // mode has none: then the toggle is the control to point at.
+      if (hasProgress(focus) || focus.mode === 'free') revealLinkedControl('focus-config-toggle');
+      else revealLinkedControl('focus-config', 'focus-config-toggle');
+    } else {
+      revealLinkedControl(link);
+    }
+  });
   const [clockNow, setClockNow] = useState(() => Date.now());
   useEffect(() => {
     if (!focus.isRunning) return;
@@ -300,72 +307,53 @@ export function FocusPage() {
       )}
 
       {/* ── THRESHOLD ────────────────────────────────────────────────────────
-          Focus opens like a room you step into, not a dashboard: a Latin
-          eyebrow, the section title, and a single hairline that carries today's
-          real minutes. The stage below owns the rest of the screen. */}
-      <header className="-mx-4 px-4 pb-3 pt-1">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <span className="font-display-caps text-xs font-semibold text-[var(--accent-fg)]">
-              FOCUS
-            </span>
-            <h1 className="section-header__title mt-1.5 font-bold text-[var(--text)]">
-              محیط تمرکز
-            </h1>
-            <p className="mt-1.5 flex flex-wrap items-center gap-1 text-xs text-[var(--text-2)]">
-              <Numeric
-                value={formatDurationShort(todayTotalMin)}
-                className="font-semibold text-[var(--text)]"
-              />
-              <span>از</span>
-              <Numeric value={formatDurationShort(dailyGoalMin)} className="text-[var(--text-2)]" />
-              <span className="opacity-50">·</span>
-              <Numeric value={focus.completedCycles} variant="geo" className="text-[var(--text-2)]" />
-              <span>چرخه</span>
-            </p>
-          </div>
-
-          <div className="flex shrink-0 items-center gap-1.5">
+          Focus opens like a room you step into: the breathing nebula (breathe
+          with it while idle; its inner arc is the running session, the outer
+          one today's minutes against the goal). The stage below owns the rest. */}
+      <FlagshipHero
+        section="focus"
+        icon={Target}
+        eyebrow={sectionEyebrow('focus')}
+        title="محیط تمرکز"
+        meta={
+          <>
+            <Numeric value={formatDurationShort(todayTotalMin)} className="font-semibold text-[var(--text)]" />{' '}
+            <span>از</span>{' '}
+            <Numeric value={formatDurationShort(dailyGoalMin)} />
+            <span className="opacity-50"> · </span>
+            <Numeric value={focus.completedCycles} variant="geo" />{' '}
+            <span>چرخه</span>
+          </>
+        }
+        action={
+          <>
             <button
               type="button"
               onClick={() => setCinemaMode(true)}
               aria-label="ورود به حالت سینمایی تمام‌صفحه"
               title="حالت سینمایی تمام‌صفحه"
-              className="grid h-11 w-11 place-items-center rounded-full border border-[var(--accent-fg)]/35 text-[var(--accent-fg)] transition hover:bg-[color-mix(in_srgb,var(--accent)_22%,transparent)]"
+              className="flagship-icon-btn"
             >
-              <Maximize2 className="h-3.5 w-3.5" />
+              <Maximize2 className="h-4 w-4" />
             </button>
             <button
+              id="focus-config-toggle"
               type="button"
               onClick={() => setShowCustomConfig((v) => !v)}
               aria-label="تنظیم زمان‌های تمرکز"
               aria-pressed={showCustomConfig}
-              className={`grid h-11 w-11 place-items-center rounded-full border transition ${
-                showCustomConfig
-                  ? 'border-[var(--accent)] text-[var(--accent-fg)]'
-                  : 'border-[var(--border)] text-[var(--text-2)] hover:border-[var(--border-strong)]'
-              }`}
+              className="flagship-icon-btn flagship-icon-btn--quiet"
             >
-              <Sliders className="h-3.5 w-3.5" />
+              <Sliders className="h-4 w-4" />
             </button>
-          </div>
-        </div>
-
-        <div className="mt-3 flex items-center gap-2">
-          <span className="font-display-caps text-xs font-semibold text-[var(--text-3)]">TODAY</span>
-          <span className="h-[2px] flex-1 overflow-hidden rounded-full bg-white/8">
-            <span
-              className="block h-full rounded-full transition-[width] duration-500"
-              style={{ width: `${dailyGoalPercent}%`, background: 'var(--accent)' }}
-            />
-          </span>
-          <Numeric
-            value={dailyGoalPercent}
-            suffix="%"
-            className="text-xs font-semibold text-[var(--accent-fg)]"
-          />
-        </div>
-      </header>
+          </>
+        }
+        stats={[
+          { label: 'هدف امروز', value: <><Numeric value={dailyGoalPercent} /><span className="flagship-unit">٪</span></>, tone: 'accent' },
+          { label: 'جلسهٔ ثبت‌شده', value: <Numeric value={recordedTodayCount} /> },
+          { label: 'چرخهٔ کامل', value: <Numeric value={focus.completedCycles} /> },
+        ]}
+      />
 
       {/* ── MODE LINE ────────────────────────────────────────────────────────
           Four modes as editorial tabs on a rule — no segmented pill. The hint is
@@ -410,12 +398,13 @@ export function FocusPage() {
           a config panel becomes a form. */}
       {showCustomConfig && hasProgress(focus) && <p role="status" className="text-xs text-[var(--text-2)]">برای تغییر زمان‌ها ابتدا جلسه را ثبت یا با تأیید بازنشانی کنید.</p>}
       {showCustomConfig && !hasProgress(focus) && focus.mode !== 'free' && (
-        <div className="grid grid-cols-3 gap-2 border-b border-[var(--border)] pb-3">
+        <div id="focus-config" className={`grid ${focus.mode === 'pomodoro' ? 'grid-cols-2' : 'grid-cols-3'} gap-2 border-b border-[var(--border)] pb-3`}>
           {(focus.mode === 'pomodoro'
             ? [
                 { label: 'تمرکز', value: focus.focusMinutes, min: 1, max: 180, fallback: 25, patch: (v: number) => ({ focusMinutes: v }) },
                 { label: 'استراحت کوتاه', value: focus.shortBreakMinutes, min: 1, max: 45, fallback: 5, patch: (v: number) => ({ shortBreakMinutes: v }) },
                 { label: 'استراحت بلند', value: focus.longBreakMinutes, min: 5, max: 60, fallback: 15, patch: (v: number) => ({ longBreakMinutes: v }) },
+                { label: 'دور تا استراحت بلند', value: settings.pomodoroCyclesBeforeLong, min: 1, max: 12, fallback: 4, patch: (v: number) => ({ cyclesBeforeLong: v }) },
               ]
             : focus.mode === 'interval'
             ? [
@@ -609,8 +598,8 @@ export function FocusPage() {
           </div>
         </div>
         {/* Sound Studio — actual recordings and synthesised layers, mixer, sleep timer, breath */}
-        <details className="relative mt-5 rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] px-4 py-3">
-          <summary className="cursor-pointer text-sm font-semibold text-[var(--text)]">فضای صوتی و تنفس</summary>
+        <details className="relative mt-5 rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] px-4 py-1.5">
+          <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold text-[var(--text)]">فضای صوتی و تنفس</summary>
           <div className="mt-3"><SoundStudio /></div>
         </details>
       </section>
@@ -652,7 +641,7 @@ export function FocusPage() {
           value={focus.linkedTaskId ?? ''}
           disabled={sessionHasProgress}
           onChange={(e) => setFocusLinkedTask(e.target.value || null)}
-          className="min-h-11 min-w-0 flex-1 bg-transparent text-[11.5px] text-[var(--text)] outline-none"
+          className="min-h-11 min-w-0 flex-1 bg-transparent text-xs text-[var(--text)] outline-none"
         >
           <option value="" className="bg-[var(--surface-2)]">
             تمرکز آزاد
@@ -707,7 +696,7 @@ export function FocusPage() {
       {/* ── CONTINUITY ──────────────────────────────────────────────────────
           One switch, one meaning: does the clock walk into the next segment on its
           own, or wait for a tap? Stored with the rest of the settings. */}
-      <div className="flex items-center justify-between border-b border-[var(--border)] pb-2.5">
+      <div id="focus-auto-advance" className="flex items-center justify-between border-b border-[var(--border)] pb-2.5">
         <div className="min-w-0 pr-3">
           <p className="text-xs font-medium text-[var(--text-2)]">ادامهٔ خودکار</p>
           <p className="mt-0.5 text-xs leading-relaxed text-[var(--text-3)]">
@@ -740,7 +729,7 @@ export function FocusPage() {
           Off by default: silencing a phone is the reader's call, and the system
           grant is theirs to give. */}
       {isNativeAndroid() && (
-        <div className="flex items-center justify-between border-b border-[var(--border)] pb-2.5">
+        <div id="focus-dnd" className="flex items-center justify-between border-b border-[var(--border)] pb-2.5">
           <div className="min-w-0 pr-3">
             <p className="text-xs font-medium text-[var(--text-2)]">بدون مزاحمت در جلسه</p>
             <p className="mt-0.5 text-xs leading-relaxed text-[var(--text-3)]">
@@ -771,8 +760,8 @@ export function FocusPage() {
       )}
 
 
-      <details className="rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] px-4 py-3 text-xs leading-6 text-[var(--text-2)]">
-        <summary className="cursor-pointer font-semibold text-[var(--text)]">راهنمای استفاده از تمرکز و صدا</summary>
+      <details className="rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] px-4 py-1.5 text-xs leading-6 text-[var(--text-2)]">
+        <summary className="min-h-11 cursor-pointer py-2.5 font-semibold text-[var(--text)]">راهنمای استفاده از تمرکز و صدا</summary>
         <ol className="mt-2 list-inside list-decimal space-y-1">
           <li>یک حالت انتخاب کنید: پومودورو برای تمرکز و استراحت، بلوک‌های عمیق برای چند نوبت کار، شمارش معکوس برای یک بازه و زمان‌سنج آزاد برای زمان نامحدود.</li>
           <li>برای تنظیم زمان، دکمهٔ تنظیمات کنار عنوان را باز کنید. در صورت نیاز، یک وظیفه را پایین صفحه به جلسه پیوند دهید.</li>
@@ -813,7 +802,7 @@ export function FocusPage() {
                   style={{ background: 'color-mix(in srgb, var(--accent-fg) 55%, transparent)' }}
                 />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-[11.5px] text-[var(--text)]">
+                  <p className="truncate text-xs text-[var(--text)]">
                     {s.taskTitleSnapshot || `جلسهٔ ${modeLabel(s.mode)}`}
                   </p>
                   <p className="mt-0.5 text-xs text-[var(--text-3)]">

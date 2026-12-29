@@ -32,16 +32,24 @@ export function RecentTimeChanges() {
     finally { busyRef.current = false; setBusy(null); }
   };
   if (entries.length === 0 && !message) return null;
-  return <section aria-label="بازگردانی زمان وظایف" className="rail space-y-2 p-4">
-    <h2 className="text-sm font-semibold text-[var(--text)]">زمان‌های تغییرکردهٔ اخیر</h2>
-    <p className="text-xs leading-6 text-[var(--text-2)]">اگر وظیفه بعداً تغییر کرده باشد، بازگردانی برای محافظت از آن رد می‌شود.</p>
-    {entries.map((entry) => {
-      const after = entry.after as Task;
-      return <div key={entry.id} className="flex items-center justify-between gap-3 border-t border-[var(--border)] pt-2">
-        <span className="min-w-0 truncate text-sm text-[var(--text)]">{after.title}{after.sample ? ' · نمونه' : ''}</span>
-        <button type="button" disabled={busy !== null} onClick={() => void undo(entry.id)} aria-label={`بازگردانی زمان ${after.title}`} className="min-h-11 shrink-0 rounded-xl border border-[var(--border-strong)] px-3 text-xs text-[var(--accent-fg)] disabled:opacity-50">بازگردانی</button>
-      </div>;
-    })}
-    {message && <p role="status" className="text-xs leading-6 text-[var(--text-2)]">{message}</p>}
+  // A part of the timeline (R33): a sub-section with the timeline's own grammar, not a card on a card.
+  return <section aria-label="بازگردانی زمان وظایف" className="hc-sub hc-recent">
+    <div className="hc-sub__head">
+      <div className="min-w-0">
+        <span className="hc-sub__label">قابل بازگشت</span>
+        <h3 className="hc-sub__title">زمان‌های تغییرکردهٔ اخیر</h3>
+      </div>
+    </div>
+    <p className="hc-hint">اگر وظیفه بعداً تغییر کرده باشد، بازگردانی برای محافظت از آن رد می‌شود.</p>
+    <ul className="hc-recent__list">
+      {entries.map((entry) => {
+        const after = entry.after as Task;
+        return <li key={entry.id}>
+          <span className="min-w-0 flex-1 truncate">{after.title}{after.sample ? '، نمونه' : ''}</span>
+          <button type="button" disabled={busy !== null} onClick={() => void undo(entry.id)} aria-label={`بازگردانی زمان ${after.title}`} className="hc-btn hc-btn--small">بازگردانی</button>
+        </li>;
+      })}
+    </ul>
+    {message && <p role="status" className="hc-hint">{message}</p>}
   </section>;
 }

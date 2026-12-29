@@ -1,6 +1,7 @@
 import type { UserSettings } from '@/types/domain';
 import { isHexColor } from '@/lib/theme';
 import { SHORTCUTS } from '@/lib/navigation';
+import { isValidHomeBoard } from '@/lib/homeLayout';
 
 /**
  * Only ordinary, non-secret preferences can cross devices. Never restore device
@@ -23,7 +24,9 @@ export function restorableSettings(input: unknown): Partial<UserSettings> {
   copy('accentColor', (value) => typeof value === 'string' && isHexColor(value));
   copy('backgroundId', choice(['obsidian', 'nebula', 'aurora', 'alpine', 'ember', 'graphite']));
   copy('motionLevel', choice(['standard', 'cinematic', 'ultra']));
+  copy('motionAuto', boolean);
   copy('homeMode', choice(['cinematic', 'compact', 'detailed']));
+  copy('homeBoard', isValidHomeBoard);
   copy('dailyFocusGoalMinutes', count(1, 1440));
   copy('dailyTaskGoal', count(1, 1000));
   for (const key of ['pomodoroFocusMin', 'pomodoroShortBreakMin', 'pomodoroLongBreakMin', 'intervalBlockMin', 'intervalRestMin', 'countdownMin']) copy(key, count(1, 600));

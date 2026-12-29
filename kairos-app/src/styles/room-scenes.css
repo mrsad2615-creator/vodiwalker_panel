@@ -1,0 +1,137 @@
+/* =============================================================================
+   KAIROS · The home scene and the instrument stage
+   Since R19 no room except Home opened with artwork, and since R21 Home's hero
+   holds the command stage (components/gl/CommandStage, styled in
+   section-scenes.css) instead of a scene. This file keeps the instrument stage
+   and the shared scene frame that RoomScene (the living backdrop, the
+   knowledge map) still uses.
+   Rules:
+   - one accent: colours come from --accent / --accent-fg / --accent-hover and
+     the neutral ladder only, so the user's theme recolours every scene;
+   - no characters or figures, no text inside the artwork;
+   - the static picture is complete; animation (transform/opacity only) is added
+     under prefers-reduced-motion: no-preference and the in-app motion level,
+     STANDARD shows the still picture, ULTRA runs a faster tempo;
+   - a scene that is off screen or in a background tab is paused.
+   ============================================================================= */
+
+/* ---------------------------------------------------------------------------
+   Instrument stage inside FlagshipHero: numbers first (RTL), art beside them.
+   --------------------------------------------------------------------------- */
+.flagship-stage {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  align-items: stretch;
+  gap: .3rem;
+  margin-top: .95rem;
+  padding: .3rem;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--accent-fg) 16%, var(--border));
+  border-radius: 16px;
+  background:
+    radial-gradient(70% 110% at 0% 50%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 72%),
+    linear-gradient(160deg, color-mix(in srgb, var(--surface-1) 74%, transparent), color-mix(in srgb, var(--bg) 58%, transparent));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .045);
+}
+.flagship-stage[data-has-stats='false'] { grid-template-columns: minmax(0, 1fr); }
+.flagship-stage__art { position: relative; min-width: 0; min-height: 140px; }
+
+.flagship-stage .flagship-hero__stats,
+.flagship-stage .flagship-hero__stats[data-count='4'] {
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  gap: 0;
+  margin: 0;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.flagship-stage .flagship-hero__stat {
+  position: relative;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .1rem .5rem;
+  padding: .52rem .6rem;
+  border-radius: 11px;
+  background: transparent;
+  text-align: start;
+}
+.flagship-stage .flagship-hero__stat + .flagship-hero__stat::before {
+  content: "";
+  position: absolute;
+  inset: 0 .6rem auto;
+  height: 1px;
+  background: var(--border);
+}
+.flagship-stage .flagship-hero__stat[data-tone='accent'] {
+  background: linear-gradient(270deg, color-mix(in srgb, var(--accent) 18%, transparent), transparent);
+}
+.flagship-stage .flagship-hero__stat[data-tone='accent'] + .flagship-hero__stat::before,
+.flagship-stage .flagship-hero__stat[data-tone='accent']::before { opacity: 0; }
+/* Nothing in a stage row is ever cut: a clipped label or unit misleads. When
+   label and value do not fit on one line, the value moves to a second line at
+   the inline end. */
+.flagship-stage .flagship-hero__stat dt { flex: 0 1 auto; min-width: 0; overflow: visible; color: var(--text-2); white-space: normal; text-overflow: clip; line-height: 1.4; }
+.flagship-stage .flagship-hero__stat dd { flex: none; margin-inline-start: auto; overflow: visible; font-size: 1.08rem; text-overflow: clip; }
+
+/* ---------------------------------------------------------------------------
+   Scene frame and shared strokes
+   --------------------------------------------------------------------------- */
+.room-scene {
+  --scene-tempo: 1;
+  --twinkle-max: .85;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  /* Two linear fades, intersected: the art dissolves to fully transparent at
+     every edge of its box, so glows never end in a hard cut. */
+  -webkit-mask-image: linear-gradient(90deg, transparent, black 12%, black 88%, transparent), linear-gradient(180deg, transparent, black 10%, black 90%, transparent);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(90deg, transparent, black 12%, black 88%, transparent), linear-gradient(180deg, transparent, black 10%, black 90%, transparent);
+  mask-composite: intersect;
+}
+.room-scene__svg { display: block; width: 100%; height: 100%; overflow: visible; }
+
+.scene-stop--accent { stop-color: var(--accent-fg); }
+.scene-stop--light { stop-color: color-mix(in oklab, var(--accent-fg) 38%, white); }
+
+.scene-stroke { fill: none; stroke: var(--accent-fg); stroke-width: .8; }
+.scene-stroke--faint { stroke-opacity: .16; }
+.scene-twinkle { fill: var(--accent-fg); opacity: calc(var(--twinkle-max) * .6); }
+
+/* ---------------------------------------------------------------------------
+   Motion. Static picture above is complete; everything below only adds life.
+   --------------------------------------------------------------------------- */
+@keyframes scene-spin { to { transform: rotate(1turn); } }
+@keyframes scene-twinkle {
+  0%, 100% { opacity: calc(var(--twinkle-max) * .22); }
+  50% { opacity: var(--twinkle-max); }
+}
+@keyframes scene-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+@keyframes scene-glow { 0%, 100% { opacity: .72; } 50% { opacity: 1; } }
+@keyframes scene-draw { from { stroke-dashoffset: 1; } }
+
+.room-scene[data-live='false'] * { animation-play-state: paused !important; }
+
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-motion='ultra'] .room-scene { --scene-tempo: .7; }
+
+  :root:not([data-motion='standard']) .room-scene .scene-twinkle { animation: scene-twinkle calc(4.6s * var(--scene-tempo)) ease-in-out infinite; }
+}
+
+/* ---------------------------------------------------------------------------
+   Small screens
+   --------------------------------------------------------------------------- */
+@media (max-width: 360px) {
+  .flagship-stage { grid-template-columns: minmax(0, .72fr) minmax(0, 1fr); }
+  .flagship-stage__art { min-height: 124px; }
+  /* Narrow phones: every row reads label-above-value, so the rows stay even. */
+  .flagship-stage .flagship-hero__stat { flex-direction: column; align-items: flex-start; gap: .05rem; padding: .42rem .5rem; }
+  .flagship-stage .flagship-hero__stat dd { margin-inline-start: 0; }
+  .flagship-stage .flagship-hero__stat dd { font-size: .98rem; }
+}

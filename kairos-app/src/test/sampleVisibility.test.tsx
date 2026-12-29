@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { openSettingsCategory } from '@/test/helpers/settings';
 import { fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import App from '@/App';
 import { clearAllUserData, createTask, db, ensureSettings, exportBackup } from '@/lib/db';
@@ -60,20 +61,25 @@ describe('hide and restore samples', () => {
     fireEvent.click(screen.getByRole('status', { name: /kairos/i }));
     await screen.findByTestId('home-ready', {}, { timeout: 20000 });
     fireEvent.click(screen.getByRole('button', { name: 'وظایف' }));
-    await screen.findByText(sample.title);
+    // The title can show twice: in the list and as the priority field's pick (R21).
+    // Rooms are lazy chunks and the priority field ranks on first render, so a busy CI runner
+    // can need more than the default second (a pull_request run on 74a932db did).
+    const slow = { timeout: 20000 };
+    await screen.findAllByText(sample.title, {}, slow);
     fireEvent.click(screen.getByRole('button', { name: 'بیشتر' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'بخش تنظیمات' }));
-    const toggle = await screen.findByRole('switch', { name: 'نمایش داده‌های نمونه' });
+    fireEvent.click(await screen.findByRole('button', { name: 'بخش تنظیمات' }, slow));
+    await openSettingsCategory('عیب‌یابی');
+    const toggle = await screen.findByRole('switch', { name: 'نمایش داده‌های نمونه' }, slow);
     expect(toggle).toHaveAttribute('aria-checked', 'true');
     fireEvent.click(toggle);
-    await waitFor(() => expect(toggle).toHaveAttribute('aria-checked', 'false'));
+    await waitFor(() => expect(toggle).toHaveAttribute('aria-checked', 'false'), slow);
     fireEvent.click(screen.getByRole('button', { name: 'وظایف' }));
-    await screen.findByText(real.title);
-    await waitFor(() => expect(screen.queryByText(sample.title)).not.toBeInTheDocument());
+    await screen.findAllByText(real.title, {}, slow);
+    await waitFor(() => expect(screen.queryAllByText(sample.title)).toHaveLength(0), slow);
     const chart = screen.getByRole('figure', { name: 'نمای وضعیت وظایف' });
     expect(within(chart).getByRole('listitem', { name: 'انجام‌نشده: 1 کار' })).toBeInTheDocument();
     expect(await db.tasks.get(sample.id)).toBeDefined();
-  });
+  }, 60_000);
 
   it('filters each normal query while keeping edits and exports intact', async () => {
     const real = await realTask();

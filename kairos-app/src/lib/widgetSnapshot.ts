@@ -1,6 +1,8 @@
 import type { Task } from '@/types/domain';
 import { dateKeyToJalaali, formatJalaaliFull } from '@/lib/date';
 import { contrastRatio, DEFAULT_ACCENT, deriveAccent, WIDGET_SURFACE, WIDGET_TEXT_FALLBACK } from '@/lib/theme';
+import type { ReminderSource } from '@/types/domain';
+import type { PriorityBand } from '@/lib/priorityModel';
 
 export interface WidgetSnapshot {
   day: string;
@@ -14,7 +16,35 @@ export interface WidgetSnapshot {
   todayDone: number;
   tasks: { id: string; title: string; status: Task['status']; sample: boolean }[];
   monthlyDone: number[];
+  /** «امروز در یک نگاه»; absent until the app has computed it. */
+  agenda?: AgendaSnapshot;
 }
+
+export type AgendaHabitState = 'done' | 'partial' | 'missed' | 'open';
+
+/** «امروز در یک نگاه»: built by lib/widgetAgenda.ts, read by the Android AgendaWidget. */
+export interface AgendaSnapshot {
+  /** The model's pick; null when no open task can be started. */
+  next: { title: string; why: string; band: Exclude<PriorityBand, 'blocked'>; sample: boolean } | null;
+  /** Today's scheduled habits, the ones still to do first; at most four. */
+  habits: { name: string; state: AgendaHabitState; sample: boolean }[];
+  habitsDone: number;
+  habitsScheduled: number;
+  focusMinutes: number;
+  focusGoal: number;
+  /** False when reminders are off in settings: nothing would fire. */
+  remindersOn: boolean;
+  /** Alerts in the next 24 hours, after quiet hours (epoch ms); at most three. */
+  reminders: { at: number; title: string; source: ReminderSource }[];
+}
+
+/**
+ * An empty agenda, for the moment right after all data is wiped: nothing is
+ * left to show. Reminders are not reported as switched off, because they are not.
+ */
+export const EMPTY_AGENDA: AgendaSnapshot = {
+  next: null, habits: [], habitsDone: 0, habitsScheduled: 0, focusMinutes: 0, focusGoal: 0, remindersOn: true, reminders: [],
+};
 
 /** A small, read-only, date-stamped projection. No IDs or private titles when hidden. */
 export function buildWidgetSnapshot(tasks: Task[], day: string, showTitles: boolean, sampleVisible: boolean, accentColor = DEFAULT_ACCENT, updatedAt = Date.now(), taskFilter: 'all' | 'open' = 'all'): WidgetSnapshot {

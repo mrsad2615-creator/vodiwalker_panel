@@ -6,7 +6,18 @@ export type ShortcutTab = Exclude<NavTab, 'dashboard' | 'assistant'>;
 export const SHORTCUTS: readonly ShortcutTab[] = ['planner', 'tasks', 'habits', 'focus', 'motivation', 'projects', 'calendar', 'analytics', 'settings', 'knowledge'];
 export const DEFAULT_SHORTCUTS: ShortcutTab[] = ['tasks', 'habits', 'focus', 'motivation'];
 
-export function normalizeShortcuts(value: unknown): ShortcutTab[] {
+/** Rooms that existed only in R21 test builds; they became part of Home (journal) and Settings (reminders). */
+const RETIRED_SHORTCUTS: readonly unknown[] = ['journal', 'reminders'];
+
+export function normalizeShortcuts(input: unknown): ShortcutTab[] {
+  let value = input;
+  if (Array.isArray(value) && value.length === 4 && value.some((entry) => RETIRED_SHORTCUTS.includes(entry))) {
+    // A retired slot takes the first default not already in the dock; the other choices stay.
+    // Four slots and four defaults: there is always a free default for each retired slot.
+    const slots: unknown[] = value;
+    const free = DEFAULT_SHORTCUTS.filter((tab) => !slots.includes(tab));
+    value = slots.map((entry) => (RETIRED_SHORTCUTS.includes(entry) ? free.shift() : entry));
+  }
   if (!Array.isArray(value) || value.length !== 4 || new Set(value).size !== 4 ||
       value.some((entry) => !SHORTCUTS.includes(entry as ShortcutTab))) return [...DEFAULT_SHORTCUTS];
   return value as ShortcutTab[];

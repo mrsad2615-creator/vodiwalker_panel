@@ -21,10 +21,11 @@ import {
   Plus,
   Trash2,
   X,
+  Dna,
 } from '@/components/ui/icons';
 import type { Habit, HabitLog } from '@/types/domain';
-import { clearHabitLog, deleteHabit, updateHabit, upsertHabitLog } from '@/lib/db';
-import { useFocusSessions, useHabitLogs, useHabits, useTasks } from '@/lib/queries';
+import { clearHabitLog, deleteHabit, getStoredHabitLog, updateHabit, upsertHabitLog } from '@/lib/db';
+import { rowsReady, useFocusSessions, useGoals, useHabitLogs, useHabits, useTasks, useSettings } from '@/lib/queries';
 import {
   computeAnnualHeatmap,
   computeHabitStats,
@@ -40,10 +41,10 @@ import {
   PERSIAN_WEEKDAYS_SHORT,
 } from '@/lib/date';
 import { triggerHaptic } from '@/lib/native';
-import { useApp } from '@/context/AppContext';
+import { useAppActions } from '@/context/AppContext';
 import { LuxuryCard } from '@/components/ui/LuxuryCard';
 import { Numeric } from '@/components/ui/Numeric';
-import { SectionHeader } from '@/components/ui/SectionHeader';
+import { FlagshipHero } from '@/components/ui/FlagshipHero';
 import { sectionEyebrow } from '@/lib/sections';
 import { HabitIcon } from '@/components/ui/KairosMark';
 import {
@@ -51,11 +52,13 @@ import {
   type HeatmapOrientation,
 } from '@/components/charts/ActivityHeatmap';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { RowsLoading } from '@/components/ui/RowsLoading';
 import { HabitModal } from './HabitModal';
 import { HabitDetailView } from './HabitDetailView';
 import { HabitDayStatusPanel } from './HabitDayStatusPanel';
 import { MotionPop, MotionProgress } from '@/components/motion/SectionMotion';
 import { HabitConstellation } from '@/components/habits/HabitConstellation';
+import { HabitRhythmPanel } from './HabitRhythmPanel';
 
 type HabitLayoutMode = 'vertical' | 'compact' | 'grid';
 type HabitFilterMode = 'all' | 'scheduled' | 'pending' | 'completed' | 'archived';
@@ -85,7 +88,8 @@ function getScheduleBadge(habit: Habit): string {
 }
 
 export function HabitsPage() {
-  const { settings, pushToast } = useApp();
+  const { pushToast } = useAppActions();
+  const settings = useSettings();
   const todayKey = getTodayKey();
   const currentJYear = dateKeyToJalaali(todayKey).jy;
 
@@ -110,8 +114,11 @@ export function HabitsPage() {
 
   const habits = useHabits();
   const habitLogs = useHabitLogs();
+  // Still reading is not empty: no empty state until the first rows are in.
+  const habitsReady = rowsReady('habits');
   const tasks = useTasks();
   const focusSessions = useFocusSessions();
+  const goals = useGoals();
 
   const activeHabits = useMemo(() => habits.filter((h) => !h.archived), [habits]);
   const archivedHabits = useMemo(() => habits.filter((h) => h.archived), [habits]);
@@ -156,6 +163,19 @@ export function HabitsPage() {
     });
     return map;
   }, [activeHabits, habitLogs, todayKey]);
+
+  // The helix: completion share of each of the last 14 days (oldest first, today last).
+  const helixDays = useMemo(() => {
+    return Array.from({ length: 14 }, (_, index) => {
+      const day = addDays(todayKey, index - 13);
+      const scheduled = activeHabits.filter((h) => isHabitScheduledOnDate(h, day));
+      if (!scheduled.length) return 0;
+      const done = scheduled.filter((h) => logLookup.get(`${h.id}::${day}`)?.status === 'completed').length;
+      return done / scheduled.length;
+    });
+  }, [activeHabits, logLookup, todayKey]);
+  const helixFullDays = helixDays.filter((share) => share >= 0.999).length;
+  const helixConsistency = Math.round((helixDays.reduce((sum, share) => sum + share, 0) / helixDays.length) * 100);
 
   // Last 7 days ending on selectedDateKey (for interactive 7-day vertical matrix strip)
   const last7Days = useMemo(() => {
@@ -277,19 +297,23 @@ export function HabitsPage() {
       return;
     }
     if ((action === 'step_up' || action === 'step_down') && habit.trackingMode === 'quantitative') {
+      // Steps are relative: they apply to what is stored now, not to what was
+      // last drawn, so quick repeated taps all count.
+      const stored = await getStoredHabitLog(habit.id, dateKey);
+      const stepExpected = { habit, log: stored };
       const step = habit.targetValue >= 20 ? Math.max(5, Math.round(habit.targetValue / 4)) : 1;
-      const curVal = current?.value ?? 0;
+      const curVal = stored?.value ?? 0;
       const nextVal =
         action === 'step_up'
           ? Math.min(habit.targetValue, curVal + step)
           : Math.max(0, curVal - step);
       if (nextVal <= 0) {
-        await clearHabitLog(habit.id, dateKey, expected);
+        await clearHabitLog(habit.id, dateKey, stepExpected);
         void triggerHaptic('light', settings.hapticsEnabled);
         return;
       }
       const done = nextVal >= habit.targetValue;
-      await upsertHabitLog(habit.id, dateKey, done ? 'completed' : 'partial', nextVal, undefined, expected);
+      await upsertHabitLog(habit.id, dateKey, done ? 'completed' : 'partial', nextVal, undefined, stepExpected);
       void triggerHaptic(done ? 'success' : 'light', settings.hapticsEnabled);
       return;
     }
@@ -299,6 +323,14 @@ export function HabitsPage() {
     } catch {
       pushToast({ title: 'ثبت عادت انجام نشد', description: 'وضعیت ممکن است تغییر کرده باشد؛ دوباره بررسی و تلاش کنید.', tone: 'warning' });
     }
+  };
+
+  // The day command for a date: the rhythm panel and the habit field both open it.
+  const openDayCommand = (dateKey: string) => {
+    setSelectedDateKey(dateKey);
+    const nextJYear = dateKeyToJalaali(dateKey).jy;
+    if (nextJYear !== selectedYear) setSelectedYear(nextJYear);
+    window.requestAnimationFrame(() => document.getElementById('habits-day-command')?.scrollIntoView?.({ block: 'start' }));
   };
 
   // Cycle single day cell on the 7-day strip: unlogged -> completed -> missed -> unlogged
@@ -381,11 +413,17 @@ export function HabitsPage() {
   return (
     <div className="space-y-4">
       {/* Page header — one rhythm across the product */}
-      <SectionHeader
+      <FlagshipHero
+        section="habits"
+        icon={Dna}
         eyebrow={sectionEyebrow('habits')}
         title="مدیریت حرفه‌ای عادت‌ها"
-        meta={<span>چیدمان عمودی و افقی، ثبت ۷ روزه و تفکیک روزهای ثبت‌نشده</span>}
-        action={null}
+        meta="چیدمان عمودی و افقی، ثبت ۷ روزه و تفکیک روزهای ثبت‌نشده"
+        stats={[
+          { label: 'روز کامل در ۱۴ روز', value: <Numeric value={helixFullDays} />, tone: 'accent' },
+          { label: 'پایداری دو هفته', value: <><Numeric value={helixConsistency} /><span className="flagship-unit">٪</span></> },
+          { label: 'عادت فعال', value: <Numeric value={activeHabits.length} /> },
+        ]}
       />
 
       <button
@@ -399,7 +437,7 @@ export function HabitsPage() {
       </button>
 
       {/* EXECUTIVE DAILY COMMAND BAR (Date Stepper + Live Daily Mastery) */}
-      <LuxuryCard variant="hero" className="space-y-3.5 p-4">
+      <LuxuryCard id="habits-day-command" variant="hero" className="space-y-3.5 p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1.5">
             <button
@@ -504,17 +542,23 @@ export function HabitsPage() {
       </LuxuryCard>
 
       <HabitConstellation
-        habits={activeHabits.map((habit) => {
-          const stats = habitStatsMap.get(habit.id);
-          return {
-            id: habit.id,
-            title: habit.name,
-            adherence: stats?.adherencePercent ?? 0,
-            currentStreak: stats?.currentStreak ?? 0,
-            completedDays: stats?.completedDays ?? 0,
-          };
-        })}
+        habits={activeHabits}
+        logs={habitLogs}
+        goals={goals}
+        todayKey={todayKey}
+        accent={settings.accentColor}
         onSelect={setDetailHabitId}
+        onSetDay={handleSetDayHabit}
+        onPickDate={openDayCommand}
+      />
+
+      <HabitRhythmPanel
+        habits={activeHabits}
+        logs={habitLogs}
+        goals={goals}
+        todayKey={todayKey}
+        onPickDate={openDayCommand}
+        onOpenHabit={setDetailHabitId}
       />
 
       {/* PRO HABIT MANAGEMENT TOOLBAR (Layout Mode + Filters + Sort) */}
@@ -623,7 +667,9 @@ export function HabitsPage() {
 
       {/* ===================== HABITS LIST / MATRIX ===================== */}
       <section className="space-y-2.5">
-        {visibleHabits.length === 0 ? (
+        {!habitsReady ? (
+          <RowsLoading />
+        ) : visibleHabits.length === 0 ? (
           <EmptyState
             icon={<Flame className="h-5 w-5" />}
             title={
@@ -780,7 +826,9 @@ export function HabitsPage() {
                         )
                       }
                       title="ثبت انجام‌نشده"
-                      className={`flex h-11 w-11 items-center justify-center rounded-lg border transition ${
+                      aria-label="ثبت انجام‌نشده"
+                      aria-pressed={isMissed}
+                      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border transition ${
                         isMissed
                           ? 'border-[var(--danger)]/50 bg-[var(--danger)]/20 text-[var(--danger-fg)]'
                           : 'border-[var(--accent-fg)]/10 bg-[var(--surface-input)] text-[var(--text-3)]'
@@ -1050,7 +1098,7 @@ export function HabitsPage() {
                               void handleSetDayHabit(habit, selectedDateKey, 'step_down')
                             }
                             aria-label="کاهش مقدار"
-                            className="flex h-11 w-11 items-center justify-center rounded-md border border-[var(--accent-fg)]/16 bg-[var(--surface-2)] text-[var(--text-2)] hover:text-[var(--text)]"
+                            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-[var(--accent-fg)]/16 bg-[var(--surface-2)] text-[var(--text-2)] hover:text-[var(--text)]"
                           >
                             <Minus className="h-3 w-3" />
                           </button>
@@ -1066,7 +1114,7 @@ export function HabitsPage() {
                               void handleSetDayHabit(habit, selectedDateKey, 'step_up')
                             }
                             aria-label="افزایش مقدار"
-                            className="flex h-11 w-11 items-center justify-center rounded-md border border-[var(--accent)]/45 bg-[var(--surface-3)] text-[var(--accent-fg)] hover:bg-[var(--accent)] hover:text-[var(--accent-on)]"
+                            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-[var(--accent)]/45 bg-[var(--surface-3)] text-[var(--accent-fg)] hover:bg-[var(--accent)] hover:text-[var(--accent-on)]"
                           >
                             <Plus className="h-3 w-3" />
                           </button>
@@ -1143,7 +1191,7 @@ export function HabitsPage() {
                       </span>
                     </button>
 
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex shrink-0 items-center gap-1.5">
                       <button
                         type="button"
                         onClick={() =>
@@ -1153,6 +1201,7 @@ export function HabitsPage() {
                             isMissed ? 'unlogged' : 'missed'
                           )
                         }
+                        aria-pressed={isMissed}
                         className={`flex min-h-11 items-center gap-1 rounded-xl border px-2.5 py-2 text-xs font-medium transition ${
                           isMissed
                             ? 'border-[var(--danger)]/50 bg-[var(--danger)]/20 text-[var(--danger-fg)]'
@@ -1170,7 +1219,8 @@ export function HabitsPage() {
                             void handleSetDayHabit(habit, selectedDateKey, 'unlogged')
                           }
                           title="برگرداندن به ثبت‌نشده"
-                          className="flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--accent-fg)]/10 bg-[var(--surface-input)] text-[var(--text-3)] hover:text-[var(--text-2)]"
+                          aria-label="برگرداندن به ثبت‌نشده"
+                          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--accent-fg)]/10 bg-[var(--surface-input)] text-[var(--text-3)] hover:text-[var(--text-2)]"
                         >
                           <Minus className="h-3.5 w-3.5" />
                         </button>

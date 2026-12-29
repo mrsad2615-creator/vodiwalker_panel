@@ -21,8 +21,12 @@ describe('Home showcases', () => {
     // Numeric renders the digits and the suffix as separate nodes.
     expect(screen.getByText('38')).toBeInTheDocument();
     expect(screen.getByText('تمرکز امروز')).toBeInTheDocument();
-    const days = screen.getAllByRole('button', { name: /2025-06-/ });
+    // Each day is named as it is said (weekday + Jalali date), not by its storage key.
+    const days = screen.getAllByRole('button', { name: /دقیقه تمرکز/ });
     expect(days).toHaveLength(7);
+    expect(days[6]).toHaveAccessibleName(/خرداد: \d+ دقیقه تمرکز، امروز$/);
+    expect(days[6].getAttribute('aria-label')).toContain('20 خرداد');
+    for (const day of days) expect(day.getAttribute('aria-label')).not.toMatch(/\d{4}-\d{2}/);
     expect(days[6]).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(days[0]);
     expect(days[0]).toHaveAttribute('aria-pressed', 'true');

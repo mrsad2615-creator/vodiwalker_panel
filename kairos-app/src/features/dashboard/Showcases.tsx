@@ -3,7 +3,7 @@ import { m } from 'framer-motion';
 import { AlertCircle, ArrowUpLeft, Calendar, ChartLineUp, Check, Database, Flame, ListChecks, Sparkles, Timer } from '@/components/ui/icons';
 import { Numeric } from '@/components/ui/Numeric';
 import { HabitIcon } from '@/components/ui/KairosMark';
-import { getJalaaliMonthName, dateKeyToJalaali, getPersianWeekdayIndex, PERSIAN_WEEKDAYS_SHORT } from '@/lib/date';
+import { getJalaaliMonthName, dateKeyToJalaali, formatJalaaliShort, getPersianWeekdayIndex, PERSIAN_WEEKDAYS_FULL, PERSIAN_WEEKDAYS_SHORT } from '@/lib/date';
 import type {
   DailyPoint,
   HabitMatrix,
@@ -12,7 +12,7 @@ import type {
 } from '@/lib/homeMetrics';
 import { buildSmoothPath } from '@/components/charts/geometry';
 import { useMotionLevel } from '@/lib/useAppearance';
-import { digitsFor, durationParts, useNumeralScript } from '@/lib/numeralScript';
+import { digitsFor, durationParts, useNumeralScript, type NumeralScript } from '@/lib/numeralScript';
 import type { Insight } from '@/lib/insights';
 import type { DayPlan } from '@/lib/planner';
 import { HomeBlock } from './CommandCenter';
@@ -29,6 +29,11 @@ import { HomeBlock } from './CommandCenter';
    Focus — today's real minutes against the goal, and the week behind them
    --------------------------------------------------------------------------- */
 
+/** A day as a screen reader should say it («سه‌شنبه ۲ دی»), never the storage key. */
+function spokenDay(script: NumeralScript, dateKey: string): string {
+  return `${PERSIAN_WEEKDAYS_FULL[getPersianWeekdayIndex(dateKey)]} ${digitsFor(script, formatJalaaliShort(dateKey))}`;
+}
+
 export function FocusShowcase({
   minutes,
   goalMinutes,
@@ -43,7 +48,8 @@ export function FocusShowcase({
 }) {
   const pct = Math.min(100, Math.round((minutes / Math.max(1, goalMinutes)) * 100));
   const animate = useMotionLevel() !== 'standard';
-  const total = durationParts(useNumeralScript(), minutes);
+  const script = useNumeralScript();
+  const total = durationParts(script, minutes);
   const week = series.slice(-7);
   const max = Math.max(1, ...week.map((d) => d.focusMinutes));
   const scaleTop = Math.max(goalMinutes, max);
@@ -97,7 +103,7 @@ export function FocusShowcase({
             <span>{selectedDay ? (selectedIndex === week.length - 1 ? 'امروز' : 'روز انتخاب‌شده') : 'هفت روز گذشته'}</span>
           </span>
         </div>
-        <div className="hc-week__plot" role="group" aria-label={`مقایسهٔ زمان تمرکز روزهای هفته؛ ${activeDays} روز دارای تمرکز`} style={{ '--goal-at': goalAt.toFixed(3) } as CSSProperties}>
+        <div className="hc-week__plot" role="group" aria-label={`مقایسهٔ زمان تمرکز روزهای هفته؛ ${digitsFor(script, activeDays)} روز دارای تمرکز`} style={{ '--goal-at': goalAt.toFixed(3) } as CSSProperties}>
           <span className="hc-week__goal" aria-hidden="true"><span>هدف <Numeric value={goalMinutes} variant="geo" /></span></span>
           {week.map((day, index) => {
             const isSelected = index === selectedIndex;
@@ -110,7 +116,7 @@ export function FocusShowcase({
                 className="hc-week__day"
                 data-today={isToday ? 'true' : undefined}
                 aria-pressed={isSelected}
-                aria-label={`${day.dateKey}: ${Math.round(day.focusMinutes)} دقیقه تمرکز${isToday ? '، امروز' : ''}`}
+                aria-label={`${spokenDay(script, day.dateKey)}: ${digitsFor(script, Math.round(day.focusMinutes))} دقیقه تمرکز${isToday ? '، امروز' : ''}`}
                 onClick={() => setSelectedDayIndex(index)}
               >
                 <span className="hc-week__track">
@@ -275,6 +281,7 @@ export function HabitsShowcase({
   onToggle?: (habitId: string) => void;
 }) {
   const animate = useMotionLevel() !== 'standard';
+  const script = useNumeralScript();
   const todayIndex = Math.max(0, matrix.days.length - 1);
   const visibleRows = matrix.rows.slice(0, 5);
   const hiddenRows = Math.max(0, matrix.rows.length - visibleRows.length);
@@ -321,7 +328,7 @@ export function HabitsShowcase({
                 const jalaali = dateKeyToJalaali(day);
                 const isToday = index === todayIndex;
                 return (
-                  <span key={day} className="hc-matrix__day" data-today={isToday ? 'true' : undefined} aria-label={`${PERSIAN_WEEKDAYS_SHORT[getPersianWeekdayIndex(day)]} ${jalaali.jd}${isToday ? '، امروز' : ''}`}>
+                  <span key={day} className="hc-matrix__day" data-today={isToday ? 'true' : undefined} aria-label={`${spokenDay(script, day)}${isToday ? '، امروز' : ''}`}>
                     <span>{PERSIAN_WEEKDAYS_SHORT[getPersianWeekdayIndex(day)]}</span>
                     <Numeric value={jalaali.jd} variant="geo" />
                   </span>
@@ -332,7 +339,7 @@ export function HabitsShowcase({
             <div className="hc-matrix__rows">
               {visibleRows.map((row, rowIndex) => {
                 const todayStatus = row.cells[todayIndex] ?? 'empty';
-                const weekDescription = row.cells.map((cell, index) => `${PERSIAN_WEEKDAYS_SHORT[getPersianWeekdayIndex(matrix.days[index] ?? matrix.days[matrix.days.length - 1])]}: ${HABIT_STATUS_LABEL[cell]}`).join('؛ ');
+                const weekDescription = row.cells.map((cell, index) => `${PERSIAN_WEEKDAYS_FULL[getPersianWeekdayIndex(matrix.days[index] ?? matrix.days[matrix.days.length - 1])]}: ${HABIT_STATUS_LABEL[cell]}`).join('؛ ');
                 return (
                   <m.button
                     key={row.habitId}
@@ -359,7 +366,7 @@ export function HabitsShowcase({
                     {row.cells.map((cell, cellIndex) => {
                       const style = HABIT_CELL_STYLE[cell];
                       return (
-                        <span key={`${row.habitId}-${matrix.days[cellIndex]}`} data-testid="habit-cell" role="img" aria-label={`${matrix.days[cellIndex]}: ${HABIT_STATUS_LABEL[cell]}`} className="hc-cell" data-today={cellIndex === todayIndex ? 'true' : undefined} style={{ background: style.background, borderColor: style.border, color: style.color }}>
+                        <span key={`${row.habitId}-${matrix.days[cellIndex]}`} data-testid="habit-cell" role="img" aria-label={`${spokenDay(script, matrix.days[cellIndex])}: ${HABIT_STATUS_LABEL[cell]}`} className="hc-cell" data-today={cellIndex === todayIndex ? 'true' : undefined} style={{ background: style.background, borderColor: style.border, color: style.color }}>
                           <HabitCellMark status={cell} />
                         </span>
                       );

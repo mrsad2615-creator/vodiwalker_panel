@@ -77,9 +77,7 @@ import io.github.immaghzbad.aetherst.shared.data.DnsBenchmarkRepository
 import io.github.immaghzbad.aetherst.shared.data.DnsProbeResult
 import io.github.immaghzbad.aetherst.shared.i18n.LocalAppStrings
 import io.github.immaghzbad.aetherst.shared.ui.components.Motion
-import io.github.immaghzbad.aetherst.shared.model.AetherNoise
 import io.github.immaghzbad.aetherst.shared.model.AetherProtocol
-import io.github.immaghzbad.aetherst.shared.model.AetherScanMode
 import io.github.immaghzbad.aetherst.shared.model.AutoDetectPhase
 import io.github.immaghzbad.aetherst.shared.model.AutoDetectResult
 import io.github.immaghzbad.aetherst.shared.model.AutoDetectState
@@ -464,21 +462,9 @@ private fun NetworkFingerprintCard(state: AutoDetectState, scaleFactor: Float) {
                     scaleFactor = scaleFactor
                 )
                 FingerprintRow(
-                    label = "UDP",
+                    label = strings.AUTODETECT_UDP_DNS_LABEL,
                     value = statusLabel(fingerprint?.supportsUDP),
                     color = statusColor(fingerprint?.supportsUDP, IosErrorRed),
-                    scaleFactor = scaleFactor
-                )
-                FingerprintRow(
-                    label = strings.AUTODETECT_PILL_ISP,
-                    value = fingerprint?.carrierOrIsp?.ifBlank { "—" } ?: "—",
-                    color = IosActiveBlue,
-                    scaleFactor = scaleFactor
-                )
-                FingerprintRow(
-                    label = strings.AUTODETECT_PILL_IP,
-                    value = fingerprint?.ipAddress?.ifBlank { "—" } ?: "—",
-                    color = IosActiveBlue,
                     scaleFactor = scaleFactor
                 )
             }
@@ -584,7 +570,11 @@ private fun ProtocolProbeRow(result: ProtocolProbeResult, scaleFactor: Float) {
                             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                         )
                         ProbeStatus.SKIPPED -> Text(
-                            text = result.error ?: strings.AUTODETECT_SKIPPED,
+                            text = if (result.error == "Live protocol verification unavailable") {
+                                strings.AD_STEP_PROTOCOL_UNVERIFIED
+                            } else {
+                                result.error ?: strings.AUTODETECT_SKIPPED
+                            },
                             color = IosSecondaryLabel,
                             fontSize = (11 * scaleFactor).sp,
                             maxLines = 1,
@@ -652,19 +642,30 @@ private fun MtuProbeRow(result: MtuProbeResult, scaleFactor: Float) {
                 Spacer(modifier = Modifier.width((12 * scaleFactor).dp))
                 Column {
                     Text(strings.AUTODETECT_PATH_MTU, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = (14 * scaleFactor).sp)
-                    if (result.status == ProbeStatus.SUCCESS) {
-                        Text(
-                            text = strings.AUTODETECT_OPTIMAL.format(result.discoveredMtu, result.rawPathMtu),
-                            color = IosActiveGreen, fontSize = (11 * scaleFactor).sp
+                    when (result.status) {
+                        ProbeStatus.SUCCESS -> Text(
+                            text = strings.AUTODETECT_PATH_MTU_CONFIRMED.format(result.rawPathMtu),
+                            color = IosActiveGreen,
+                            fontSize = (11 * scaleFactor).sp,
                         )
-                    } else if (result.status == ProbeStatus.FAILED) {
-                        Text(strings.AUTODETECT_SAFE_DEFAULT, color = IosErrorRed, fontSize = (11 * scaleFactor).sp)
+                        ProbeStatus.FAILED -> Text(
+                            strings.AUTODETECT_MTU_UNVERIFIED,
+                            color = IosSecondaryLabel,
+                            fontSize = (11 * scaleFactor).sp,
+                        )
+                        ProbeStatus.SKIPPED -> Text(
+                            strings.AUTODETECT_SKIPPED,
+                            color = IosSecondaryLabel,
+                            fontSize = (11 * scaleFactor).sp,
+                        )
+                        else -> Unit
                     }
                 }
             }
             when (result.status) {
                 ProbeStatus.SUCCESS -> Icon(Icons.Default.CheckCircle, null, tint = IosActiveGreen, modifier = Modifier.size((20 * scaleFactor).dp))
                 ProbeStatus.FAILED -> Icon(Icons.Default.Error, null, tint = IosErrorRed, modifier = Modifier.size((20 * scaleFactor).dp))
+                ProbeStatus.SKIPPED -> Text(strings.AUTODETECT_SKIP, color = IosSecondaryLabel, fontSize = (10 * scaleFactor).sp)
                 else -> {}
             }
         }
@@ -696,6 +697,8 @@ private fun NoiseProbeRow(result: NoiseProbeResult, scaleFactor: Float) {
             Text(strings.AUTODETECT_EFFECTIVE, color = IosActiveGreen, fontWeight = FontWeight.ExtraBold, fontSize = (9 * scaleFactor).sp, letterSpacing = 0.5.sp)
         } else if (result.status == ProbeStatus.SUCCESS) {
             Text(strings.AUTODETECT_WEAK, color = IosSecondaryLabel, fontWeight = FontWeight.Medium, fontSize = (9 * scaleFactor).sp)
+        } else if (result.status == ProbeStatus.SKIPPED) {
+            Text(strings.AUTODETECT_SKIPPED, color = IosSecondaryLabel, fontWeight = FontWeight.Medium, fontSize = (9 * scaleFactor).sp)
         }
     }
 }
@@ -721,6 +724,8 @@ private fun ScanModeProbeRow(result: ScanModeProbeResult, scaleFactor: Float) {
         }
         if (result.gatewayFound) {
             Text(strings.AUTODETECT_VERIFIED, color = IosActiveGreen, fontWeight = FontWeight.ExtraBold, fontSize = (9 * scaleFactor).sp, letterSpacing = 0.5.sp)
+        } else if (result.status == ProbeStatus.SKIPPED) {
+            Text(strings.AUTODETECT_SKIPPED, color = IosSecondaryLabel, fontWeight = FontWeight.Medium, fontSize = (9 * scaleFactor).sp)
         }
     }
 }
@@ -733,6 +738,15 @@ private fun AutoDetectFinalResult(
     scaleFactor: Float
 ) {
     val strings = LocalAppStrings.current
+    val hasVerifiedRecommendations = result.recommendedProtocol != null ||
+        result.recommendedNoise != null ||
+        result.recommendedScanMode != null ||
+        result.recommendedMtu != null ||
+        result.recommendedIpMode != null ||
+        result.recommendedH2Mode != null ||
+        result.recommendedEch != null ||
+        result.recommendedFragment != null ||
+        result.recommendedNoDataCheck != null
     val infiniteTransition = rememberInfiniteTransition(label = "glow")
     val glowAlpha by infiniteTransition.animateFloat(
         initialValue = 0.3f, targetValue = 0.8f,
@@ -779,13 +793,22 @@ private fun AutoDetectFinalResult(
 
             Spacer(modifier = Modifier.height((4 * scaleFactor).dp))
 
-            val confidencePercent = (result.confidence * 100).toInt()
             Text(
-                strings.AUTODETECT_CONFIDENCE.format(confidencePercent),
-                color = if (result.confidence > 0.7f) IosActiveGreen else IosAmber,
-                fontWeight = FontWeight.Bold,
-                fontSize = (13 * scaleFactor).sp
+                strings.AUTODETECT_RESULT_SUMMARY,
+                color = IosSecondaryLabel,
+                fontSize = (12 * scaleFactor).sp,
+                textAlign = TextAlign.Center,
             )
+
+            result.confidence?.let { confidence ->
+                Spacer(modifier = Modifier.height((4 * scaleFactor).dp))
+                Text(
+                    strings.AUTODETECT_CONFIDENCE.format((confidence * 100).toInt()),
+                    color = if (confidence > 0.7f) IosActiveGreen else IosAmber,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = (13 * scaleFactor).sp
+                )
+            }
 
             Spacer(modifier = Modifier.height((16 * scaleFactor).dp))
 
@@ -795,24 +818,45 @@ private fun AutoDetectFinalResult(
                 colors = CardDefaults.cardColors(containerColor = IosGroupBg)
             ) {
                 Column(modifier = Modifier.padding((14 * scaleFactor).dp)) {
-                    RecommendationRow(strings.AUTODETECT_LABEL_PROTOCOL, result.recommendedProtocol.displayName, scaleFactor)
+                    RecommendationRow(
+                        strings.AUTODETECT_LABEL_PROTOCOL,
+                        result.recommendedProtocol?.displayName ?: strings.AUTODETECT_PROTOCOL_UNVERIFIED,
+                        scaleFactor,
+                    )
                     HorizontalDivider(color = Color.White.copy(alpha = 0.06f), modifier = Modifier.padding(vertical = 4.dp))
-                    RecommendationRow(strings.AUTODETECT_LABEL_OBFUSCATION, result.recommendedNoise.displayName, scaleFactor)
+                    RecommendationRow(
+                        strings.AUTODETECT_LABEL_OBFUSCATION,
+                        result.recommendedNoise?.displayName ?: strings.AUTODETECT_UNVERIFIED_KEEP_CURRENT,
+                        scaleFactor,
+                    )
                     HorizontalDivider(color = Color.White.copy(alpha = 0.06f), modifier = Modifier.padding(vertical = 4.dp))
-                    RecommendationRow(strings.AUTODETECT_LABEL_SCAN_MODE, result.recommendedScanMode.name.lowercase().replaceFirstChar { it.uppercase() }, scaleFactor)
+                    RecommendationRow(
+                        strings.AUTODETECT_LABEL_SCAN_MODE,
+                        result.recommendedScanMode?.name?.lowercase()?.replaceFirstChar { it.uppercase() }
+                            ?: strings.AUTODETECT_UNVERIFIED_KEEP_CURRENT,
+                        scaleFactor,
+                    )
                     HorizontalDivider(color = Color.White.copy(alpha = 0.06f), modifier = Modifier.padding(vertical = 4.dp))
-                    RecommendationRow(strings.AUTODETECT_LABEL_MTU, "${result.recommendedMtu} bytes", scaleFactor)
+                    RecommendationRow(
+                        strings.AUTODETECT_LABEL_MTU,
+                        result.recommendedMtu?.let { "$it bytes" } ?: strings.AUTODETECT_UNVERIFIED_KEEP_CURRENT,
+                        scaleFactor,
+                    )
                     HorizontalDivider(color = Color.White.copy(alpha = 0.06f), modifier = Modifier.padding(vertical = 4.dp))
-                    RecommendationRow(strings.AUTODETECT_LABEL_NETWORK_STACK, result.recommendedIpMode.displayName, scaleFactor)
-                    if (result.recommendedH2Mode) {
+                    RecommendationRow(
+                        strings.AUTODETECT_LABEL_NETWORK_STACK,
+                        result.recommendedIpMode?.displayName ?: strings.AUTODETECT_UNVERIFIED_KEEP_CURRENT,
+                        scaleFactor,
+                    )
+                    if (result.recommendedH2Mode == true) {
                         HorizontalDivider(color = Color.White.copy(alpha = 0.06f), modifier = Modifier.padding(vertical = 4.dp))
                         RecommendationRow(strings.AUTODETECT_LABEL_HTTP2_FALLBACK, strings.AUTODETECT_ENABLED, scaleFactor)
                     }
-                    if (result.recommendedEch) {
+                    if (result.recommendedEch == true) {
                         HorizontalDivider(color = Color.White.copy(alpha = 0.06f), modifier = Modifier.padding(vertical = 4.dp))
                         RecommendationRow(strings.AUTODETECT_LABEL_ECH, strings.AUTODETECT_ENABLED, scaleFactor)
                     }
-                    if (result.recommendedFragment) {
+                    if (result.recommendedFragment == true) {
                         HorizontalDivider(color = Color.White.copy(alpha = 0.06f), modifier = Modifier.padding(vertical = 4.dp))
                         RecommendationRow(strings.AUTODETECT_LABEL_PACKET_FRAGMENT, strings.AUTODETECT_ENABLED, scaleFactor)
                     }
@@ -823,6 +867,7 @@ private fun AutoDetectFinalResult(
 
             Button(
                 onClick = { onApplyResult(result) },
+                enabled = hasVerifiedRecommendations,
                 modifier = Modifier.fillMaxWidth().height((52 * scaleFactor).dp),
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = IosActiveGreen, contentColor = Color.White)
@@ -832,6 +877,15 @@ private fun AutoDetectFinalResult(
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(strings.AUTODETECT_APPLY_CONFIGURATION, fontWeight = FontWeight.Bold, fontSize = (15 * scaleFactor).sp)
                 }
+            }
+
+            if (!hasVerifiedRecommendations) {
+                Text(
+                    text = strings.AUTODETECT_NO_VERIFIED_SETTINGS,
+                    color = IosSecondaryLabel,
+                    fontSize = (11 * scaleFactor).sp,
+                    textAlign = TextAlign.Center,
+                )
             }
 
             Spacer(modifier = Modifier.height((8 * scaleFactor).dp))
@@ -1244,47 +1298,10 @@ private fun DnsResultRow(result: DnsProbeResult, onCopy: () -> Unit, scaleFactor
     }
 }
 
-private fun buildResultForProtocol(protocol: AetherProtocol, base: AutoDetectResult): AutoDetectResult {
-    val isDPI = base.networkFingerprint.supportsDPI == NetworkCapability.SUPPORTED
-    return when (protocol) {
-        AetherProtocol.MASQUE -> base.copy(
-            recommendedProtocol = protocol,
-            recommendedNoise = if (isDPI) AetherNoise.GFW else AetherNoise.FIREWALL,
-            recommendedScanMode = if (isDPI) AetherScanMode.IRONCLAD else AetherScanMode.BALANCED,
-            recommendedH2Mode = true,
-            recommendedEch = isDPI,
-            recommendedFragment = isDPI,
-            recommendedNoDataCheck = false
-        )
-        AetherProtocol.WG -> base.copy(
-            recommendedProtocol = protocol,
-            recommendedNoise = AetherNoise.BALANCED,
-            recommendedScanMode = AetherScanMode.TURBO,
-            recommendedH2Mode = false,
-            recommendedEch = false,
-            recommendedFragment = false,
-            recommendedNoDataCheck = true
-        )
-        AetherProtocol.GOOL -> base.copy(
-            recommendedProtocol = protocol,
-            recommendedNoise = AetherNoise.BALANCED,
-            recommendedScanMode = if (isDPI) AetherScanMode.IRONCLAD else AetherScanMode.BALANCED,
-            recommendedH2Mode = false,
-            recommendedEch = false,
-            recommendedFragment = false,
-            recommendedNoDataCheck = true
-        )
-        AetherProtocol.ZERO_TRUST -> base.copy(
-            recommendedProtocol = protocol,
-            recommendedNoise = AetherNoise.OFF,
-            recommendedScanMode = AetherScanMode.BALANCED,
-            recommendedH2Mode = false,
-            recommendedEch = false,
-            recommendedFragment = false,
-            recommendedNoDataCheck = true
-        )
-    }
-}
+private fun buildResultForProtocol(protocol: AetherProtocol, base: AutoDetectResult): AutoDetectResult =
+    // A successful protocol check can only recommend that protocol. It does not validate independent obfuscation,
+    // scan, MTU, or HTTP options; leave those fields unset so applying the result retains their current values.
+    base.copy(recommendedProtocol = protocol)
 
 @Composable
 private fun qualityLabel(latencyMs: Long): Pair<String, Color> {
@@ -1384,18 +1401,20 @@ private fun ProtocolResultRankRow(
 private fun localizedAutoDetectStep(step: String, strings: io.github.immaghzbad.aetherst.shared.i18n.AppStrings): String {
     // Exact matches (blue card live steps)
     when (step) {
-        "Checking internet connection..." -> return strings.AD_STEP_CHECKING_INTERNET
-        "No internet connection. Connect to a working network and try again." -> return strings.AD_STEP_NO_INTERNET
+        "Checking network availability..." -> return strings.AD_STEP_CHECKING_INTERNET
+        "No active network is available." -> return strings.AD_STEP_NO_INTERNET
         "Checking IPv6 connectivity..." -> return strings.AD_STEP_CHECKING_IPV6
         "Checking DPI restrictions..." -> return strings.AD_STEP_CHECKING_DPI
+        "Live protocol verification unavailable" -> return strings.AD_STEP_PROTOCOL_UNVERIFIED
+        "DPI status unverified by generic connectivity checks" -> return strings.AD_STEP_DPI_UNVERIFIED
         "Detecting ISP..." -> return strings.AD_STEP_DETECTING_ISP
         "Network fingerprint complete" -> return strings.AD_STEP_FINGERPRINT_COMPLETE
         "Measuring protocol latency..." -> return strings.AD_STEP_MEASURING_PROTOCOL_LATENCY
-        "Discovering optimal MTU..." -> return strings.AD_STEP_DISCOVERING_MTU
+        "Measuring path MTU..." -> return strings.AD_STEP_DISCOVERING_MTU
         "Testing obfuscation modes..." -> return strings.AD_STEP_TESTING_OBFUSCATION
         "Evaluating scan strategies..." -> return strings.AD_STEP_EVALUATING_SCAN
-        "Computing optimal configuration..." -> return strings.AD_STEP_COMPUTING_OPTIMAL
-        "Optimal configuration found!" -> return strings.AD_STEP_OPTIMAL_FOUND
+        "Summarizing measured results..." -> return strings.AD_STEP_COMPUTING_OPTIMAL
+        "Detection complete; unverified settings stay unchanged" -> return strings.AD_STEP_OPTIMAL_FOUND
         "Detection failed" -> return strings.AD_STEP_DETECTION_FAILED_GENERIC
         "MASQUE: TCP latency..." -> return strings.AD_STEP_MASQUE_TCP
         "MASQUE: HTTPS probe..." -> return strings.AD_STEP_MASQUE_HTTPS_PROBE

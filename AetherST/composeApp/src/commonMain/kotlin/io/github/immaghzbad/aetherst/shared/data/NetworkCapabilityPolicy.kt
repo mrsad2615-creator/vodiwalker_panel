@@ -3,7 +3,10 @@ package io.github.immaghzbad.aetherst.shared.data
 import io.github.immaghzbad.aetherst.shared.model.NetworkCapability
 import java.util.concurrent.CancellationException
 
-/** Keeps failed reachability probes from being reported as either positive or negative capability evidence. */
+/**
+ * Only positive reachability proves support; a missed endpoint is unknown,
+ * while an explicit platform limitation is unsupported.
+ */
 internal object NetworkCapabilityPolicy {
     fun probe(check: () -> Boolean): NetworkCapability = try {
         if (check()) NetworkCapability.SUPPORTED else NetworkCapability.UNKNOWN
@@ -21,11 +24,8 @@ internal object NetworkCapabilityPolicy {
         else -> NetworkCapability.UNKNOWN
     }
 
-    fun dpiResponse(statusCode: Int): NetworkCapability = when (statusCode) {
-        204 -> NetworkCapability.UNSUPPORTED
-        403, 407 -> NetworkCapability.SUPPORTED
-        else -> NetworkCapability.UNKNOWN
-    }
+    /** Generic Internet/HTTPS reachability is not protocol-specific evidence of DPI. */
+    fun unverifiedDpiEvidence(): NetworkCapability = NetworkCapability.UNKNOWN
 
     fun networkType(dpiEvidence: NetworkCapability): String = when (dpiEvidence) {
         NetworkCapability.SUPPORTED -> "restricted"

@@ -68,6 +68,16 @@
 - **اصلاح در worktree فعلی:** foreground helper اکنون نتیجهٔ موفق/ناموفق برمی‌گرداند؛ start/restart/switchهایی که foreground اولیه را نتوانند ثبت کنند abort می‌شوند و `startAttempt` هنگام ردشدن re-assert اصلاً TUN نمی‌سازد و stop service را درخواست می‌کند.
 - **پس‌آزمون:** build/test CI برای همین patch و اجرای revoke/background transition روی Android واقعی هنوز انجام نشده‌اند.
 
+### P2 — Auto-Detect از شواهد عمومی، تنظیمات تونل را نتیجه می‌گرفت — اصلاح محلی، build/test pending
+
+- **ریسک پیش از اصلاح:** پاسخ عمومی HTTPS/DNS یا دسترسی IPv6 میزبان برای نتیجه‌گیری دربارهٔ DPI، پروتکل یا تنظیمات داخلی تونل کافی نیست. lookupهای ISP/IP نیز دادهٔ شبکه را به سرویس بیرونی می‌فرستادند. probe یک DNS عمومی هم نمی‌تواند پشتیبانی عمومی UDP را اثبات کند.
+- **اصلاح در worktree فعلی:** lookupهای ISP/IP و استنتاج DPI از HTTPS عمومی حذف شدند؛ پروتکل/noise/scan بدون handshake واقعی `SKIPPED` می‌شوند و recommendationهای بی‌مدرک `null` می‌مانند. IPv6 مسیر میزبان به‌تنهایی دیگر IP mode تونل را پیشنهاد نمی‌کند. `applyAutoDetectResult` مقدارهای nullable را حفظ می‌کند و Apply در نبود recommendation تأییدشده غیرفعال است.
+- **لغو و قفل:** job به‌شکل lazy ساخته می‌شود و پیش از start، completion handler ثبت می‌کند؛ بنابراین لغو پیش از اجرای بدنه هم mutex شناسایی را آزاد می‌کند.
+- **UDP:** probe فقط دریافت پاسخ از endpoint انتخاب‌شدهٔ DNS روی UDP/53 را می‌سنجد. timeout/عدم پاسخ از `NetworkCapabilityPolicy.probe` به `UNKNOWN` تبدیل می‌شود؛ `UNSUPPORTED` فقط برای محدودیت صریح platform گزارش می‌شود. متن UI هم همین دامنه را روشن می‌کند و نتیجه را ادعای پشتیبانی همهٔ UDP نمی‌نامد.
+- **MTU:** probe فعلی فقط اندازهٔ بستهٔ مسیر جاری را با DF مشاهده می‌کند؛ حداقل ۲ پاسخ از ۳ تلاش برای ثبت lower bound لازم است. این نتیجه `rawPathMtu` می‌ماند، `tunnelVerified=false` است و MTU تونل تغییر یا پیشنهاد نمی‌شود. تست‌های `PathMtuProbePolicyTest` و `AutoDetectRecommendationPolicyTest` همین مرز را می‌سنجند.
+- **Platform ping:** timeoutهای زیر یک ثانیه برای گزینهٔ ثانیه‌ای `ping -W` به بالا گرد می‌شوند؛ انتظار process محدود است و process/streamها پس از timeout پاک‌سازی می‌شوند. اجرای واقعی Android/Desktop هنوز انجام نشده.
+- **اعتبارسنجی:** `git diff --check` و بررسی ایستای پوشش کلیدهای `AppStrings` در انگلیسی و فارسی موفق‌اند. `./gradlew :composeApp:desktopTest --no-daemon` پیش از شروع Gradle متوقف شد: `JAVA_HOME` تنظیم نیست و `java` در PATH موجود نیست. بنابراین تست‌ها، build، lint و device validation برای worktree فعلی تأیید نشده‌اند.
+
 ## بررسی‌های ایستای انجام‌شده
 
 - `git diff --check` موفق بود.
@@ -87,13 +97,13 @@
 
 ## وضعیت تغییرات این نوبت
 
-تغییرات مرحلهٔ پیشین در commit `36d91ea75b9889e31cd9cf198271f82572376584` روی شاخه ثبت و push شدند؛ run `52597697274` برای همان SHA موفق شد. این نتایج به patch فعلی تعمیم داده نمی‌شوند.
-
-در ادامهٔ فعلی، تغییرات در `SocksTunBridge.kt`, `AetherVpnService.kt` و کلاس‌های جدید `SocksUdpAssociatePool.kt` و `SocksTunBridgeOwner.kt` به‌همراه دو تست lifecycle افزوده شده‌اند. این worktree هنوز اعتبارسنجی CI جدید ندارد. foreground start اکنون باید موفق شود وگرنه bring-up تونل متوقف می‌شود؛ bridge process-wide تا drain موفق مالک دارد، و handshake مشترک UDP هنگام stop قابل‌بستن است. انتشار، emulator و دستگاه واقعی اجرا نشده‌اند.
+- تغییرات lifecycle/foreground پیشین در commit `dc711b505014be22b4e11e0479d2f7f21e047b35` روی branch `arena/82ad2bbd-vodiwalker-panel` ثبت شده‌اند؛ PR #6 باز است و CI run `52602128938` برای همین SHA موفق بود. این نتیجه patchهای محلی Auto-Detect را پوشش نمی‌دهد.
+- Worktree فعلی تغییرات Auto-Detect را هنوز به‌صورت محلی و تأییدنشده دارد: lookupهای ISP/IP حذف شده‌اند؛ ادعاهای DPI/protocol/noise/scan محافظه‌کار شده‌اند؛ UDP به‌عنوان دسترسی endpoint DNS/53 برچسب خورده؛ مسیر MTU از MTU تونل جدا شده؛ و تست‌های policy افزوده شده‌اند.
+- بررسی ایستا و پوشش کلیدهای انگلیسی/فارسی موفق‌اند. اجرای `:composeApp:desktopTest` به‌علت نبود Java/JDK در sandbox شروع نشد؛ build، lint، CI برای همین تغییرات و نصب/آزمون دستگاه هنوز pending هستند. هیچ نتیجهٔ CI قبلی به این worktree تعمیم داده نمی‌شود.
 
 ## گام بعدی
 
-1. اجرای تست‌های app unit/Robolectric، Android lint/detekt، buildهای debug/Desktop و screenshots روی CI برای patch فعلی؛ رفع خطاهای تازه پیش از ادعای تکمیل.
-2. بررسی خروجی CI و بازبینی diff برای races/cancellationهای باقی‌مانده در `onRevoke`, `onDestroy` و `stopAndAwait`.
+1. پس از فراهم‌شدن JDK یا اجرای CI روی همین patch، تست‌های Auto-Detect (`NetworkCapabilityPolicyTest`, `PathMtuProbePolicyTest`, `AutoDetectRecommendationPolicyTest`)، Desktop/Android build، app unit/Robolectric، lint/detekt و screenshots را اجرا و خطاها را رفع کن.
+2. در بازبینی بعدی lifecycle، خروجی CI و cancellation/raceهای باقی‌مانده در `onRevoke`, `onDestroy` و `stopAndAwait` را جداگانه بررسی کن.
 3. ادامهٔ P1 credentialهای Zero Trust در `AetherST/docs/AETHERST_SECURITY_REVIEW.md`: قرارداد CLI/Core هنوز token/client ID/secret را در child environment می‌گذارد و راه app-only امن وجود ندارد.
 4. آزمون واقعی Android 12/POCO X3 Pro برای foreground/revoke/reconnect، عملکرد، network correctness و release؛ فقط پس از اجرای حقیقی ثبت شود.

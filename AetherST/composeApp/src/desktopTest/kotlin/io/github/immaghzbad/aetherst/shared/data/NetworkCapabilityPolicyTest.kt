@@ -31,12 +31,8 @@ class NetworkCapabilityPolicyTest {
     }
 
     @Test
-    fun dpiProbeOnlyClassifiesExpectedConnectivityResponses() {
-        assertEquals(NetworkCapability.UNSUPPORTED, NetworkCapabilityPolicy.dpiResponse(204))
-        assertEquals(NetworkCapability.SUPPORTED, NetworkCapabilityPolicy.dpiResponse(403))
-        assertEquals(NetworkCapability.SUPPORTED, NetworkCapabilityPolicy.dpiResponse(407))
-        assertEquals(NetworkCapability.UNKNOWN, NetworkCapabilityPolicy.dpiResponse(200))
-        assertEquals(NetworkCapability.UNKNOWN, NetworkCapabilityPolicy.dpiResponse(500))
+    fun genericInternetReachabilityCannotClassifyDpi() {
+        assertEquals(NetworkCapability.UNKNOWN, NetworkCapabilityPolicy.unverifiedDpiEvidence())
     }
 
     @Test

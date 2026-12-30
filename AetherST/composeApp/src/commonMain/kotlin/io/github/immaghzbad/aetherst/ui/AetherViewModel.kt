@@ -617,21 +617,30 @@ class AetherViewModel(platformContext: PlatformContext) : ViewModel() {
     }
 
     fun applyAutoDetectResult(result: io.github.immaghzbad.aetherst.shared.model.AutoDetectResult) {
-        if (!requireDisconnected()) return
+        val hasVerifiedRecommendations = result.recommendedProtocol != null ||
+            result.recommendedNoise != null ||
+            result.recommendedScanMode != null ||
+            result.recommendedMtu != null ||
+            result.recommendedIpMode != null ||
+            result.recommendedH2Mode != null ||
+            result.recommendedEch != null ||
+            result.recommendedFragment != null ||
+            result.recommendedNoDataCheck != null
+        if (!hasVerifiedRecommendations || !requireDisconnected()) return
         val oldConfig = config.value
         val newConfig = oldConfig.copy(
             presetId = "custom",
-            protocol = result.recommendedProtocol,
-            noise = result.recommendedNoise,
-            scanMode = result.recommendedScanMode,
-            mtu = if (result.recommendedMtu > 0) result.recommendedMtu else oldConfig.mtu,
-            ipMode = result.recommendedIpMode,
-            h2Mode = result.recommendedH2Mode,
-            echEnabled = result.recommendedEch,
-            h2Fragment = result.recommendedFragment,
-            fragmentSize = "16-32",
-            fragmentDelay = "2-10",
-            noDataCheck = result.recommendedNoDataCheck
+            protocol = result.recommendedProtocol ?: oldConfig.protocol,
+            noise = result.recommendedNoise ?: oldConfig.noise,
+            scanMode = result.recommendedScanMode ?: oldConfig.scanMode,
+            mtu = result.recommendedMtu?.takeIf { it > 0 } ?: oldConfig.mtu,
+            ipMode = result.recommendedIpMode ?: oldConfig.ipMode,
+            h2Mode = result.recommendedH2Mode ?: oldConfig.h2Mode,
+            echEnabled = result.recommendedEch ?: oldConfig.echEnabled,
+            h2Fragment = result.recommendedFragment ?: oldConfig.h2Fragment,
+            fragmentSize = if (result.recommendedFragment == true) "16-32" else oldConfig.fragmentSize,
+            fragmentDelay = if (result.recommendedFragment == true) "2-10" else oldConfig.fragmentDelay,
+            noDataCheck = result.recommendedNoDataCheck ?: oldConfig.noDataCheck
         )
         repository.applyDetectedConfig(newConfig)
         val needsRestart = oldConfig.connectionMode != newConfig.connectionMode ||

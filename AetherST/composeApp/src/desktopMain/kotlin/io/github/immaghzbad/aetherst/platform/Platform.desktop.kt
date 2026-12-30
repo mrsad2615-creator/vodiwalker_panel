@@ -443,22 +443,41 @@ class DesktopSystemUtils : SystemUtils {
     override fun execPing(host: String, size: Int, timeoutMs: Int, dontFragment: Boolean): Boolean {
         return try {
             val isWindows = System.getProperty("os.name").lowercase().contains("win")
+            val timeout = timeoutMs.coerceAtLeast(1)
+            val timeoutSec = ((timeout + 999) / 1000).coerceAtLeast(1)
             val pb = if (isWindows) {
                 if (dontFragment) {
-                    ProcessBuilder("ping", "-n", "1", "-l", size.toString(), "-f", "-w", timeoutMs.toString(), host)
+                    ProcessBuilder("ping", "-n", "1", "-l", size.toString(), "-f", "-w", timeout.toString(), host)
                 } else {
-                    ProcessBuilder("ping", "-n", "1", "-l", size.toString(), "-w", timeoutMs.toString(), host)
+                    ProcessBuilder("ping", "-n", "1", "-l", size.toString(), "-w", timeout.toString(), host)
                 }
             } else {
                 if (dontFragment) {
-                    ProcessBuilder("ping", "-c", "1", "-s", size.toString(), "-M", "do", "-W", (timeoutMs / 1000).toString(), host)
+                    ProcessBuilder("ping", "-c", "1", "-s", size.toString(), "-M", "do", "-W", timeoutSec.toString(), host)
                 } else {
-                    ProcessBuilder("ping", "-c", "1", "-s", size.toString(), "-W", (timeoutMs / 1000).toString(), host)
+                    ProcessBuilder("ping", "-c", "1", "-s", size.toString(), "-W", timeoutSec.toString(), host)
                 }
             }
             pb.redirectErrorStream(true)
             val proc = pb.start()
-            proc.waitFor(timeoutMs.toLong(), java.util.concurrent.TimeUnit.MILLISECONDS) && proc.exitValue() == 0
+            try {
+                val waitMs = if (isWindows) timeout.toLong() + 250L else timeoutSec * 1000L + 250L
+                if (proc.waitFor(waitMs, java.util.concurrent.TimeUnit.MILLISECONDS)) {
+                    proc.exitValue() == 0
+                } else {
+                    proc.destroy()
+                    if (!proc.waitFor(250, java.util.concurrent.TimeUnit.MILLISECONDS)) proc.destroyForcibly()
+                    false
+                }
+            } catch (interrupted: InterruptedException) {
+                Thread.currentThread().interrupt()
+                false
+            } finally {
+                if (proc.isAlive) proc.destroyForcibly()
+                runCatching { proc.inputStream.close() }
+                runCatching { proc.outputStream.close() }
+                runCatching { proc.errorStream.close() }
+            }
         } catch (_: Exception) {
             false
         }

@@ -346,7 +346,7 @@ class AndroidSystemUtils(private val context: Context) : SystemUtils {
             return false
         }
         return try {
-            val timeoutSec = (timeoutMs / 1000).coerceAtLeast(1)
+            val timeoutSec = ((timeoutMs.coerceAtLeast(1) + 999) / 1000).coerceAtLeast(1)
             val pb = if (dontFragment) {
                 ProcessBuilder("ping", "-c", "1", "-s", size.toString(), "-M", "do", "-W", timeoutSec.toString(), sanitized)
             } else {
@@ -354,7 +354,24 @@ class AndroidSystemUtils(private val context: Context) : SystemUtils {
             }
             pb.redirectErrorStream(true)
             val proc = pb.start()
-            proc.waitFor(timeoutMs.toLong(), TimeUnit.MILLISECONDS) && proc.exitValue() == 0
+            try {
+                val waitMs = timeoutSec * 1000L + 250L
+                if (proc.waitFor(waitMs, TimeUnit.MILLISECONDS)) {
+                    proc.exitValue() == 0
+                } else {
+                    proc.destroy()
+                    if (!proc.waitFor(250, TimeUnit.MILLISECONDS)) proc.destroyForcibly()
+                    false
+                }
+            } catch (interrupted: InterruptedException) {
+                Thread.currentThread().interrupt()
+                false
+            } finally {
+                if (proc.isAlive) proc.destroyForcibly()
+                runCatching { proc.inputStream.close() }
+                runCatching { proc.outputStream.close() }
+                runCatching { proc.errorStream.close() }
+            }
         } catch (_: Exception) {
             false
         }

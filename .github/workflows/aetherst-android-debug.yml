@@ -624,8 +624,8 @@ jobs:
   verify-apk-install:
     name: Verify existing APK artifact on a clean Android emulator
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_apk_run_id != '' }}
-    runs-on: macos-15
-    timeout-minutes: 90
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
     permissions:
       actions: read
       contents: read
@@ -667,17 +667,25 @@ jobs:
             echo "--- $apk ($size bytes) ---"
             "$apksigner" verify --verbose --print-certs "$apk"
             "$aapt" dump badging "$apk" | sed -n '1,5p'
+            native_code="$("$aapt" dump badging "$apk" | grep '^native-code:' || true)"
+            echo "Native ABIs: ${native_code:-none}"
+            case "$apk" in
+              *arm64-v8a*) printf '%s' "$native_code" | grep -q "'arm64-v8a'" ;;
+              *universal*) printf '%s' "$native_code" | grep -q "'arm64-v8a'" && printf '%s' "$native_code" | grep -q "'x86_64'" ;;
+            esac
             "$zipalign" -c -v 4 "$apk"
           done
 
-      - name: Install both APK variants on a clean Android 12 ARM64 emulator
+      - name: Install APKs on a clean Android 12 ATD emulator
         uses: reactivecircus/android-emulator-runner@v2.38.0
         with:
           api-level: 31
-          arch: arm64-v8a
-          target: google_apis
+          arch: x86_64
+          target: aosp_atd
           emulator-boot-timeout: 1200
+          disable-linux-hw-accel: true
           disable-animations: true
           working-directory: ${{ github.workspace }}
+          # ATD is intentionally small; SwiftShader plus -accel off avoids the missing KVM failure.
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: bash .github/scripts/verify-apk-install.sh

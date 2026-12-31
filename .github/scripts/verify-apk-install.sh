@@ -19,6 +19,16 @@ for variant in universal arm64-v8a; do
     report_failure "APK missing" "Expected a non-empty *${variant}*.apk under dist/input." 2
   fi
 
+  device_abis="$(adb shell getprop ro.product.cpu.abilist 2>&1 | tr -d '\r')"
+  if [[ -z "$device_abis" ]]; then
+    report_failure "Could not read emulator ABIs" "getprop ro.product.cpu.abilist returned no ABI list." 1
+  fi
+  echo "Emulator ABI list: $device_abis"
+  if [[ "$variant" == "arm64-v8a" ]] && ! printf '%s' "$device_abis" | tr ',' '\n' | grep -Fxq 'arm64-v8a'; then
+    echo "::notice title=arm64 APK install not applicable::This emulator does not advertise arm64-v8a ($device_abis); the arm64 APK is still signature/manifest/alignment and ABI-checked separately."
+    continue
+  fi
+
   if installed_path="$(adb shell pm path "$package" 2>&1)" \
     && printf '%s\n' "$installed_path" | tr -d '\r' | grep -q '^package:'; then
     if output="$(adb uninstall "$package" 2>&1)"; then

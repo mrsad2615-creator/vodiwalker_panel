@@ -16,6 +16,7 @@
 #include <ctype.h>
 #include <stdarg.h>
 #include <stdatomic.h>
+#include <stdint.h>
 #ifdef __ANDROID__
 #include <android/log.h>
 #endif
@@ -70,6 +71,31 @@ static void log_msg(LogLevel level, const char *tag, const char *fmt, ...) {
 #define LOGW(tag, ...) log_msg(LOG_WARN,  tag, __VA_ARGS__)
 #define LOGI(tag, ...) log_msg(LOG_INFO,  tag, __VA_ARGS__)
 #define LOGD(tag, ...) log_msg(LOG_DEBUG, tag, __VA_ARGS__)
+
+/** Bind an IPv4 listener to a specific network-order address. */
+static int bind_listener_ipv4(int fd, int port, uint32_t address_network_order) {
+    if (fd < 0 || port < 0 || port > UINT16_MAX) {
+        errno = EINVAL;
+        return -1;
+    }
+
+    struct sockaddr_in addr;
+    memset(&addr, 0, sizeof(addr));
+    addr.sin_family = AF_INET;
+    addr.sin_addr.s_addr = address_network_order;
+    addr.sin_port = htons((uint16_t)port);
+    return bind(fd, (struct sockaddr *)&addr, sizeof(addr));
+}
+
+/** The standalone CLI historically accepts connections on every local IPv4 interface. */
+static int bind_cli_listener(int fd, int port) {
+    return bind_listener_ipv4(fd, port, htonl(INADDR_ANY));
+}
+
+/** Android's JNI listener is an internal hop and must never be exposed on LAN interfaces. */
+static int bind_android_listener(int fd, int port) {
+    return bind_listener_ipv4(fd, port, htonl(INADDR_LOOPBACK));
+}
 
 static __thread unsigned int t_rand_seed;
 static __thread int t_rand_seeded = 0;
@@ -1411,13 +1437,7 @@ int main(int argc, char **argv) {
     int yes = 1;
     (void)setsockopt(listen_fd, SOL_SOCKET, SO_REUSEADDR, &yes, sizeof(yes));
 
-    struct sockaddr_in addr;
-    memset(&addr, 0, sizeof(addr));
-    addr.sin_family = AF_INET;
-    addr.sin_addr.s_addr = INADDR_ANY;
-    addr.sin_port = htons((uint16_t)g_cfg.listen_port);
-
-    if (bind(listen_fd, (struct sockaddr *)&addr, sizeof(addr)) < 0) {
+    if (bind_cli_listener(listen_fd, g_cfg.listen_port) < 0) {
         perror("bind");
         return 1;
     }
@@ -1497,14 +1517,27 @@ static pthread_t g_jni_thread;
 static pthread_mutex_t g_jni_lifecycle_lock = PTHREAD_MUTEX_INITIALIZER;
 /* A stopped worker must be joined before a new start resets its shutdown flag. */
 static int g_jni_thread_joinable = 0;
+/* Numeric values mirror CloakStartupReadiness in the Android app. */
+enum CloakStartupState {
+    CLOAK_STARTUP_IDLE = -2,
+    CLOAK_STARTUP_FAILED = -1,
+    CLOAK_STARTUP_PENDING = 0,
+    CLOAK_STARTUP_READY = 1,
+};
 static atomic_int g_jni_running = ATOMIC_VAR_INIT(0);
+static atomic_int g_jni_startup_state = ATOMIC_VAR_INIT(CLOAK_STARTUP_IDLE);
 static char g_jni_config_path[1024];
+
+static void mark_jni_startup_failed(void) {
+    atomic_store_explicit(&g_jni_running, 0, memory_order_release);
+    atomic_store_explicit(&g_jni_startup_state, CLOAK_STARTUP_FAILED, memory_order_release);
+}
 
 static void* jni_cloak_thread(void* arg) {
     const char* path = (const char*)arg;
     if (load_config(path) < 0) {
         LOGE("jni", "failed to load config %s", path);
-        atomic_store_explicit(&g_jni_running, 0, memory_order_release);
+        mark_jni_startup_failed();
         return NULL;
     }
     if (g_cfg.log_file_path[0] != '\0') {
@@ -1514,7 +1547,7 @@ static void* jni_cloak_thread(void* arg) {
     expand_servers();
     if (g_cfg.server_count == 0) {
         LOGE("jni", "connect_list empty");
-        atomic_store_explicit(&g_jni_running, 0, memory_order_release);
+        mark_jni_startup_failed();
         return NULL;
     }
     if (g_cfg.sni_count == 0) parse_sni_list("www.hcaptcha.com,www.speedtest.net,www.bing.com");
@@ -1523,23 +1556,25 @@ static void* jni_cloak_thread(void* arg) {
     int fd = socket(AF_INET, SOCK_STREAM, 0);
     if (fd < 0) {
         LOGE("jni", "socket failed %s", strerror(errno));
-        atomic_store_explicit(&g_jni_running, 0, memory_order_release);
+        mark_jni_startup_failed();
         return NULL;
     }
     int yes = 1;
     (void)setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &yes, sizeof(yes));
-    struct sockaddr_in addr;
-    memset(&addr, 0, sizeof(addr));
-    addr.sin_family = AF_INET;
-    addr.sin_addr.s_addr = INADDR_ANY;
-    addr.sin_port = htons((uint16_t)g_cfg.listen_port);
-    if (bind(fd, (struct sockaddr*)&addr, sizeof(addr)) < 0) {
-        LOGE("jni", "bind %d failed %s", g_cfg.listen_port, strerror(errno));
+    if (bind_android_listener(fd, g_cfg.listen_port) < 0) {
+        LOGE("jni", "bind %d to loopback failed %s", g_cfg.listen_port, strerror(errno));
         close(fd);
-        atomic_store_explicit(&g_jni_running, 0, memory_order_release);
+        mark_jni_startup_failed();
         return NULL;
     }
-    listen(fd, 64);
+    if (listen(fd, 64) < 0) {
+        LOGE("jni", "listen on 127.0.0.1:%d failed %s", g_cfg.listen_port, strerror(errno));
+        close(fd);
+        mark_jni_startup_failed();
+        return NULL;
+    }
+    atomic_store_explicit(&g_jni_running, 1, memory_order_release);
+    atomic_store_explicit(&g_jni_startup_state, CLOAK_STARTUP_READY, memory_order_release);
     LOGI("jni", "cloak listening on 127.0.0.1:%d", g_cfg.listen_port);
     pthread_t summary_tid;
     int summary_started = pthread_create(
@@ -1590,12 +1625,13 @@ JNIEXPORT jint JNICALL Java_io_github_immaghzbad_aetherst_core_CloakNative_start
     strncpy(g_jni_config_path, path, sizeof(g_jni_config_path) - 1);
     g_jni_config_path[sizeof(g_jni_config_path) - 1] = '\0';
     atomic_store_explicit(&g_jni_shutdown_requested, 0, memory_order_release);
-    atomic_store_explicit(&g_jni_running, 1, memory_order_release);
+    atomic_store_explicit(&g_jni_running, 0, memory_order_release);
+    atomic_store_explicit(&g_jni_startup_state, CLOAK_STARTUP_PENDING, memory_order_release);
     int rc = pthread_create(&g_jni_thread, NULL, jni_cloak_thread, g_jni_config_path);
     if (rc == 0) {
         g_jni_thread_joinable = 1;
     } else {
-        atomic_store_explicit(&g_jni_running, 0, memory_order_release);
+        mark_jni_startup_failed();
     }
     pthread_mutex_unlock(&g_jni_lifecycle_lock);
     (*env)->ReleaseStringUTFChars(env, jPath, path);
@@ -1607,6 +1643,7 @@ JNIEXPORT jint JNICALL Java_io_github_immaghzbad_aetherst_core_CloakNative_stop(
     atomic_store_explicit(&g_jni_shutdown_requested, 1, memory_order_release);
     if (!g_jni_thread_joinable) {
         atomic_store_explicit(&g_jni_running, 0, memory_order_release);
+        atomic_store_explicit(&g_jni_startup_state, CLOAK_STARTUP_IDLE, memory_order_release);
         pthread_mutex_unlock(&g_jni_lifecycle_lock);
         return 0;
     }
@@ -1616,6 +1653,7 @@ JNIEXPORT jint JNICALL Java_io_github_immaghzbad_aetherst_core_CloakNative_stop(
     if (rc == 0) {
         g_jni_thread_joinable = 0;
         atomic_store_explicit(&g_jni_running, 0, memory_order_release);
+        atomic_store_explicit(&g_jni_startup_state, CLOAK_STARTUP_IDLE, memory_order_release);
     }
     pthread_mutex_unlock(&g_jni_lifecycle_lock);
     return rc == 0 ? 0 : -1;
@@ -1623,6 +1661,10 @@ JNIEXPORT jint JNICALL Java_io_github_immaghzbad_aetherst_core_CloakNative_stop(
 
 JNIEXPORT jint JNICALL Java_io_github_immaghzbad_aetherst_core_CloakNative_isRunning(JNIEnv* env, jclass clazz) {
     return atomic_load_explicit(&g_jni_running, memory_order_acquire);
+}
+
+JNIEXPORT jint JNICALL Java_io_github_immaghzbad_aetherst_core_CloakNative_startupStatus(JNIEnv* env, jclass clazz) {
+    return atomic_load_explicit(&g_jni_startup_state, memory_order_acquire);
 }
 
 JNIEXPORT void JNICALL Java_io_github_immaghzbad_aetherst_core_CloakNative_setLogLevel(JNIEnv* env, jclass clazz, jint level) {

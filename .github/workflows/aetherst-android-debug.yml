@@ -80,6 +80,11 @@ jobs:
       - name: Accept Android SDK licenses
         run: yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
 
+      - name: Test Cloak listener binding policy
+        run: |
+          gcc -std=gnu11 -O2 -pthread app/src/test/native/cloak_listener_test.c -o "$RUNNER_TEMP/cloak_listener_test"
+          "$RUNNER_TEMP/cloak_listener_test"
+
       - name: Compile desktop JVM source set
         shell: bash
         run: |

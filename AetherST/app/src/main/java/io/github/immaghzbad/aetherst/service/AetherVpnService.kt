@@ -1038,22 +1038,7 @@ class AetherVpnService : VpnService() {
         if (activeAttemptId.get() != attemptId) throw IllegalStateException("Connection attempt invalidated")
     }
 
-    /**
-     * TUN address candidates, tried in order.
-     *
-     * Some Android builds refuse to assign the IPv6 address (the system's VPN JNI then throws
-     * "Cannot set address" from VpnService.Builder.establish()), which used to make every
-     * connection fail at the TUN step. IPv4 stays 198.18.0.1/24 (benchmark range, never a LAN or
-     * CGNAT address), IPv6 is dropped on the second attempt and retried with another prefix last.
-     */
-    private data class TunStack(val ipv6: String?, val ipv6Prefix: Int, val label: String)
-
-    private val tunStackCandidates = listOf(
-        TunStack(ipv6 = "fd00::1", ipv6Prefix = 120, label = "dual-stack"),
-        TunStack(ipv6 = null, ipv6Prefix = 0, label = "ipv4-only"),
-        TunStack(ipv6 = "fd42:5348::1", ipv6Prefix = 64, label = "dual-stack-alt"),
-    )
-
+    /** IPv4 stays in the benchmark range; the pure policy orders dual-stack attempts before any IPv4-only fallback. */
     /** Whether the established TUN carries an IPv6 address (false after an IPv4-only fallback). */
     @Volatile
     private var tunHasIpv6 = false
@@ -1190,7 +1175,11 @@ class AetherVpnService : VpnService() {
         var established: ParcelFileDescriptor? = null
         var lastError: Throwable? = null
 
-        for (stack in tunStackCandidates) {
+        for (stack in TunStackPolicy.candidates) {
+            if (!TunStackPolicy.mayEstablish(stack, config.ipv6Leak)) {
+                LogRepository.w("[Tun] [attempt=$attemptId] Skipping IPv4-only fallback because IPv6 leak protection requires a dual-stack TUN")
+                continue
+            }
             try {
                 val builder = Builder()
                     .addAddress("198.18.0.1", 24)
@@ -1211,11 +1200,9 @@ class AetherVpnService : VpnService() {
                     }
                 }
 
-                // Only route IPv6 into the tunnel when the interface actually has an IPv6 address;
-                // without one the system blocks the family (fail-closed, no leak).
-                if (config.ipv6Leak && stack.ipv6 != null && Build.VERSION.SDK_INT > Build.VERSION_CODES.O_MR1) {
-                    runCatching { builder.addRoute("::", 0) }
-                }
+                // Leak protection is only satisfied when the full IPv6 route is installed. Do not swallow
+                // addRoute failures: reject this stack and try the alternate dual-stack address instead.
+                if (config.ipv6Leak) builder.addRoute("::", 0)
 
                 // Iran bypass layer 2 is an optional accelerator: where the device's VpnService.Builder exposes
                 // excludeRoute(IpPrefix) the Iranian networks stay out of the TUN at the kernel level. That
@@ -1237,12 +1224,17 @@ class AetherVpnService : VpnService() {
                 val pfd = builder.establish()
                 if (pfd == null) {
                     val prep = VpnService.prepare(this@AetherVpnService)
-                    LogRepository.e("[Tun] [attempt=$attemptId] Failed: builder.establish() returned null mtu=$effectiveMtu engine=$engine stack=${stack.label} prepare=${prep != null}")
-                    return@runCatching false
+                    if (prep != null) {
+                        LogRepository.e("[Tun] [attempt=$attemptId] Failed: VPN consent is required (establish returned null, mtu=$effectiveMtu engine=$engine)")
+                        return@runCatching false
+                    }
+                    lastError = IllegalStateException("builder.establish() returned null for ${stack.label}")
+                    LogRepository.w("[Tun] [attempt=$attemptId] TUN stack ${stack.label} returned null from establish mtu=$effectiveMtu engine=$engine; trying the next permitted stack")
+                    continue
                 }
                 established = pfd
                 tunHasIpv6 = stack.ipv6 != null
-                LogRepository.i("[Tun] [attempt=$attemptId] Established mtu=$effectiveMtu engine=$engine stack=${stack.label}")
+                LogRepository.i("[Tun] [attempt=$attemptId] Established mtu=$effectiveMtu engine=$engine stack=${stack.label} ipv6RouteRequested=${config.ipv6Leak}")
                 break
             } catch (e: Throwable) {
                 lastError = e
@@ -1251,7 +1243,9 @@ class AetherVpnService : VpnService() {
         }
 
         val descriptor = established ?: run {
-            LogRepository.e("[Tun] [attempt=$attemptId] Failed: ${lastError?.localizedMessage} (every TUN address candidate rejected, mtu=$effectiveMtu engine=$engine)")
+            val cause = lastError?.localizedMessage ?: "all permitted TUN address candidates were unavailable"
+            val protection = if (config.ipv6Leak) "IPv6 leak protection requires dual-stack; " else ""
+            LogRepository.e("[Tun] [attempt=$attemptId] Failed: $protection$cause (no TUN established, mtu=$effectiveMtu engine=$engine)")
             return@runCatching false
         }
         if (activeAttemptId.get() != attemptId) {

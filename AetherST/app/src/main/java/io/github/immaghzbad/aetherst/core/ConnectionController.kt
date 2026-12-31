@@ -747,10 +747,16 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             }
             if (CloakController.isSupported(config)) {
                 val cloakStarted = runNativeBounded(30000L, "Cloak.start") { CloakController.start(appContext, config) } == true
-                if (cloakStarted && CloakController.isRunning()) {
-                    effectiveConfig = config.copy(peer = CloakController.getEffectivePeer(config))
-                    LogRepository.i("[Controller] Cloak active, routing MASQUE via ${effectiveConfig.peer}")
+                if (!cloakStarted || !CloakController.isRunning()) {
+                    throw IllegalStateException("Cloak is selected but its local listener is not ready; refusing unwrapped MASQUE startup")
                 }
+                val localPeer = CloakController.getEffectivePeer(config)
+                val expectedLocalPeer = "127.0.0.1:${CloakController.getCloakPort()}"
+                if (localPeer != expectedLocalPeer) {
+                    throw IllegalStateException("Cloak is selected but the effective MASQUE peer is not its verified loopback listener")
+                }
+                effectiveConfig = config.copy(peer = localPeer)
+                LogRepository.i("[Controller] Cloak listener ready; MASQUE core startup will validate the remote data path")
             }
             // Strong/Turbo may select another compatible core route for this session, but they never turn a chain
             // on or off or change its configuration. Psiphon is in the path only when the user enabled and selected

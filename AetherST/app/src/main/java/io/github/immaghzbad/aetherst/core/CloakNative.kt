@@ -14,5 +14,6 @@ object CloakNative {
     external fun start(jPath: String): Int
     external fun stop(): Int
     external fun isRunning(): Int
+    external fun startupStatus(): Int
     external fun setLogLevel(level: Int)
 }

@@ -107,3 +107,28 @@
 2. در بازبینی بعدی lifecycle، خروجی CI و cancellation/raceهای باقی‌مانده در `onRevoke`, `onDestroy` و `stopAndAwait` را جداگانه بررسی کن.
 3. ادامهٔ P1 credentialهای Zero Trust در `AetherST/docs/AETHERST_SECURITY_REVIEW.md`: قرارداد CLI/Core هنوز token/client ID/secret را در child environment می‌گذارد و راه app-only امن وجود ندارد.
 4. آزمون واقعی Android 12/POCO X3 Pro برای foreground/revoke/reconnect، عملکرد، network correctness و release؛ فقط پس از اجرای حقیقی ثبت شود.
+
+## به‌روزرسانی ممیزی — Cloak listener و readiness (2026-12-02)
+
+### یافتهٔ تأییدشده
+
+- **مسیر فعال:** `ConnectionController` فقط پس از `CloakController.start()` peer مؤثر را به `127.0.0.1:$cloakPort` تغییر می‌دهد. `CloakController.prepareConfig()` پورت را انتخاب می‌کند و `CloakNative.start()` به worker JNI در `app/src/main/cpp/cloak/cloak.c` می‌رسد.
+- **ریشهٔ علت در source:** worker اندروید قبلاً listener را روی `INADDR_ANY` می‌بست، در حالی‌که قرارداد Kotlin و log فقط loopback را اعلام می‌کردند؛ پروتکل listener نیز پیش از ورودی TLS به احراز هویت متکی نیست. میزان دسترسی از رابط فیزیکی/شبکه به firewall و پیکربندی Android وابسته است و روی دستگاه اندازه‌گیری نشده است. جداگانه، `g_jni_running` پیش از `pthread_create` برابر 1 می‌شد و return code موفق فقط ساخت thread را نشان می‌داد؛ bind/listen ناموفق می‌توانست پس از آن رخ دهد. خطای `listen()` نیز پیش‌تر بررسی نمی‌شد.
+- **اصلاح کد:** JNI اندروید اکنون فقط روی `INADDR_LOOPBACK` bind می‌کند؛ binding عمومی standalone CLI برای سازگاری حفظ شده است. native worker وضعیت‌های idle/pending/failed/ready دارد و فقط بعد از bind و `listen()` موفق، `isRunning` را true می‌کند. `CloakController` حداکثر 5 ثانیه readiness مشخص را انتظار می‌کشد، در failure/timeout/لغو fail-closed می‌شود و خطای query native را موفقیت فرض نمی‌کند. اگر لایهٔ پشتیبانی‌شدهٔ Cloak انتخاب شده باشد اما listener آماده نشود یا peer مؤثر loopback آن تأیید نشود، `ConnectionController` دیگر بی‌صدا به MASQUE بدون Cloak ادامه نمی‌دهد و startup را رد می‌کند. log آماده‌شدن listener از تأیید remote data-path در bring-up هسته جداست.
+- **Regression tests:** `app/src/test/native/cloak_listener_test.c` binding loopback و اتصال محلی، wildcard سازگار CLI و رد پورت نامعتبر را بررسی می‌کند. `CloakStartupReadinessTest` حالت ready، failure، timeout و لغو generation را پوشش می‌دهد. workflow اندروید اکنون تست native را با GCC اجرا می‌کند.
+- **نتیجهٔ محلی:** `gcc -std=gnu11 -O2 -Wall -Wextra -pthread .../cloak_listener_test.c` و اجرای باینری موفق بود. چند warning قدیمی در بخش‌های دیگر `cloak.c` هنگام کامپایل کل translation unit با `-Wall -Wextra` دیده شد؛ این تست با warning جدیدی از helper تغییرکرده شکست نخورد. `git diff --check` موفق است.
+- **محدودیت اعتبارسنجی:** این تغییر هنوز CI را روی همین SHA نگذرانده است؛ Java/JDK و Android NDK در sandbox موجود نیستند، پس Kotlin/Android JNI compilation محلی انجام نشده. تست GCC اثبات bind behavior روی Linux است، نه آزمون Android، reachability از LAN، TLS/data-plane یا دستگاه POCO X3 Pro. موفقیت listener محلی نیز تأیید مسیر remote تونل محسوب نمی‌شود.
+
+### وضعیت یافته‌های log کاربر پس از ردیابی source
+
+- Scout واقعاً یک اندازه‌گیری مستقل با core موقت و HTTP/throughput از SOCKS listener انجام می‌دهد؛ `listening` به‌تنهایی کافی نیست. اگر route قابل‌ترویج پیدا نشود، branch preconnect صریحاً به جست‌وجوی خود core واگذار می‌کند. بنابراین «Scout نتیجه نداد، سپس core endpoint پیدا کرد» به‌تنهایی اثبات false-negative در همان route نیست؛ endpoint/protocol/path یکسان و علت اختلاف هنوز از لاگ خلاصه قابل اثبات نیست.
+- concurrency پیش‌اتصال در source جاری به `Semaphore(PARALLEL)` با سقف 6 محدود شده؛ live comparison معمولاً 2 و در power-save/thermal محدودیت 1 است. رشتهٔ `scan concurrency cap=unlimited` در source فعلی پیدا نشد و احتمالاً مربوط به log/core binary یا مسیر دیگر است؛ علت آن هنوز تأیید نشده است.
+- **مبنای این ردیابی:** HEAD تمیز `729f3edb3aaf491f89549ed3164bbcd442d5398d` در آغاز این مرحله؛ تغییرات این بخش در worktree هستند و هنوز منتظر CI هستند. هیچ نتیجهٔ CI قدیمی به این diff تعمیم داده نشده است.
+
+### یافتهٔ تأییدشده در مسیر IPv6 TUN
+
+- **مسیر فعال:** `AetherVpnService.establishVpnTun()` از config زنده، `ipv6Leak` را می‌خواند و `VpnService.Builder` را با routeهای IPv4/IPv6 می‌سازد. UI انگلیسی/فارسی این گزینه را صریحاً «Force all IPv6 traffic through tunnel / همه IPv6 رو از تونل رد می‌کنه» معرفی می‌کند و مقدار پیش‌فرض آن `true` است.
+- **ریشهٔ علت در source:** candidateها به‌ترتیب dual-stack، IPv4-only، سپس alternate dual-stack بودند؛ پس اگر IPv4-only زودتر موفق می‌شد، alternate هرگز امتحان نمی‌شد. افزون بر آن، route `::/0` فقط برای IPv6 candidate و API بالاتر از 27 افزوده می‌شد و خطای `addRoute` با `runCatching` نادیده گرفته می‌شد؛ در نتیجه کد می‌توانست با `ipv6Leak=true` بدون اثبات نصب route IPv6 ادامه دهد. لاگ دستگاه به‌تنهایی اثبات نمی‌کند packet IPv6 واقعاً از underlay خارج شده است؛ این بخش تا آزمون Android هنوز ریسک implementation/leak است، نه مشاهدهٔ packet.
+- **اصلاح کد:** دو candidate دوگانه پیش از IPv4-only امتحان می‌شوند. اگر حفاظت فعال باشد، IPv4-only اصلاً قابل‌استقرار نیست؛ `::/0` برای هر candidate مجاز اجباری است و exception باعث رد همان candidate و آزمون بعدی می‌شود. `establish()==null` نیز اکنون candidate بعدی را امتحان می‌کند. وقتی کاربر صریحاً حفاظت را خاموش کرده باشد، fallback IPv4-only حفظ شده است.
+- **Regression tests:** `TunStackPolicyTest` ترتیب candidateها، رد fallback IPv4 هنگام حفاظت روشن و حفظ fallback پس از خاموش‌کردن حفاظت را بررسی می‌کند.
+- **محدودیت:** تست policy ثابت می‌کند برنامه بدون IPv6 stack/route با گزینهٔ حفاظت روشن وارد tunnel-active نمی‌شود؛ کامپایل/اجرای Android و مشاهدهٔ route/kernel یا packet روی Android 12/MIUI هنوز pending است. تغییر آگاهانه fail-closed ممکن است در دستگاهی که هیچ‌یک از دو آدرس ULA را قبول نمی‌کند، اتصال را رد کند؛ این رفتار از ادعای حفاظت IPv6 بدون شواهد امن‌تر است.

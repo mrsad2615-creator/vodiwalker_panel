@@ -23,6 +23,7 @@ object CloakController {
     private var tailToken: CloakLifecycleState.Token? = null
 
     private const val MAX_LOG_TAIL_CHUNK_BYTES = 64 * 1024
+    private const val NATIVE_STARTUP_TIMEOUT_MS = 5_000L
 
     fun isSupported(config: AetherConfig): Boolean {
         return config.cloakEnabled && config.protocol == AetherProtocol.MASQUE && config.h2Mode
@@ -171,23 +172,47 @@ object CloakController {
                 return false
             }
 
-            if (!lifecycle.completeStart(token, started = rc == 0)) {
-                // stop() or a newer start invalidated this result while native start was running.
+            val nativeReady = if (rc == 0) {
+                try {
+                    CloakStartupReadiness.awaitReady(
+                        timeoutMs = NATIVE_STARTUP_TIMEOUT_MS,
+                        isCurrent = { lifecycle.isStarting(token) },
+                        startupStatus = { CloakNative.startupStatus() },
+                    )
+                } catch (failure: Exception) {
+                    LogRepository.e("Cloak startup readiness check failed: ${failure.message}", "Cloak")
+                    false
+                } catch (failure: LinkageError) {
+                    LogRepository.e("Cloak startup readiness JNI failed: ${failure.javaClass.simpleName}", "Cloak")
+                    false
+                }
+            } else {
+                false
+            }
+
+            if (!lifecycle.completeStart(token, started = nativeReady)) {
+                // stop() or a newer start invalidated this result while native startup was running.
                 runCatching { CloakNative.stop() }
                 LogRepository.i("Cloak start completed after its lifecycle attempt was superseded; native instance stopped", "Cloak")
                 return false
             }
-            if (rc != 0) {
+            if (!nativeReady) {
+                val nativeStatus = runCatching { CloakNative.startupStatus() }.getOrNull()
                 runCatching { CloakNative.stop() }
-                LogRepository.e("Cloak start failed rc=$rc", "Cloak")
+                when {
+                    rc != 0 -> LogRepository.e("Cloak start failed rc=$rc", "Cloak")
+                    nativeStatus == CloakStartupReadiness.FAILED ->
+                        LogRepository.e("Cloak listener failed before it became ready", "Cloak")
+                    else -> LogRepository.e("Cloak listener did not become ready within ${NATIVE_STARTUP_TIMEOUT_MS}ms", "Cloak")
+                }
                 return false
             }
         } finally {
             nativeLifecycleLock.unlock()
         }
 
-        if (!lifecycle.isRunning(token)) return false
-        LogRepository.i("Cloak started on 127.0.0.1:$cloakPort", "Cloak")
+        if (!lifecycle.isRunning(token) || !isRunning()) return false
+        LogRepository.i("Cloak listening on 127.0.0.1:$cloakPort; the native socket is bound and accepting connections", "Cloak")
         startLogTail(context, config, token)
         return lifecycle.isRunning(token) && isRunning()
     }
@@ -224,11 +249,13 @@ object CloakController {
         val nativeRunning = try {
             CloakNative.isRunning() != 0
         } catch (failure: Exception) {
-            LogRepository.w("Cloak isRunning check failed: ${failure.message}", "Cloak")
-            return lifecycle.isRunning(token)
+            LogRepository.w("Cloak isRunning check failed; native readiness is unverified: ${failure.message}", "Cloak")
+            cancelLogTail(token)
+            return false
         } catch (failure: LinkageError) {
-            LogRepository.w("Cloak native isRunning check failed: ${failure.javaClass.simpleName}", "Cloak")
-            return lifecycle.isRunning(token)
+            LogRepository.w("Cloak native isRunning check failed; native readiness is unverified: ${failure.javaClass.simpleName}", "Cloak")
+            cancelLogTail(token)
+            return false
         }
         if (!nativeRunning && lifecycle.markNativeStopped(token)) {
             cancelLogTail(token)

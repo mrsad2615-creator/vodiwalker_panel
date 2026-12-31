@@ -60,3 +60,11 @@
 4. بررسی merged manifest و اجرای ویجت در emulator.
 5. verify signature/manifest/alignment و clean install روی emulator دارای KVM.
 6. نصب و آزمون عملی روی POCO X3 Pro / Android 12؛ جداگانه ثبت شود و با emulator جایگزین نشود.
+
+## به‌روزرسانی افزایشی QA — Cloak (2026-12-02)
+
+- روی worktree مبتنی بر `729f3ed`، تست native `app/src/test/native/cloak_listener_test.c` با GCC محلی build و اجرا شد: loopback bind/connect، حفظ wildcard برای CLI و رد پورت منفی همگی pass شدند.
+- تست‌های pure Kotlin `CloakStartupReadinessTest` افزوده شدند؛ در sandbox JDK/Kotlin/Gradle وجود ندارد، پس هنوز اجرا نشده‌اند.
+- workflow `.github/workflows/aetherst-android-debug.yml` برای اجرای GCC regression test و Android build/JNI compilation به‌روزرسانی شده است؛ checkهای این patch تا اجرای workflow **pending** هستند.
+- listener readiness فقط تأیید bind/listen محلی است؛ تأیید MASQUE remote path، Android firewall/LAN isolation، foreground lifecycle یا عملکرد روی POCO X3 Pro نیست.
+- `TunStackPolicyTest` افزوده شد: دو تلاش dual-stack پیش از IPv4-only، رد IPv4-only با leak protection روشن، و حفظ fallback با گزینهٔ خاموش. تغییر `establishVpnTun()` خطای نصب `::/0` را دیگر پنهان نمی‌کند و null از `establish()` را به‌عنوان علت امتحان candidate بعدی می‌شمارد. این JUnit روی sandbox اجرا نشده و Android route/kernel یا عدم‌نشت فیزیکی را تأیید نمی‌کند.

@@ -21,18 +21,17 @@ object AutoDetectRepository {
     val state: StateFlow<AutoDetectState> = _state.asStateFlow()
     private var detectJob: Job? = null
     private val mutex = kotlinx.coroutines.sync.Mutex()
-    private const val ICMP_TARGET = "1.1.1.1"
     private const val UDP_TARGET_HOST = "1.1.1.1"
     private const val UDP_TARGET_PORT = 53
 
     fun cancel() {
         detectJob?.cancel()
-        _state.value = _state.value.copy(phase = AutoDetectPhase.IDLE)
+        // Clear results as well as the phase so cancelled scans cannot leave stale data visible.
+        _state.value = AutoDetectState()
     }
 
     fun reset() {
-        detectJob?.cancel()
-        _state.value = AutoDetectState()
+        cancel()
     }
 
     fun startDetection(platformContext: PlatformContext) {
@@ -262,99 +261,40 @@ object AutoDetectRepository {
     private suspend fun probeMtu(context: PlatformContext): MtuProbeResult {
         val systemUtils = getSystemUtils(context)
         return withContext(Dispatchers.IO) {
-            try {
-                val localMtu = systemUtils.getInterfaceMtu()
-                LogRepository.i("MTU Probe: interface reports MTU = $localMtu", "AutoDetect")
-                val baselineMtu = PathMtuProbePolicy.MINIMUM_PROBE_MTU
-                if (localMtu < baselineMtu) {
-                    LogRepository.w("MTU Probe: interface MTU is below the supported probe baseline; result is unknown", "AutoDetect")
-                    return@withContext PathMtuProbePolicy.result(
-                        oversizedProbeReceived = false,
-                        baselineProbeReceived = false,
-                        confirmedPathMtu = null,
-                        confirmationSuccesses = 0,
-                    )
-                }
-                suspend fun testMtu(totalSize: Int): Boolean {
-                    val payloadSize = totalSize - 28 // IPv4 header + ICMP header
-                    return withTimeoutOrNull(1800.milliseconds) {
-                        systemUtils.execPing(ICMP_TARGET, payloadSize, 900, dontFragment = true)
-                    } ?: false
-                }
-
-                // If even this oversized packet receives a reply, this platform/endpoint combination did not
-                // establish a trustworthy DF boundary (for example, DF may have been ignored).
-                val oversizedProbeReceived = testMtu(2000)
-                if (oversizedProbeReceived) {
-                    LogRepository.w("MTU Probe: oversized DF probe received a reply; skipping because a trustworthy boundary was not established", "AutoDetect")
-                    return@withContext PathMtuProbePolicy.result(
-                        oversizedProbeReceived = true,
-                        baselineProbeReceived = false,
-                        confirmedPathMtu = null,
-                        confirmationSuccesses = 0,
-                    )
-                }
-
-                val baselineProbeReceived = testMtu(baselineMtu)
-                if (!baselineProbeReceived) {
-                    LogRepository.w("MTU Probe: minimum probe did not receive a reply; path MTU remains unknown", "AutoDetect")
-                    return@withContext PathMtuProbePolicy.result(
-                        oversizedProbeReceived = false,
-                        baselineProbeReceived = false,
-                        confirmedPathMtu = null,
-                        confirmationSuccesses = 0,
-                    )
-                }
-
-                var low = baselineMtu + 1
-                var high = localMtu.coerceAtMost(1500)
-                var bestPathMtu = baselineMtu
-                var probeStep = 0
-                val totalSteps = 10
-                while (low <= high) {
-                    ensureActive()
-                    val mid = (low + high) / 2
-                    probeStep++
-                    updateState(_state.value.copy(currentStep = "Probing MTU $mid bytes... best $bestPathMtu", progressPercent = 55 + (probeStep * 10 / totalSteps).coerceIn(0, 10)))
-                    val ok = testMtu(mid)
-                    if (ok) {
-                        bestPathMtu = mid
-                        low = mid + 1
-                    } else {
-                        high = mid - 1
-                    }
-                    delay(90.milliseconds)
-                }
-
-                // A single success is not stable boundary evidence on a lossy path. Confirm at least two of three.
-                var confirmationSuccesses = 0
-                repeat(3) { index ->
-                    ensureActive()
-                    if (testMtu(bestPathMtu)) confirmationSuccesses++
-                    if (index < 2) delay(90.milliseconds)
-                }
-                if (confirmationSuccesses < 2) {
-                    LogRepository.w("MTU Probe: boundary confirmation failed ($confirmationSuccesses/3); path MTU remains unknown", "AutoDetect")
-                } else {
-                    LogRepository.i("MTU Probe: confirmed path MTU lower bound >= $bestPathMtu", "AutoDetect")
-                }
-                PathMtuProbePolicy.result(
-                    oversizedProbeReceived = false,
-                    baselineProbeReceived = true,
-                    confirmedPathMtu = bestPathMtu,
-                    confirmationSuccesses = confirmationSuccesses,
-                )
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                LogRepository.e("MTU Probe failed: ${e.message}", "AutoDetect")
-                PathMtuProbePolicy.result(
-                    oversizedProbeReceived = false,
-                    baselineProbeReceived = false,
-                    confirmedPathMtu = null,
-                    confirmationSuccesses = 0,
-                )
+            val interfaceMtu = try {
+                systemUtils.getInterfaceMtu()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                0
             }
+            LogRepository.i("Path MTU probe: interface reports MTU = $interfaceMtu", "AutoDetect")
+            val result = PathMtuProbe.measure(
+                getInterfaceMtu = { interfaceMtu },
+                execPing = { host, payloadSize, timeoutMs, dontFragment ->
+                    systemUtils.execPing(host, payloadSize, timeoutMs, dontFragment)
+                },
+                onCandidate = { candidateMtu, bestMtu, step, totalSteps ->
+                    updateState(
+                        _state.value.copy(
+                            currentStep = "Probing MTU $candidateMtu bytes... best $bestMtu",
+                            progressPercent = 55 + (step * 10 / totalSteps).coerceIn(0, 10),
+                        )
+                    )
+                },
+            )
+            when (result.status) {
+                ProbeStatus.SUCCESS -> LogRepository.i(
+                    "Path MTU probe: confirmed packet-size lower bound >= ${result.rawPathMtu}; tunnel MTU unchanged",
+                    "AutoDetect",
+                )
+                ProbeStatus.SKIPPED -> LogRepository.w(
+                    "Path MTU probe: oversized DF probe replied; no reliable path boundary established",
+                    "AutoDetect",
+                )
+                else -> LogRepository.w("Path MTU probe: no reliable current-route result", "AutoDetect")
+            }
+            result
         }
     }
 

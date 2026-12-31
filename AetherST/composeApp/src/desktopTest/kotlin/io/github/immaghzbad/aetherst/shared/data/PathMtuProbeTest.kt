@@ -98,7 +98,7 @@ class PathMtuProbeTest {
 
     @Test
     fun cancellationIsPropagatedInsteadOfBeingConvertedToUnknown() = runBlocking {
-        assertFailsWith<CancellationException> {
+        val cancellation = assertFailsWith<CancellationException> {
             PathMtuProbe.measure(
                 getInterfaceMtu = { 1500 },
                 execPing = { _, payloadSize, _, _ -> payloadSize + 28 != 2000 },
@@ -106,5 +106,6 @@ class PathMtuProbeTest {
                 onCandidate = { _, _, _, _ -> throw CancellationException("test cancellation") },
             )
         }
+        assertEquals("test cancellation", cancellation.message)
     }
 }

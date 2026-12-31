@@ -625,7 +625,7 @@ jobs:
     name: Verify existing APK artifact on a clean Android emulator
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_apk_run_id != '' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 90
     permissions:
       actions: read
       contents: read
@@ -681,7 +681,7 @@ jobs:
           else
             echo "available=false" >> "$GITHUB_OUTPUT"
             details="$(ls -l /dev/kvm 2>&1 || true)"
-            echo "::warning title=Emulator smoke test unavailable::Runner cannot access /dev/kvm ($details); install check will be reported as not run"
+            echo "::warning title=Hardware acceleration unavailable::Runner cannot access /dev/kvm ($details); will try an Android 12 software-emulated AVD"
           fi
 
       - name: Install both APK variants on a clean Android emulator
@@ -700,12 +700,17 @@ jobs:
           # install logic in one checked-in helper so variables and error handling persist.
           script: bash .github/scripts/verify-apk-install.sh
 
-      - name: Report clean-emulator install test as skipped
+      - name: Install both APK variants on a clean Android 12 software emulator
         if: ${{ steps.kvm.outputs.available != 'true' }}
-        run: |
-          {
-            echo "## Clean Android emulator install smoke test: NOT RUN"
-            echo
-            echo "This runner cannot access /dev/kvm, so the emulator test was skipped rather than timing out in software emulation."
-            echo "APK signature, manifest and alignment checks still ran; they do not prove that installation succeeds on a device."
-          } >> "$GITHUB_STEP_SUMMARY"
+        uses: reactivecircus/android-emulator-runner@v2.38.0
+        with:
+          api-level: 31
+          arch: x86_64
+          target: google_apis
+          emulator-boot-timeout: 1200
+          disable-linux-hw-accel: true
+          disable-animations: true
+          working-directory: ${{ github.workspace }}
+          # The action adds -accel off; use SwiftShader so this can run without nested KVM.
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: bash .github/scripts/verify-apk-install.sh

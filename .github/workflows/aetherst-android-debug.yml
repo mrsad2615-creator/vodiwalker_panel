@@ -619,7 +619,17 @@ jobs:
             --prerelease \
             --title "$title" \
             --notes "$notes"
-          echo "::notice title=APK published::https://github.com/${GITHUB_REPOSITORY}/releases/tag/${release_tag}"
+          arm64_url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${release_tag}/AetherST-${version_name}-arm64-v8a.apk"
+          universal_url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${release_tag}/AetherST-${version_name}-universal.apk"
+          {
+            echo "## AetherST direct APK downloads"
+            echo
+            echo "- [arm64-v8a — recommended for most Android phones](${arm64_url})"
+            echo "- [Universal APK](${universal_url})"
+            echo
+            echo "Debug-signed preview build; not a Play Store release. Emulator/device installation was not verified unless separately reported."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice title=Direct APK downloads::arm64-v8a=${arm64_url}; universal=${universal_url}"
 
   verify-apk-install:
     name: Verify existing APK artifact on a clean Android emulator

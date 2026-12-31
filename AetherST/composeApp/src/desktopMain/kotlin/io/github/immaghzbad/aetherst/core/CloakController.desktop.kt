@@ -1,6 +1,7 @@
 package io.github.immaghzbad.aetherst.core
 
 import io.github.immaghzbad.aetherst.shared.core.Elevation
+import io.github.immaghzbad.aetherst.shared.core.ZeroTrustLogRedactor
 import io.github.immaghzbad.aetherst.shared.data.LogRepository
 import io.github.immaghzbad.aetherst.shared.model.AetherConfig
 import io.github.immaghzbad.aetherst.shared.model.AetherProtocol
@@ -145,12 +146,12 @@ object CloakController {
                 val alive = proc.isAlive
                 running = alive
                 if (alive) {
-                    LogRepository.i("Cloak native started on 127.0.0.1:$cloakPort conf=$confPath pid=${proc.pid()}", "Cloak")
-                    startLogTail(context)
+                    LogRepository.i("Cloak native started and accepting connections", "Cloak")
+                    startLogTail(context, config)
                     return true
                 } else {
                     val out = try { proc.inputStream.bufferedReader().readText().take(500) } catch (_: Throwable) { "" }
-                    LogRepository.w("Cloak native failed exit=${proc.exitValue()} out=$out, fallback to embedded", "Cloak")
+                    LogRepository.w("Cloak native failed exit=${proc.exitValue()} out=${ZeroTrustLogRedactor.redact(out, config)}, fallback to embedded", "Cloak")
                 }
             }
             val embeddedPort = CloakEmbeddedServer.start(confPath)
@@ -163,7 +164,7 @@ object CloakController {
             LogRepository.e("Cloak embedded start failed", "Cloak")
             false
         } catch (e: Throwable) {
-            LogRepository.e("Cloak start exception: ${e.message}", "Cloak")
+            LogRepository.e("Cloak start failed (${e.javaClass.simpleName})", "Cloak")
             false
         }
     }
@@ -193,7 +194,7 @@ object CloakController {
         } catch (_: Throwable) { false }
     }
 
-    private fun startLogTail(context: PlatformContext) {
+    private fun startLogTail(context: PlatformContext, config: AetherConfig) {
         try {
             val logFile = File(File(getSystemUtils(context).getFilesDir(), "cloak"), "cloak.log")
             logTailThread = Thread {
@@ -207,7 +208,7 @@ object CloakController {
                                 raf.readFully(bytes)
                                 offset = logFile.length()
                                 String(bytes).lineSequence().filter { it.isNotBlank() }.forEach {
-                                    LogRepository.i(it, "CloakCore")
+                                    LogRepository.i(ZeroTrustLogRedactor.redact(it, config), "CloakCore")
                                 }
                             }
                         }

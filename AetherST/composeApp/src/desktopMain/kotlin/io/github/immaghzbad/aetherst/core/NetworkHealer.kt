@@ -10,7 +10,7 @@ object NetworkHealer {
         if (!Elevation.isElevated()) return
         runCatching { killOrphanHelpers() }
         runCatching { removeStaleVirtualRoutes() }.onFailure {
-            LogRepository.w("[$TAG] route sweep failed: ${it.localizedMessage}")
+            LogRepository.w("[$TAG] route sweep failed")
         }
         runCatching { stripOrphanVirtualAdapterIps() }
         runCatching { resetAdapterDns("AetherST") }
@@ -40,7 +40,7 @@ object NetworkHealer {
                 ProcessBuilder("route", "delete", destination, "mask", netmask, gateway)
                     .redirectErrorStream(true).start().waitFor()
                 removed++
-                LogRepository.i("[$TAG] removed stale route $destination mask $netmask via $gateway")
+                LogRepository.i("[$TAG] removed stale virtual route")
             }
         }
         return removed

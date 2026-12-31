@@ -109,10 +109,9 @@ fun main(args: Array<String> = emptyArray()) {
         io.github.immaghzbad.aetherst.shared.desktop.DesktopLogger.init()
     } catch (e: Throwable) {
         try {
-            System.err.println("DesktopLogger init failed: ${e.message}")
-            e.printStackTrace()
+            System.err.println("DesktopLogger init failed (${e.javaClass.simpleName})")
             File(System.getProperty("java.io.tmpdir"), "AetherST/aetherst-boot.log")
-                .appendText("[BOOT] DesktopLogger init failed: ${e.stackTraceToString().take(2000)}\n")
+                .appendText("[BOOT] DesktopLogger init failed (${e.javaClass.simpleName})\n")
         } catch (_: Throwable) {}
     }
     try {
@@ -126,11 +125,13 @@ fun main(args: Array<String> = emptyArray()) {
     Thread.setDefaultUncaughtExceptionHandler { thread, e ->
         try {
             val isVerifyError = e is VerifyError || e.cause is VerifyError
+            val frames = e.stackTrace.take(24).joinToString(" | ") {
+                "${it.className}.${it.methodName}:${it.lineNumber}"
+            }.take(1200)
             val concise = if (isVerifyError) {
-                "VerifyError in ${thread.name}: ${e.message?.lineSequence()?.firstOrNull()?.take(200) ?: e::class.simpleName} | cause=${e.cause?.message?.take(150)} | hint=ProGuard/OkHttp mismatch on Java ${System.getProperty("java.version")}"
+                "VerifyError in ${thread.name}: ${e.cause?.javaClass?.simpleName ?: e.javaClass.simpleName} | $frames | hint=ProGuard/OkHttp mismatch on Java ${System.getProperty("java.version")}"
             } else {
-                val firstLine = e.stackTraceToString().lineSequence().take(12).joinToString(" | ").take(1200)
-                "${e::class.simpleName}: ${e.message?.take(300)} | $firstLine"
+                "${e.javaClass.simpleName} on ${thread.name} | $frames"
             }
             if (isVerifyError) {
                 io.github.immaghzbad.aetherst.shared.desktop.DesktopLogger.w("Uncaught", concise)
@@ -138,13 +139,13 @@ fun main(args: Array<String> = emptyArray()) {
                 io.github.immaghzbad.aetherst.shared.desktop.DesktopLogger.e("Uncaught", concise)
             }
             val crashFile = File(System.getProperty("java.io.tmpdir"), "last_crash.log")
-            crashFile.writeText(e.stackTraceToString().take(8000))
+            crashFile.writeText(io.github.immaghzbad.aetherst.shared.data.LogRepository.sanitizeForLog(concise))
             try {
                 File(System.getProperty("java.io.tmpdir"), "AetherST/aetherst-boot.log")
-                    .appendText("[UNCAUGHT] $concise\n")
+                    .appendText("[UNCAUGHT] ${io.github.immaghzbad.aetherst.shared.data.LogRepository.sanitizeForLog(concise)}\n")
             } catch (_: Throwable) {}
         } catch (_: Throwable) {
-            try { e.printStackTrace() } catch (_: Throwable) {}
+            try { System.err.println("Uncaught desktop failure (${e.javaClass.simpleName})") } catch (_: Throwable) {}
         }
     }
     try {
@@ -154,7 +155,7 @@ fun main(args: Array<String> = emptyArray()) {
     try { NetworkHealer.heal() } catch (e: Throwable) {
         try {
             io.github.immaghzbad.aetherst.shared.desktop.DesktopLogger.e("Main", "NetworkHealer failed: ${e.message}")
-            File(System.getProperty("java.io.tmpdir"), "AetherST/aetherst-boot.log").appendText("[BOOT] NetworkHealer failed: ${e.stackTraceToString().take(2000)}\n")
+            File(System.getProperty("java.io.tmpdir"), "AetherST/aetherst-boot.log").appendText("[BOOT] NetworkHealer failed (${e.javaClass.simpleName})\n")
         } catch (_: Throwable) {}
     }
 
@@ -650,8 +651,7 @@ fun main(args: Array<String> = emptyArray()) {
         }
     } catch (e: Throwable) {
         try {
-            System.err.println("[BOOT] Compose application crashed: ${e.message}")
-            e.printStackTrace()
+            System.err.println("[BOOT] Compose application crashed (${e.javaClass.simpleName})")
             io.github.immaghzbad.aetherst.shared.desktop.DesktopLogger.e("Main", "Compose application crashed: ${e.stackTraceToString().take(4000)}")
             File(System.getProperty("java.io.tmpdir"), "AetherST/aetherst-boot.log").appendText("[BOOT] Compose crash: ${e.stackTraceToString().take(4000)}\n")
             File(System.getProperty("java.io.tmpdir"), "last_crash.log").writeText(e.stackTraceToString().take(8000))

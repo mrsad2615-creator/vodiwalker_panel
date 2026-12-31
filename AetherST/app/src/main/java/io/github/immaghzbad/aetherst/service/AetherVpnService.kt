@@ -121,7 +121,7 @@ class AetherVpnService : VpnService() {
             context.startForegroundService(intent)
             true
         }.getOrElse {
-            LogRepository.e("[VpnService] Start failed: ${it.localizedMessage}")
+            LogRepository.e("[VpnService] Start failed: ${it.javaClass.simpleName}")
             false
         }
 
@@ -130,7 +130,7 @@ class AetherVpnService : VpnService() {
             context.startService(intent)
             true
         }.getOrElse {
-            LogRepository.e("[VpnService] Stop failed: ${it.localizedMessage}")
+            LogRepository.e("[VpnService] Stop failed: ${it.javaClass.simpleName}")
             false
         }
 
@@ -139,7 +139,7 @@ class AetherVpnService : VpnService() {
             context.startForegroundService(intent)
             true
         }.getOrElse {
-            LogRepository.e("[VpnService] Restart failed: ${it.localizedMessage}")
+            LogRepository.e("[VpnService] Restart failed: ${it.javaClass.simpleName}")
             false
         }
     }
@@ -209,19 +209,19 @@ class AetherVpnService : VpnService() {
             val callback = object : ConnectivityManager.NetworkCallback() {
                 override fun onLost(network: Network) {
                     scope.launch {
-                        refreshUnderlyingNetworkBinding("network lost: $network")
+                        refreshUnderlyingNetworkBinding("network lost")
                         handleNetworkLost()
                     }
                 }
                 override fun onAvailable(network: Network) {
                     scope.launch {
-                        refreshUnderlyingNetworkBinding("network available: $network")
+                        refreshUnderlyingNetworkBinding("network available")
                         handleNetworkAvailable()
                     }
                 }
                 override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
                     scope.launch {
-                        refreshUnderlyingNetworkBinding("network capabilities changed: $network")
+                        refreshUnderlyingNetworkBinding("network capabilities changed")
                         if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) {
                             handleNetworkAvailable()
                         }
@@ -232,7 +232,7 @@ class AetherVpnService : VpnService() {
             cm.registerDefaultNetworkCallback(callback)
             isNetworkCallbackRegistered = true
         } catch (e: Exception) {
-            LogRepository.w("[VpnService] Network monitor registration failed: ${e.message}")
+            LogRepository.w("[VpnService] Network monitor registration failed: ${e.javaClass.simpleName}")
         }
     }
 
@@ -245,7 +245,7 @@ class AetherVpnService : VpnService() {
             val cm = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
             networkCallback?.let { cm.unregisterNetworkCallback(it) }
         } catch (e: Exception) {
-            LogRepository.w("[VpnService] unregisterNetworkCallback failed: ${e.message}")
+            LogRepository.w("[VpnService] unregisterNetworkCallback failed: ${e.javaClass.simpleName}")
         }
         networkCallback = null
         isNetworkCallbackRegistered = false
@@ -293,7 +293,7 @@ class AetherVpnService : VpnService() {
             }
 
             if (!cm.bindProcessToNetwork(selected)) {
-                LogRepository.w("[VpnService] could not bind core/probe sockets to physical underlay $selected ($reason)")
+                LogRepository.w("[VpnService] could not bind core/probe sockets to a physical underlay ($reason)")
                 return@runCatching
             }
             boundUnderlyingNetwork = selected
@@ -306,16 +306,16 @@ class AetherVpnService : VpnService() {
                 caps?.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) == true -> "Ethernet"
                 else -> "physical"
             }
-            LogRepository.i("[VpnService] core/scout sockets bound to physical $transport underlay $selected ($reason)")
+            LogRepository.i("[VpnService] core/scout sockets bound to physical $transport underlay ($reason)")
         }.onFailure {
-            LogRepository.w("[VpnService] physical underlay binding refresh failed ($reason): ${it.message}")
+            LogRepository.w("[VpnService] physical underlay binding refresh failed ($reason): ${it.javaClass.simpleName}")
         }
     }
 
     private fun publishVpnUnderlyingNetwork(network: Network?) {
         if (vpnInterface == null || (hasPublishedUnderlyingNetwork && publishedUnderlyingNetwork == network)) return
         val configured = runCatching { setUnderlyingNetworks(network?.let { arrayOf(it) }) }
-            .onFailure { LogRepository.w("[VpnService] could not publish VPN underlay $network: ${it.message}") }
+            .onFailure { LogRepository.w("[VpnService] could not publish VPN underlay (${it.javaClass.simpleName})") }
             .getOrDefault(false)
         if (configured) {
             publishedUnderlyingNetwork = network
@@ -332,7 +332,7 @@ class AetherVpnService : VpnService() {
         try {
             getController().markReconnecting()
         } catch (e: Exception) {
-            LogRepository.w("[VpnService] markReconnecting failed: ${e.message}")
+            LogRepository.w("[VpnService] markReconnecting failed: ${e.javaClass.simpleName}")
             Bridge.statusOverride.value = ConnectionStatus.RECONNECTING
         }
     }
@@ -444,7 +444,7 @@ class AetherVpnService : VpnService() {
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: Exception) {
-                            LogRepository.e("[VpnService] Auto-reconnect start failed: ${e.message}")
+                            LogRepository.e("[VpnService] Auto-reconnect start failed: ${e.javaClass.simpleName}")
                         }
                         delay(5000.milliseconds)
                     }
@@ -507,7 +507,7 @@ class AetherVpnService : VpnService() {
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: Exception) {
-                            LogRepository.e("[VpnService] Engine switch to $host:$port failed: ${e.localizedMessage}")
+                            LogRepository.e("[VpnService] Engine switch failed (${e.javaClass.simpleName})")
                             false
                         }
                         ConnectionController.reportEngineSwitchResult(requestId, switched)
@@ -614,7 +614,7 @@ class AetherVpnService : VpnService() {
                         false
                     } else {
                         runCatching { withTimeoutOrNull(12_000) { getController().stop() } }
-                            .onFailure { LogRepository.e("[VpnService] controller stop after revoke failed: ${it.localizedMessage}") }
+                            .onFailure { LogRepository.e("[VpnService] controller stop after revoke failed: ${it.javaClass.simpleName}") }
                         true
                     }
                 }
@@ -732,7 +732,7 @@ class AetherVpnService : VpnService() {
                             } catch (cancellation: CancellationException) {
                                 throw cancellation
                             } catch (error: Exception) {
-                                LogRepository.e("[VpnService] core reconnect on the existing TUN failed: ${error.localizedMessage}")
+                                LogRepository.e("[VpnService] core reconnect on the existing TUN failed: ${error.javaClass.simpleName}")
                             }
                         }
                         return@launch
@@ -751,7 +751,7 @@ class AetherVpnService : VpnService() {
                 id
             }
 
-            runCatching { wakeLock?.acquire(4 * 60 * 60 * 1000L) }.onFailure { LogRepository.w("[VpnService] wakeLock acquire failed: ${it.message}") }
+            runCatching { wakeLock?.acquire(4 * 60 * 60 * 1000L) }.onFailure { LogRepository.w("[VpnService] wakeLock acquire failed: ${it.javaClass.simpleName}") }
 
             val bridgeOwnerToken = SocksTunBridgeOwnerToken(
                 serviceInstanceId = instanceId,
@@ -900,9 +900,9 @@ class AetherVpnService : VpnService() {
                         val ipCode = probeCoreSocks5("127.0.0.1", torProbePort, domainTarget = null, ipLiteralTarget = "1.1.1.1")
                         LogRepository.i("[VpnService] Tor proxy probe: domain-reply=$domainCode ip-literal-reply=$ipCode (0x00=granted)")
                     }.onFailure {
-                        LogRepository.e("[VpnService] Tor proxy probe failed: ${it.localizedMessage}")
+                        LogRepository.e("[VpnService] Tor proxy probe failed (${it.javaClass.simpleName})")
                     }
-                    LogRepository.i("[VpnService] VPN tunnel active via $torUrl")
+                    LogRepository.i("[VpnService] VPN tunnel active via local Tor proxy")
                 } else {
                     val socksPort = ConnectionController.sessionSocksPort(config.socksPort.toIntOrNull() ?: 1819)
                     runCatching {
@@ -913,7 +913,7 @@ class AetherVpnService : VpnService() {
                     }.onFailure {
                         // Informational (how the engine's SOCKS answers a domain and an IP literal): in Psiphon-only mode
                         // there is no core on this port at all, so the probe is refused (1.17.2 logged it as an error).
-                        LogRepository.w("[VpnService] Core proxy probe did not answer: ${it.localizedMessage}")
+                        LogRepository.w("[VpnService] Core proxy probe did not answer (${it.javaClass.simpleName})")
                     }
                     LogRepository.i("[VpnService] VPN tunnel active")
                 }
@@ -1093,7 +1093,7 @@ class AetherVpnService : VpnService() {
                     disallowed++
                 } catch (_: PackageManager.NameNotFoundException) {
                 } catch (e: Exception) {
-                    LogRepository.w("[Tun] Skipping Iran app $pkg: ${e.message}")
+                    LogRepository.w("[Tun] Skipping an Iran-bypass app (${e.javaClass.simpleName})")
                 }
             }
             if (disallowed > 0) LogRepository.i("[Tun] Iran bypass: $disallowed Iranian apps use the real interface (curated list + custom ${iranPackages.size}, ir.* auto ${autoPackages.size}; ${iranPackagesAll.size - disallowed} of them not installed)")
@@ -1110,9 +1110,9 @@ class AetherVpnService : VpnService() {
             try {
                 builder.addDisallowedApplication(packageName)
             } catch (e: Exception) {
-                LogRepository.w("[Tun] Failed to disallow self: ${e.message}")
+                LogRepository.w("[Tun] Failed to disallow self: ${e.javaClass.simpleName}")
             }
-            runCatching { disallowIranApps() }.onFailure { LogRepository.w("[Tun] Iran bypass: app exclusion skipped: ${it.message}") }
+            runCatching { disallowIranApps() }.onFailure { LogRepository.w("[Tun] Iran bypass: app exclusion skipped: ${it.javaClass.simpleName}") }
             LogRepository.i("[Tun] Whole-device: tunneling all apps except Iranian ones, split lists ignored")
         } else {
             if (config.tunneledPackages.isNotEmpty()) {
@@ -1127,7 +1127,7 @@ class AetherVpnService : VpnService() {
                         } catch (_: PackageManager.NameNotFoundException) {
                             LogRepository.w("[Tun] Ignoring uninstalled package: $pkg")
                         } catch (e: Exception) {
-                            LogRepository.w("[Tun] Skipping package $pkg: ${e.message}")
+                            LogRepository.w("[Tun] Skipping a package from VPN routing (${e.javaClass.simpleName})")
                         }
                     }
                 LogRepository.i("[Tun] Bypass-default: $added apps tunneled, rest bypass (allowed mode)")
@@ -1135,7 +1135,7 @@ class AetherVpnService : VpnService() {
                 try {
                     builder.addDisallowedApplication(packageName)
                 } catch (e: Exception) {
-                    LogRepository.w("[Tun] Failed to disallow self: ${e.message}")
+                    LogRepository.w("[Tun] Failed to disallow self: ${e.javaClass.simpleName}")
                 }
                 try {
                     val pm = packageManager
@@ -1155,12 +1155,12 @@ class AetherVpnService : VpnService() {
                             disallowed++
                         } catch (_: PackageManager.NameNotFoundException) {
                         } catch (e: Exception) {
-                            LogRepository.w("[Tun] Skipping disallow $pkg: ${e.message}")
+                            LogRepository.w("[Tun] Skipping an app exclusion (${e.javaClass.simpleName})")
                         }
                     }
                     LogRepository.i("[Tun] Bypass-default: 0 tunneled, $disallowed apps bypassed (all bypass)")
                 } catch (e: Exception) {
-                    LogRepository.w("[Tun] Failed to enumerate apps for all-bypass: ${e.message}")
+                    LogRepository.w("[Tun] Failed to enumerate apps for all-bypass: ${e.javaClass.simpleName}")
                 }
             }
         }
@@ -1238,12 +1238,12 @@ class AetherVpnService : VpnService() {
                 break
             } catch (e: Throwable) {
                 lastError = e
-                LogRepository.w("[Tun] [attempt=$attemptId] TUN stack ${stack.label} rejected by system: ${e.javaClass.simpleName}: ${e.localizedMessage}")
+                LogRepository.w("[Tun] [attempt=$attemptId] TUN stack ${stack.label} rejected by system (${e.javaClass.simpleName})")
             }
         }
 
         val descriptor = established ?: run {
-            val cause = lastError?.localizedMessage ?: "all permitted TUN address candidates were unavailable"
+            val cause = lastError?.javaClass?.simpleName ?: "all permitted TUN address candidates were unavailable"
             val protection = if (config.ipv6Leak) "IPv6 leak protection requires dual-stack; " else ""
             LogRepository.e("[Tun] [attempt=$attemptId] Failed: $protection$cause (no TUN established, mtu=$effectiveMtu engine=$engine)")
             return@runCatching false
@@ -1265,7 +1265,7 @@ class AetherVpnService : VpnService() {
 
         true
     }.getOrElse {
-        LogRepository.e("[Tun] [attempt=$attemptId] Failed: ${it.javaClass.simpleName}: ${it.localizedMessage}")
+        LogRepository.e("[Tun] [attempt=$attemptId] Failed (${it.javaClass.simpleName})")
         false
     }
 
@@ -1291,7 +1291,7 @@ class AetherVpnService : VpnService() {
                     return@withLock
                 }
                 runCatching { getController().stop() }.onFailure {
-                    LogRepository.e("[VpnService] controller stop during rollback failed: ${it.localizedMessage}")
+                    LogRepository.e("[VpnService] controller stop during rollback failed: ${it.javaClass.simpleName}")
                 }
                 activeAttemptId.compareAndSet(attemptId, 0L)
             }
@@ -1320,7 +1320,7 @@ class AetherVpnService : VpnService() {
                 val stopped = stateMutex.withLock {
                     if (commandCounter.get() != commandId) return@withLock false
                     runCatching { getController().stop() }.onFailure {
-                        LogRepository.e("[VpnService] Controller stop failed: ${it.localizedMessage}")
+                        LogRepository.e("[VpnService] Controller stop failed: ${it.javaClass.simpleName}")
                     }
                     true
                 }
@@ -1363,7 +1363,7 @@ class AetherVpnService : VpnService() {
                 val stopped = stateMutex.withLock {
                     if (commandCounter.get() != commandId) return@withLock false
                     runCatching { getController().stop() }.onFailure {
-                        LogRepository.e("[VpnService] Controller stop failed during restart: ${it.localizedMessage}")
+                        LogRepository.e("[VpnService] Controller stop failed during restart: ${it.javaClass.simpleName}")
                     }
                     true
                 }
@@ -1473,12 +1473,12 @@ class AetherVpnService : VpnService() {
                 when (activeTunnelEngine) {
                     TunnelEngine.HEV_TUN2SOCKS -> {
                         if (lastHevUpstream != target && hevEngine != null && vpnInterface != null) {
-                            LogRepository.i("[VpnService] HEV restart to $target for chain (was $lastHevUpstream)")
+                            LogRepository.i("[VpnService] restarting HEV for the selected chain")
                             stopStatsJob()
                             // Share the same stop-and-drain path as explicit switches. The former fixed 400ms delay
                             // could start another native loop while the old one still owned the process-wide JNI API.
                             val switched = engineSwitchMutex.withLock { switchHevInternal(targetHost, targetPort) }
-                            if (!switched) LogRepository.w("[VpnService] HEV chain change to $target remains pending; the previous loop was not replaced")
+                            if (!switched) LogRepository.w("[VpnService] HEV chain change remains pending; the previous loop was not replaced")
                             if (statsJob == null && hevEngine?.state?.value == HevTun2SocksEngine.State.RUNNING) {
                                 startStatsJob()
                             }
@@ -1490,7 +1490,7 @@ class AetherVpnService : VpnService() {
                     }
                     TunnelEngine.SOCKS_TUN_BRIDGE -> {
                         if (lastBridgeUpstream != target && socksBridge != null) {
-                            LogRepository.i("[VpnService] SocksTunBridge switch to $target mtu=${cfg.mtu} for chain (was $lastBridgeUpstream)")
+                            LogRepository.i("[VpnService] switching SocksTunBridge for the selected chain mtu=${cfg.mtu}")
                             socksBridge?.updateUpstream(targetHost, targetPort)
                             lastBridgeUpstream = target
                             if (statsJob == null) startStatsJob()
@@ -1522,26 +1522,26 @@ class AetherVpnService : VpnService() {
             val normalizedHost = host.removeSurrounding("[", "]").lowercase()
             val isLocalHost = normalizedHost in setOf("127.0.0.1", "localhost", "::1", "0.0.0.0")
             if (!ConnectionStartPolicy.isSafeRequiredMuxTarget(muxPort, port, isLocalHost)) {
-                LogRepository.e("[VpnService] refusing engine switch to $target while the selected chain requires mux $normalizedHost:$muxPort")
+                LogRepository.e("[VpnService] refusing engine switch while the selected chain requires the fail-closed mux")
                 return false
             }
             if (lastHevUpstream == target || lastBridgeUpstream == target) {
-                LogRepository.i("[VpnService] chain change to $target already uses the active fail-closed mux; the engine keeps its upstream")
+                LogRepository.i("[VpnService] chain change already uses the active fail-closed mux; the engine keeps its upstream")
                 return true
             }
-            LogRepository.i("[VpnService] retargeting the tunnel engine to the active fail-closed mux at $target")
+            LogRepository.i("[VpnService] retargeting the tunnel engine to the active fail-closed mux")
         }
         if (activeTunnelEngine == TunnelEngine.SOCKS_TUN_BRIDGE) {
             if (lastBridgeUpstream == target) return true
             val bridge = socksBridge ?: return false
             if (vpnInterface == null) return false
-            LogRepository.i("[VpnService] Switching SocksTunBridge to $target")
+            LogRepository.i("[VpnService] Switching SocksTunBridge")
             bridge.updateUpstream(host, port)
             lastBridgeUpstream = target
             DnsMap.clear()
             routingEngine?.clearCache()
             if (ActiveProxyProvider.torProxyUrl != null && target == ActiveProxyProvider.torProxyUrl?.substringAfter("socks5://")) {
-                LogRepository.i("[VpnService] VPN tunnel active via $target")
+                LogRepository.i("[VpnService] VPN tunnel active after engine switch")
             }
             return true
         }
@@ -1550,7 +1550,7 @@ class AetherVpnService : VpnService() {
         val serviceAttempt = activeAttemptId.get()
         val serviceCommand = commandCounter.get()
         if (serviceAttempt == 0L || vpnInterface == null) return false
-        LogRepository.i("[VpnService] Switching HEV to $target")
+        LogRepository.i("[VpnService] Switching HEV upstream")
         stopStatsJob()
         val descriptor = stateMutex.withLock {
             if (hevEngine !== oldEngine || vpnInterface == null || activeAttemptId.get() != serviceAttempt || commandCounter.get() != serviceCommand) {
@@ -1565,7 +1565,7 @@ class AetherVpnService : VpnService() {
             return false
         }
         if (vpnInterface !== descriptor || activeAttemptId.get() != serviceAttempt || commandCounter.get() != serviceCommand) {
-            LogRepository.i("[VpnService] Engine switch to $target was superseded while the previous engine stopped")
+            LogRepository.i("[VpnService] engine switch was superseded while the previous engine stopped")
             return false
         }
         val cfg = AetherConfigRepository.getInstance(getSettings(PlatformContext(this@AetherVpnService))).config.value
@@ -1602,16 +1602,16 @@ class AetherVpnService : VpnService() {
                 }
             }
             if (committed) {
-                LogRepository.i("[VpnService] HEV switched to $target mtu=${cfg.mtu}")
+                LogRepository.i("[VpnService] HEV switched mtu=${cfg.mtu}")
                 DnsMap.clear()
                 routingEngine?.clearCache()
                 if (statsJob == null) startStatsJob()
                 if (ActiveProxyProvider.torProxyUrl != null && target == ActiveProxyProvider.torProxyUrl?.substringAfter("socks5://")) {
                     val torVerify = runCatching { probeCoreSocks5(host, port, domainTarget = null, ipLiteralTarget = "1.1.1.1") }.getOrDefault(-1)
                     if (torVerify == 0) {
-                        LogRepository.i("[VpnService] VPN tunnel active via $target")
+                        LogRepository.i("[VpnService] VPN tunnel active after engine switch")
                     } else {
-                        LogRepository.e("[VpnService] Tor switch verify failed on $target reply=$torVerify")
+                        LogRepository.e("[VpnService] Tor switch verification failed (reply=$torVerify)")
                     }
                 }
                 return true
@@ -1634,10 +1634,10 @@ class AetherVpnService : VpnService() {
             }
         }
         if (!mayRollback) {
-            LogRepository.i("[VpnService] HEV switch to $target was superseded; not restoring onto a stale TUN")
+            LogRepository.i("[VpnService] HEV switch was superseded; not restoring onto a stale TUN")
             return false
         }
-        LogRepository.e("[VpnService] HEV switch to $target failed; restoring the previous upstream before returning")
+        LogRepository.e("[VpnService] HEV switch failed; restoring the previous upstream before returning")
         val oldSeparator = previousEndpoint?.lastIndexOf(':') ?: -1
         val previousHost = if (oldSeparator > 0) {
             previousEndpoint!!.substring(0, oldSeparator)
@@ -1679,7 +1679,7 @@ class AetherVpnService : VpnService() {
             }
         }
         if (restored) {
-            LogRepository.w("[VpnService] Previous HEV upstream restored to $previousHost:$rollbackPort")
+            LogRepository.w("[VpnService] Previous HEV upstream restored")
             DnsMap.clear()
             routingEngine?.clearCache()
             if (statsJob == null) startStatsJob()
@@ -1820,7 +1820,7 @@ class AetherVpnService : VpnService() {
         val isLoopback = socksHost == "127.0.0.1" || socksHost == "::1" || socksHost == "localhost"
         if (!isLoopback) {
             if (!protect(socket)) {
-                LogRepository.w("[VpnService] probe protect failed for $socksHost:$socksPort")
+                LogRepository.w("[VpnService] probe socket protection failed")
             }
         }
         try {
@@ -1912,7 +1912,7 @@ class AetherVpnService : VpnService() {
             LogRepository.i("[VpnService] foreground state re-asserted for the running attempt")
             return true
         } catch (e: Exception) {
-            LogRepository.w("[VpnService] foreground re-assert refused: ${e.message}")
+            LogRepository.w("[VpnService] foreground re-assert refused: ${e.javaClass.simpleName}")
             return false
         }
     }
@@ -1936,7 +1936,7 @@ class AetherVpnService : VpnService() {
             return true
         } catch (e: Exception) {
             inForeground = false
-            LogRepository.w("[VpnService] startForeground failed: ${e.message}")
+            LogRepository.w("[VpnService] startForeground failed: ${e.javaClass.simpleName}")
             try { stopSelf() } catch (_: Exception) {}
             return false
         }
@@ -2038,7 +2038,7 @@ class AetherVpnService : VpnService() {
             manager.notify(ALERT_NOTIFICATION_ID, notification)
             LogRepository.i("[VpnService] Disconnection alert notification sent")
         } catch (e: Exception) {
-            LogRepository.e("[VpnService] Failed to send disconnection alert: ${e.message}")
+            LogRepository.e("[VpnService] Failed to send disconnection alert: ${e.javaClass.simpleName}")
         }
     }
 

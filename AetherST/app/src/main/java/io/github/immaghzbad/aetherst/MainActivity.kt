@@ -28,7 +28,7 @@ class MainActivity : ComponentActivity() {
                 }
                 saveCallback?.invoke(true)
             } catch (e: Exception) {
-                io.github.immaghzbad.aetherst.shared.data.LogRepository.w("saveLauncher failed: ${e.message}")
+                io.github.immaghzbad.aetherst.shared.data.LogRepository.w("saveLauncher failed (${e.javaClass.simpleName})")
                 saveCallback?.invoke(false)
             }
         } else {
@@ -44,7 +44,7 @@ class MainActivity : ComponentActivity() {
                 val content = contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
                 pickCallback?.invoke(content)
             } catch (e: Exception) {
-                io.github.immaghzbad.aetherst.shared.data.LogRepository.w("pickLauncher failed: ${e.message}")
+                io.github.immaghzbad.aetherst.shared.data.LogRepository.w("pickLauncher failed (${e.javaClass.simpleName})")
                 pickCallback?.invoke(null)
             }
         } else {

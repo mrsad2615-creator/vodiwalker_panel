@@ -110,7 +110,7 @@ actual object ConnectionController {
                     val started = try { CloakController.start(context, config) } catch (_: Throwable) { false }
                     if (started && CloakController.isRunning()) {
                         effectiveConfig = config.copy(peer = CloakController.getEffectivePeer(config))
-                        LogRepository.i("[Controller] Cloak active, routing MASQUE via ${effectiveConfig.peer}", "Cloak")
+                        LogRepository.i("[Controller] Cloak active; MASQUE is routed through the configured peer", "Cloak")
                     } else if (started) {
                         LogRepository.w("[Controller] Cloak start reported success but not running, fallback to direct peer", "Cloak")
                     }
@@ -153,7 +153,7 @@ actual object ConnectionController {
                     dnsServer = tmpDns
                     try { getSystemUtils(context).setSystemDns("127.0.0.1") } catch (_: Throwable) {}
                 } else {
-                    LogRepository.w("[Controller] DNS relay failed to bind 53 (needs admin), using system DNS $dnsUpstream without relay")
+                    LogRepository.w("[Controller] DNS relay failed to bind; using system DNS without relay")
                     try { getSystemUtils(context).setSystemDns(dnsUpstream) } catch (_: Throwable) {}
                 }
             }

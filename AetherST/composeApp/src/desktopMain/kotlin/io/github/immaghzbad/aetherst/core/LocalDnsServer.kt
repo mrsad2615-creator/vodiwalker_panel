@@ -46,14 +46,14 @@ class LocalDnsServer(
             udpSocket!!.reuseAddress = true
             udpSocket!!.bind(InetSocketAddress(listenHost, listenPort))
         } catch (e: Exception) {
-            LogRepository.w("[DnsRelay] UDP bind failed on $listenPort: ${e.message}")
+            LogRepository.w("[DnsRelay] UDP listener failed to bind")
             runningFlag.set(false)
             return
         }
         try {
             tcpServer = ServerSocket(listenPort, 50, InetAddress.getByName(listenHost))
         } catch (e: Exception) {
-            LogRepository.w("[DnsRelay] TCP bind failed on $listenPort: ${e.message}")
+            LogRepository.w("[DnsRelay] TCP listener failed to bind")
         }
         udpThread = Thread {
             val buf = ByteArray(4096)
@@ -89,7 +89,7 @@ class LocalDnsServer(
                 }
             }
         }.apply { isDaemon = true; start() }
-        LogRepository.i("[DnsRelay] started on $listenHost:$listenPort upstream=$upstreamList")
+        LogRepository.i("[DnsRelay] started")
     }
 
     private fun handleTcpClient(client: Socket) {

@@ -184,7 +184,7 @@ class LocalHttpProxyServer(
             }
 
             if (targetReplyHeader[1] != 0x00.toByte()) {
-                LogRepository.w("[HttpProxy] SOCKS connect to $targetDomain:$remotePort failed: ${targetReplyHeader[1].toInt()}")
+                LogRepository.w("[HttpProxy] SOCKS connect failed")
                 clientOut.write("HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
                 clientOut.flush()
                 return
@@ -213,7 +213,7 @@ class LocalHttpProxyServer(
         } catch (e: Exception) {
             val msg = e.localizedMessage ?: ""
             if (!msg.contains("timed out", true) && !msg.contains("Socket closed", true) && e !is java.net.SocketTimeoutException) {
-                LogRepository.e("[HttpProxy] Relay error: $msg")
+                LogRepository.e("[HttpProxy] Relay failed")
             }
         } finally {
             runCatching { targetSocket?.close() }

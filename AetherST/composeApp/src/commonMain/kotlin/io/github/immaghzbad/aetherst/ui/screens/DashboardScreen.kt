@@ -2649,7 +2649,29 @@ private fun PsiphonOptionsSheet(
                      title = strings.EXIT_COUNTRY,
                      value = CountryNames.label(selectedRegion),
                      options = regionOptions,
-                    onOptionSelected = { idx -> onUpdateConfig(config.copy(psiphonEgressRegion = regionCodes[idx])) })
+                    onOptionSelected = { idx -> onUpdateConfig(config.copy(psiphonEgressRegion = regionCodes[idx])) },
+                    valueContent = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            CountryFlag(countryCode = selectedRegion, size = 18.dp)
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = CountryNames.label(selectedRegion),
+                                color = IosSecondaryLabel,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                fontSize = 13.sp,
+                                modifier = Modifier.widthIn(max = 132.dp),
+                            )
+                        }
+                    },
+                    optionContent = { index ->
+                        val code = regionCodes[index]
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            CountryFlag(countryCode = code, size = 20.dp)
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text(regionOptions[index], color = Color.White, fontSize = 14.sp)
+                        }
+                    })
                 Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
                     Text(strings.PSIPHON_SHEET_EXIT_AUTO, color = IosSecondaryLabel, fontSize = (12 * scaleFactor).sp, lineHeight = (16 * scaleFactor).sp)
                 }

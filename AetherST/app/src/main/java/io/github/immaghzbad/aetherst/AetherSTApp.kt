@@ -14,8 +14,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import java.io.File
-import java.io.PrintWriter
-import java.io.StringWriter
 
 @Keep
 class AetherSTApp : Application() {
@@ -87,22 +85,22 @@ class AetherSTApp : Application() {
         val defaultHandler = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
             try {
-                val sw = StringWriter()
-                val pw = PrintWriter(sw)
-                throwable.printStackTrace(pw)
-                val stackTrace = sw.toString()
-                val crashLog = "Thread: ${thread.name}\n\nException: ${throwable.localizedMessage}\n\nStack Trace:\n$stackTrace"
+                val frames = throwable.stackTrace.take(24).joinToString("\n") {
+                    "${it.className}.${it.methodName}#${it.lineNumber}"
+                }
+                val crashLog = "Thread: ${thread.name}\n\nException: ${throwable.javaClass.name}\n\nStack Trace:\n$frames"
                 val file = File(cacheDir, "last_crash.log")
-                file.writeText(crashLog)
+                file.writeText(LogRepository.sanitizeForLog(crashLog))
                 // The in-app log gets it too (written synchronously: the process is about to end), so the next
                 // launch shows the crash in the exported log even when the crash screen is dismissed.
                 runCatching {
-                    LogRepository.e("[Crash] uncaught ${throwable::class.java.name} on ${thread.name}: ${throwable.localizedMessage}")
+                    LogRepository.e("[Crash] uncaught ${throwable::class.java.name} on ${thread.name}; details saved in redacted crash report")
                     LogRepository.e("[Crash] " + throwable.stackTrace?.take(12)?.joinToString(" | ") { "${it.className}.${it.methodName}(${it.fileName}:${it.lineNumber})" })
                     LogRepository.flushSync()
                 }
             } catch (e: Exception) {
-                e.printStackTrace()
+                // Never print the failure's stack or message: they can echo configuration. The class is enough.
+                System.err.println("[Crash] crash report could not be written: ${e.javaClass.name}")
             } finally {
                 defaultHandler?.uncaughtException(thread, throwable)
             }

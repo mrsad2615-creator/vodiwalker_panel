@@ -24,8 +24,10 @@ object IranBypass {
     const val SYSTEM_RULES_ASSET = "iran-direct-system.astb"
     const val SYSTEM_APPS_ASSET = "iran-apps.txt"
 
-    /** Cached parsed system list: name rules (as written) and networks (raw CIDR strings). */
-    private class SystemList(val nameRules: List<String>, val networks: List<String>)
+    /** Cached parsed system list: name rules, CIDRs, and the explicit local/private-address bypass rule. */
+    private class SystemList(val nameRules: List<String>, val networks: List<String>, val hasPrivateRule: Boolean)
+
+    data class Stats(val domains: Int, val networks: Int, val apps: Int)
 
     @Volatile
     private var cachedSystem: SystemList? = null
@@ -52,6 +54,7 @@ object IranBypass {
             // Networks first: they are the cheapest check in the core's linear scan, and they are the only
             // layer that catches a hard-coded Iranian IP on devices without kernel-level route exclusion.
             list.networks.forEach { out.add("ip:$it") }
+            if (list.hasPrivateRule && "private" !in out) out.add("private")
             list.nameRules.forEach { out.add(it) }
             config.iranCustomDomains
                 .map { it.trim().lowercase() }
@@ -83,6 +86,28 @@ object IranBypass {
         return result
     }
 
+    /** Counts visible rules without allocating the full serialized list of roughly sixty thousand domains. */
+    fun stats(config: AetherConfig, readAsset: (String) -> String?): Stats {
+        val explicitDirect = config.routingRules.asSequence()
+            .filter { it.mode == RoutingMode.DIRECT }
+            .map { formatEntry(it.pattern) }
+            .toList()
+        var domains = explicitDirect.count(::isDomainEntry)
+        var networkCount = explicitDirect.count { it.startsWith("ip:") }
+        if (isEnabled(config)) {
+            val list = systemList(readAsset)
+            domains += list.nameRules.size
+            domains += config.iranCustomDomains.count { it.isNotBlank() && isDomainEntry(it) }
+            networkCount += list.networks.size + if (list.hasPrivateRule) 1 else 0
+        }
+        return Stats(domains, networkCount, packages(config, readAsset).size)
+    }
+
+    private fun isDomainEntry(pattern: String): Boolean {
+        val entry = formatEntry(pattern)
+        return !entry.startsWith("ip:") && !entry.startsWith("port:") && entry != "private"
+    }
+
     /** The Iranian reverse-domain prefix: nearly every Iranian app's package starts with it (ir.snapp, ir.tapsi, ir.digikala, ir.farsitel.bazaar). */
     const val IR_PACKAGE_PREFIX = "ir."
 
@@ -94,17 +119,18 @@ object IranBypass {
         cachedSystem?.let { return it }
         val names = ArrayList<String>(60_000)
         val nets = ArrayList<String>(3_000)
+        var hasPrivateRule = false
         readAsset(SYSTEM_RULES_ASSET)?.lineSequence()?.forEach { raw ->
             val line = raw.trim()
             if (line.isEmpty() || line.startsWith('#') || line.startsWith('[')) return@forEach
             val lower = line.lowercase()
             when {
                 lower.startsWith("ip:") -> nets.add(line.substring(3).trim())
-                lower == "private" -> Unit // handled by the core's own keyword; not a network
+                lower == "private" -> hasPrivateRule = true
                 else -> names.add(lower)
             }
         }
-        val list = SystemList(names, nets)
+        val list = SystemList(names, nets, hasPrivateRule)
         cachedSystem = list
         return list
     }

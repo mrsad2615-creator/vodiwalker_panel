@@ -4,6 +4,7 @@ import android.content.Context
 import io.github.immaghzbad.aetherst.shared.core.IranBypass
 import io.github.immaghzbad.aetherst.shared.core.ZeroTrustLogRedactor
 import io.github.immaghzbad.aetherst.shared.core.ZeroTrustProcessArguments
+import io.github.immaghzbad.aetherst.shared.core.formatCoreRoutingPattern
 import io.github.immaghzbad.aetherst.shared.data.LogRepository
 import io.github.immaghzbad.aetherst.shared.model.*
 import kotlinx.coroutines.CancellationException
@@ -923,7 +924,7 @@ class AetherProcessRunner(private val context: Context, private var probeMode: B
 
             if (block.isNotEmpty()) {
                 content.append("[block]\n")
-                block.forEach { content.append(formatRoutingPattern(it.pattern)).append("\n") }
+                block.forEach { content.append(formatCoreRoutingPattern(it.pattern)).append("\n") }
                 content.append("\n")
             }
             if (direct.isNotEmpty()) {
@@ -944,20 +945,6 @@ class AetherProcessRunner(private val context: Context, private var probeMode: B
             LogRepository.e("Failed to write routing file: ${e.localizedMessage}")
             null
         }
-    }
-
-    private fun formatRoutingPattern(pattern: String): String {
-        val trimmed = pattern.trim()
-        if (trimmed.startsWith("domain:") || trimmed.startsWith("ip:") ||
-            trimmed.startsWith("keyword:") || trimmed.startsWith("regexp:") ||
-            trimmed == "private") {
-            return trimmed
-        }
-
-        val isIp = trimmed.all { it.isDigit() || it == '.' || it == ':' || it == '/' || (it.lowercaseChar() in 'a'..'f') } &&
-                (trimmed.contains('.') || trimmed.contains(':'))
-
-        return if (isIp) "ip:$trimmed" else "domain:$trimmed"
     }
 
     /** Serialize controller-attempt invalidation with the final check immediately before ProcessBuilder.start(). */

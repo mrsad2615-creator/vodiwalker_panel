@@ -15,8 +15,10 @@ import io.github.immaghzbad.aetherst.shared.data.IpInfoRepository
 import io.github.immaghzbad.aetherst.shared.data.ActiveProxyProvider
 import io.github.immaghzbad.aetherst.shared.data.LogRepository
 import io.github.immaghzbad.aetherst.shared.core.IranBypass
+import io.github.immaghzbad.aetherst.shared.data.PingEndpointPolicy
 import io.github.immaghzbad.aetherst.shared.data.PingRepository
 import io.github.immaghzbad.aetherst.shared.data.PingState
+import io.github.immaghzbad.aetherst.shared.data.RoutingRuleAssetParser
 import io.github.immaghzbad.aetherst.shared.i18n.getEffectiveStrings
 import io.github.immaghzbad.aetherst.shared.model.AetherConfig
 import io.github.immaghzbad.aetherst.shared.model.AetherProtocol
@@ -437,10 +439,8 @@ class AetherViewModel(platformContext: PlatformContext) : ViewModel() {
     fun iranBypassStats(): Triple<Int, Int, Int> {
         val cfg = config.value.copy(iranBypass = true, iranBypassApps = true)
         val read: (String) -> String? = { systemUtils.readInternalAsset(it) }
-        val domains = IranBypass.directRuleLines(cfg, read).count { !it.startsWith("ip:") }
-        val networks = IranBypass.networks(cfg, read).size
-        val apps = IranBypass.packages(cfg, read).size
-        return Triple(domains, networks, apps)
+        val stats = IranBypass.stats(cfg, read)
+        return Triple(stats.domains, stats.networks, stats.apps)
     }
 
     fun updateRoutingRuleMode(pattern: String, mode: RoutingMode) {
@@ -700,97 +700,78 @@ class AetherViewModel(platformContext: PlatformContext) : ViewModel() {
 
     fun refreshIpInfo() {
         viewModelScope.launch {
-            val state = connectionStatus.value
-            if (state == ConnectionStatus.RUNNING) {
-                fetchPublicIp()
-            } else {
-                IpInfoRepository.fetchIpInfo(useProxy = false, provider = config.value.ipInfoProvider)
+            when (connectionStatus.value) {
+                ConnectionStatus.RUNNING, ConnectionStatus.TUN_ACTIVE, ConnectionStatus.SOCKS_READY -> fetchPublicIp()
+                ConnectionStatus.STOPPED, ConnectionStatus.FAILED, ConnectionStatus.ERROR ->
+                    IpInfoRepository.fetchIpInfo(useProxy = false, provider = config.value.ipInfoProvider)
+                else -> IpInfoRepository.reset()
             }
         }
     }
 
-    private fun currentCoreSocksEndpoint(cfg: AetherConfig): Pair<String, Int> {
-        val host = Bridge.sessionSocksHost.value?.takeIf { it.isNotBlank() } ?: cfg.socksHost
-        val port = Bridge.sessionSocksPort.value?.takeIf { it in 1..65_535 }
-            ?: (cfg.socksPort.toIntOrNull() ?: 1819)
-        return host to port
-    }
+    /** Ping the confirmed selected proxy, or the live core/mux listener when no proxy chain is selected. */
+    private fun currentPingEndpoint(cfg: AetherConfig): PingEndpointPolicy.Endpoint? = PingEndpointPolicy.select(
+        torActive = cfg.isTorActive(),
+        torProxyUrl = ActiveProxyProvider.torProxyUrl,
+        psiphonActive = cfg.isPsiphonActive(),
+        psiphonProxyUrl = ActiveProxyProvider.psiphonProxyUrl,
+        sessionSocksHost = Bridge.sessionSocksHost.value,
+        sessionSocksPort = Bridge.sessionSocksPort.value,
+        configuredSocksHost = cfg.socksHost,
+        configuredSocksPort = cfg.socksPort.toIntOrNull() ?: 1819,
+    )
 
     private suspend fun fetchPublicIp() {
         val cfg = config.value
-        if (cfg.isTorActive() && ActiveProxyProvider.torProxyUrl.isNullOrEmpty()) {
-            LogRepository.i("Tor chain pending, deferring IP lookup until Tor proxy is ready", "IpWhois")
-            return
-        }
         if (Bridge.mimGuardActive) {
+            IpInfoRepository.reset()
             LogRepository.i("MIM guard active, deferring IP lookup until final RUNNING", "IpWhois")
             return
         }
-        val psiphon = ActiveProxyProvider.psiphonProxyUrl
-        if (!psiphon.isNullOrEmpty()) {
-            val body = psiphon.removePrefix("socks5://").removePrefix("socks://")
-            val parts = body.split(":", limit = 2)
-            val host = parts.first()
-            // Psiphon's SOCKS refuses everything while it is still connecting (1.17.1: three rounds of "SOCKS server
-            // general failure" on every connect). The exit lookup waits for its tunnel, briefly; then it asks once.
-            var waited = 0
-            while (!Bridge.psiphonConnected.value && waited < 20_000) {
-                delay(2_000)
-                waited += 2_000
-            }
-            if (!Bridge.psiphonConnected.value) {
-                val (coreHost, corePort) = currentCoreSocksEndpoint(cfg)
-                LogRepository.i("Psiphon has no tunnel yet -> the exit lookup goes through the active core port $corePort", "IpWhois")
-                IpInfoRepository.fetchIpInfo(coreHost, corePort, useProxy = true, provider = cfg.ipInfoProvider)
-                return
-            }
-            val port = parts.getOrNull(1)?.toIntOrNull()?.takeIf { it in 1..65_535 }
-                ?: Bridge.psiphonProxyPort.value?.takeIf { it in 1..65_535 }
-                ?: run {
-                    LogRepository.i("Psiphon has no SDK-confirmed SOCKS port -> the exit lookup is skipped", "IpWhois")
-                    return
-                }
-            IpInfoRepository.fetchIpInfo(host, port, useProxy = true, provider = cfg.ipInfoProvider)
+        if (cfg.isPsiphonActive() && !Bridge.psiphonConnected.value) {
+            // A selected chain can be fail-closed while Psiphon is still starting. Looking up through the core here
+            // would display the underlay address as though it were the selected exit.
+            IpInfoRepository.reset()
+            LogRepository.i("Selected Psiphon route is not connected; deferring exit lookup instead of querying the core directly", "IpWhois")
             return
         }
-        val tor = ActiveProxyProvider.torProxyUrl
-        if (!tor.isNullOrEmpty()) {
-            val body = tor.removePrefix("socks5://").removePrefix("socks://")
-            val parts = body.split(":", limit = 2)
-            val host = parts.first()
-            val port = parts.getOrNull(1)?.toIntOrNull() ?: 3081
-            IpInfoRepository.fetchIpInfo(host, port, useProxy = true, provider = cfg.ipInfoProvider)
-        } else {
-            val (coreHost, corePort) = currentCoreSocksEndpoint(cfg)
-            IpInfoRepository.fetchIpInfo(coreHost, corePort, useProxy = true, provider = cfg.ipInfoProvider)
+        val endpoint = currentPingEndpoint(cfg)
+        if (endpoint == null) {
+            IpInfoRepository.reset()
+            val route = when {
+                cfg.isTorActive() -> "Tor"
+                cfg.isPsiphonActive() -> "Psiphon"
+                else -> "active core"
+            }
+            LogRepository.i("$route SOCKS endpoint is not confirmed; skipping exit lookup rather than probing a different route", "IpWhois")
+            return
         }
+        IpInfoRepository.fetchIpInfo(
+            socksHost = endpoint.host,
+            socksPort = endpoint.port,
+            useProxy = true,
+            provider = cfg.ipInfoProvider,
+        )
     }
 
     fun refreshPing() {
         viewModelScope.launch {
-            val state = connectionStatus.value
-            if (state == ConnectionStatus.RUNNING) {
-                val cfg = config.value
-                if (cfg.isTorActive() && ActiveProxyProvider.torProxyUrl.isNullOrEmpty()) {
-                    PingRepository.reset()
-                    return@launch
-                }
-                if (Bridge.mimGuardActive) {
-                    PingRepository.reset()
-                    return@launch
-                }
-                val tor = ActiveProxyProvider.torProxyUrl
-                if (!tor.isNullOrEmpty()) {
-                    val body = tor.removePrefix("socks5://").removePrefix("socks://")
-                    val parts = body.split(":", limit = 2)
-                    PingRepository.runPing(parts.first(), parts.getOrNull(1)?.toIntOrNull() ?: 3081, useProxy = true, pingUrl = cfg.pingUrl)
-                } else {
-                    val (coreHost, corePort) = currentCoreSocksEndpoint(cfg)
-                    PingRepository.runPing(coreHost, corePort, useProxy = true, pingUrl = cfg.pingUrl)
-                }
-            } else {
+            if (connectionStatus.value != ConnectionStatus.RUNNING || Bridge.mimGuardActive) {
                 PingRepository.reset()
+                return@launch
             }
+            val cfg = config.value
+            val endpoint = currentPingEndpoint(cfg)
+            if (endpoint == null) {
+                PingRepository.reset()
+                return@launch
+            }
+            PingRepository.runPing(
+                endpoint.host,
+                endpoint.port,
+                useProxy = true,
+                pingUrl = cfg.pingUrl,
+            )
         }
     }
 
@@ -831,37 +812,24 @@ class AetherViewModel(platformContext: PlatformContext) : ViewModel() {
                 when (state) {
                     ConnectionStatus.RUNNING, ConnectionStatus.TUN_ACTIVE, ConnectionStatus.SOCKS_READY -> {
                         val cfg = config.value
-                        if (cfg.isTorActive() && ActiveProxyProvider.torProxyUrl.isNullOrEmpty()) {
-                            ipRetryJob?.cancel()
-                            PingRepository.reset()
-                            return@collect
-                        }
                         if (Bridge.mimGuardActive) {
                             ipRetryJob?.cancel()
                             PingRepository.reset()
                             LogRepository.i("MIM guard active, deferring IP/ping until final RUNNING", "IpWhois")
                             return@collect
                         }
-                        val tor = ActiveProxyProvider.torProxyUrl
-                        val host: String
-                        val port: Int
-                        if (!tor.isNullOrEmpty()) {
-                            val body = tor.removePrefix("socks5://").removePrefix("socks://")
-                            val parts = body.split(":", limit = 2)
-                            host = parts.first()
-                            port = parts.getOrNull(1)?.toIntOrNull() ?: 3081
-                        } else {
-                            host = cfg.socksHost
-                            port = cfg.socksPort.toIntOrNull() ?: 1819
-                        }
+                        val endpoint = currentPingEndpoint(cfg)
+                        if (endpoint == null) PingRepository.reset()
                         val pingUrl = cfg.pingUrl
-                        // Every "connected" status re-fired the ping (RUNNING, TUN_ACTIVE and SOCKS_READY each count;
-                        // 1.17.2 in Psiphon-only mode logged eleven failed pings in six seconds). One per 10 s.
+                        // Every "connected" status can re-fire (RUNNING, TUN_ACTIVE and SOCKS_READY all count);
+                        // keep the probe on the confirmed selected route and rate-limit duplicate status events.
                         val nowMs = autoPingMark.elapsedNow().inWholeMilliseconds
-                        val due = nowMs - lastAutoPingAtMs >= 10_000L
-                        lastAutoPingAtMs = nowMs
+                        val due = endpoint != null && nowMs - lastAutoPingAtMs >= 10_000L
+                        if (due) lastAutoPingAtMs = nowMs
                         viewModelScope.launch {
-                            if (due) PingRepository.runPing(host, port, useProxy = true, pingUrl = pingUrl)
+                            if (due && endpoint != null) {
+                                PingRepository.runPing(endpoint.host, endpoint.port, useProxy = true, pingUrl = pingUrl)
+                            }
                             fetchPublicIp()
                         }
                         ipRetryJob?.cancel()
@@ -881,6 +849,7 @@ class AetherViewModel(platformContext: PlatformContext) : ViewModel() {
                     }
                     ConnectionStatus.RECONNECTING, ConnectionStatus.DATAPLANE_VALIDATED, ConnectionStatus.VALIDATING, ConnectionStatus.STARTING -> {
                         ipRetryJob?.cancel()
+                        IpInfoRepository.reset()
                     }
                     ConnectionStatus.STOPPED, ConnectionStatus.FAILED, ConnectionStatus.ERROR -> {
                         ipRetryJob?.cancel()
@@ -991,7 +960,7 @@ class AetherViewModel(platformContext: PlatformContext) : ViewModel() {
         systemUtils.importFile { content ->
             if (content != null) {
                 try {
-                    val rules = Json.decodeFromString<List<RoutingRule>>(content)
+                    val rules = RoutingRuleAssetParser.parseImport(content)
                     if (rules.isEmpty()) {
                         showToast(localizedToast { TOAST_NO_RULES_IN_FILE }, true)
                         return@importFile
@@ -1012,25 +981,7 @@ class AetherViewModel(platformContext: PlatformContext) : ViewModel() {
         }
 
         try {
-            val rules = if (assetName.endsWith(".astb")) {
-                val lines = content.lines().filter { it.isNotBlank() }
-                val parsed = mutableListOf<RoutingRule>()
-                var i = 0
-                while (i + 1 < lines.size) {
-                    val modeStr = lines[i + 1].trim().removePrefix("-").uppercase()
-                    val mode = when (modeStr) {
-                        "TUNNEL" -> RoutingMode.TUNNEL
-                        "DIRECT" -> RoutingMode.DIRECT
-                        "BLOCK" -> RoutingMode.BLOCK
-                        else -> RoutingMode.TUNNEL
-                    }
-                    parsed.add(RoutingRule(lines[i].trim(), mode))
-                    i += 2
-                }
-                parsed
-            } else {
-                Json.decodeFromString<List<RoutingRule>>(content)
-            }
+            val rules = RoutingRuleAssetParser.parseImport(content)
 
             if (rules.isEmpty()) {
                 showToast(localizedToast { TOAST_NO_RULES_IN_ASSET }, true)

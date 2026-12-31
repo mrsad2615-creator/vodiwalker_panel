@@ -219,7 +219,7 @@ object DnsBenchmarkRepository {
                 val best = ranked.take(3).map { it.ip }
                 val bestList = if (best.isNotEmpty()) best.joinToString(",") else ""
                 _state.update { it.copy(phase = DnsBenchmarkPhase.COMPLETE, currentStep = "", progressPercent = 100, results = all.sortedBy { if (it.status == ProbeStatus.SUCCESS) it.medianMs else Long.MAX_VALUE }, bestDnsList = bestList) }
-                LogRepository.i("DNS benchmark complete: tested=$total success=${ranked.size} best=$bestList")
+                LogRepository.i("DNS benchmark complete: tested=$total success=${ranked.size}")
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

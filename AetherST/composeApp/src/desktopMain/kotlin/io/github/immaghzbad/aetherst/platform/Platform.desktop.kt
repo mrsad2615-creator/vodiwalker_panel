@@ -361,7 +361,7 @@ class DesktopSystemUtils : SystemUtils {
             ProcessBuilder("reg", "add", regPath, "/v", "ProxyOverride", "/t", "REG_SZ", "/d", bypass, "/f").start().waitFor(5, java.util.concurrent.TimeUnit.SECONDS)
             val psCommand = "Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public class WinInet { [DllImport(\"wininet.dll\")] public static extern bool InternetSetOption(IntPtr hInternet, int dwOption, IntPtr lpBuffer, int dwBufferLength); }'; [WinInet]::InternetSetOption([IntPtr]::Zero, 39, [IntPtr]::Zero, 0) | Out-Null; [WinInet]::InternetSetOption([IntPtr]::Zero, 37, [IntPtr]::Zero, 0) | Out-Null"
             ProcessBuilder("powershell", "-WindowStyle", "Hidden", "-Command", psCommand).start().waitFor(8, java.util.concurrent.TimeUnit.SECONDS)
-            try { io.github.immaghzbad.aetherst.shared.data.LogRepository.i("[SystemProxy] set $proxyStr bypass=$bypass") } catch (_: Throwable) {}
+            try { io.github.immaghzbad.aetherst.shared.data.LogRepository.i("[SystemProxy] configured") } catch (_: Throwable) {}
         } catch (_: Exception) {}
     }
 
@@ -390,7 +390,7 @@ class DesktopSystemUtils : SystemUtils {
             } catch (_: Throwable) {}
             val psSet = "Get-NetAdapter | Where-Object Status -eq 'Up' | ForEach-Object { try { Set-DnsClientServerAddress -InterfaceIndex \$_.InterfaceIndex -ServerAddresses @($serverArray) -ErrorAction SilentlyContinue } catch {} }; Clear-DnsClientCache -ErrorAction SilentlyContinue"
             ProcessBuilder("powershell", "-NoProfile", "-WindowStyle", "Hidden", "-Command", psSet).start().waitFor(8, java.util.concurrent.TimeUnit.SECONDS)
-            try { io.github.immaghzbad.aetherst.shared.data.LogRepository.i("[SystemDns] set to $dnsList") } catch (_: Throwable) {}
+            try { io.github.immaghzbad.aetherst.shared.data.LogRepository.i("[SystemDns] configured") } catch (_: Throwable) {}
         } catch (_: Exception) {}
     }
 

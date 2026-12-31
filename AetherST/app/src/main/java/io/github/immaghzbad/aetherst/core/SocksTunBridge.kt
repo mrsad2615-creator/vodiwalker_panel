@@ -540,7 +540,7 @@ class SocksTunBridge(
 
                 if (uid == -1) {
                     if (currentBlockedUids().isNotEmpty()) {
-                        LogRepository.d("[TunBridge] UID unresolved for ${local.address.hostAddress}:$srcPort->${remote.address.hostAddress}:$dstPort proto=TCP; holding for retransmit")
+                        LogRepository.d("[TunBridge] UID unresolved for proto=TCP; holding for retransmit")
                         return
                     }
                     LogRepository.w("Flow owner UID unresolved; permitting connection")
@@ -586,9 +586,9 @@ class SocksTunBridge(
                 val payload = packet.copyOfRange(hLen + 8, len)
                 val domain = extractDomainName(payload, payload.size)
                 val dstIpStr = InetAddress.getByAddress(packet.copyOfRange(16, 20)).hostAddress ?: ""
-                logDnsQuery(domain, dstIpStr)
+                logDnsQuery()
                 if (domain != null && routingEngine.resolve(dstIpStr, 53, domain, null, null).mode == RoutingMode.BLOCK) {
-                    LogRepository.i("[DnsGuard] [Block] domain=$domain", "DnsGuard")
+                    LogRepository.i("[DnsGuard] [Block] request denied by a routing rule", "DnsGuard")
                     blockNxCount.incrementAndGet()
                     val nxResponse = buildDnsNXResponse(payload)
                     if (nxResponse != null) {
@@ -661,7 +661,7 @@ class SocksTunBridge(
 
         if (uid == -1) {
             if (currentBlockedUids().isNotEmpty()) {
-                LogRepository.d("[TunBridge] UID unresolved for ${local.address.hostAddress}:$srcPort->${remote.address.hostAddress}:$dstPort proto=UDP; holding for next datagram")
+                LogRepository.d("[TunBridge] UID unresolved for proto=UDP; holding for next datagram")
                 return
             }
             LogRepository.w("Flow owner UID unresolved; permitting connection")
@@ -728,7 +728,7 @@ class SocksTunBridge(
 
                 if (uid == -1) {
                     if (currentBlockedUids().isNotEmpty()) {
-                        LogRepository.d("[TunBridge] UID unresolved for ${local.address.hostAddress}:$srcPort->${remote.address.hostAddress}:$dstPort proto=TCP; holding for retransmit")
+                        LogRepository.d("[TunBridge] UID unresolved for proto=TCP; holding for retransmit")
                         return
                     }
                     LogRepository.w("Flow owner UID unresolved; permitting connection")
@@ -771,9 +771,9 @@ class SocksTunBridge(
                 val payload = packet.copyOfRange(offset + 8, len)
                 val domain = extractDomainName(payload, payload.size)
                 val dstIpStr = InetAddress.getByAddress(packet.copyOfRange(24, 40)).hostAddress ?: ""
-                logDnsQuery(domain, dstIpStr)
+                logDnsQuery()
                 if (domain != null && routingEngine.resolve(dstIpStr, 53, domain, null, null).mode == RoutingMode.BLOCK) {
-                    LogRepository.i("[DnsGuard] [Block] domain=$domain", "DnsGuard")
+                    LogRepository.i("[DnsGuard] [Block] request denied by a routing rule", "DnsGuard")
                     blockNxCount.incrementAndGet()
                     val nxResponse = buildDnsNXResponse(payload)
                     if (nxResponse != null) {
@@ -844,7 +844,7 @@ class SocksTunBridge(
 
         if (uid == -1) {
             if (currentBlockedUids().isNotEmpty()) {
-                LogRepository.d("[TunBridge] UID unresolved for ${local.address.hostAddress}:$srcPort->${remote.address.hostAddress}:$dstPort proto=UDP; holding for next datagram")
+                LogRepository.d("[TunBridge] UID unresolved for proto=UDP; holding for next datagram")
                 return
             }
             LogRepository.w("Flow owner UID unresolved; permitting connection")
@@ -883,10 +883,10 @@ class SocksTunBridge(
         }
     }
 
-    private fun logDnsQuery(domain: String?, serverIp: String) {
+    private fun logDnsQuery() {
         val n = dnsQueryCounter.incrementAndGet()
         if (n <= 5 || n % 25 == 0L) {
-            LogRepository.i("[DnsGuard] DNS query #$n domain=${domain ?: "?"} server=$serverIp")
+            LogRepository.i("[DnsGuard] DNS query #$n observed")
         }
     }
 
@@ -1125,7 +1125,7 @@ class SocksTunBridge(
                 var decision = routingEngine.resolve(targetIpStr, serverPort, cachedDomain, null, null)
                 if (decision.mode == RoutingMode.BLOCK) {
                     cacheBlock(targetIpStr, serverPort, decision.resolvedDomain ?: cachedDomain)
-                    LogRepository.i("[Routing] BLOCK domain=${decision.resolvedDomain ?: "unknown"} ip=$targetIpStr protocol=TCP")
+                    LogRepository.i("[Routing] BLOCK matchedBy=${decision.matchedBy} protocol=TCP")
                     blockRstCount.incrementAndGet()
                     sendRstOnce()
                     return
@@ -1149,7 +1149,7 @@ class SocksTunBridge(
                             decision = routingEngine.resolve(targetIpStr, serverPort, null, if (serverPort == 443) sniffedDomain else null, if (serverPort == 80) sniffedDomain else null)
                             if (decision.mode == RoutingMode.BLOCK) {
                                 cacheBlock(targetIpStr, serverPort, decision.resolvedDomain ?: sniffedDomain)
-                                LogRepository.i("[Routing] BLOCK domain=${decision.resolvedDomain ?: "unknown"} ip=$targetIpStr protocol=TCP")
+                                LogRepository.i("[Routing] BLOCK matchedBy=${decision.matchedBy} protocol=TCP")
                                 blockRstCount.incrementAndGet()
                                 sendRstOnce()
                                 return
@@ -1161,10 +1161,10 @@ class SocksTunBridge(
                 val directNetwork = if (requestedDirect) underlyingNetwork() else null
                 var useDirect = requestedDirect && directNetwork != null && ((version == 4 && supportsIpv4(directNetwork)) || (version == 6 && supportsIpv6(directNetwork)))
                 if (decision.matchedRule != null) {
-                    LogRepository.i("[Routing] ${decision.mode.name} domain=${decision.resolvedDomain ?: "unknown"} ip=$targetIpStr protocol=TCP")
+                    LogRepository.i("[Routing] ${decision.mode.name} matchedBy=${decision.matchedBy} protocol=TCP")
                 }
                 if (requestedDirect && !useDirect) {
-                    LogRepository.i("[Routing] DIRECT_FALLBACK domain=${decision.resolvedDomain ?: "unknown"} ip=$targetIpStr protocol=TCP reason=no_underlying_route")
+                    LogRepository.i("[Routing] DIRECT_FALLBACK matchedBy=${decision.matchedBy} protocol=TCP reason=no_underlying_route")
                     useDirect = false
                 }
                 if (useDirect) directFlowCount.incrementAndGet() else tunnelFlowCount.incrementAndGet()
@@ -1200,11 +1200,11 @@ class SocksTunBridge(
                     ins = s.getInputStream()
                     out = BufferedOutputStream(s.getOutputStream(), 131072)
                     val directNetworkType = networkLabel(network)
-                    LogRepository.i("[Routing] DIRECT_CONNECTED domain=${decision.resolvedDomain ?: "unknown"} ip=$targetIpStr via=$directNetworkType local=${s.localAddress.hostAddress}")
-                    DirectRouteVerifier.verify(decision.resolvedDomain ?: targetIpStr, network, directNetworkType)
+                    LogRepository.i("[Routing] DIRECT_CONNECTED matchedBy=${decision.matchedBy} via=$directNetworkType protocol=TCP")
+                    DirectRouteVerifier.verify(network, directNetworkType)
                 } else {
                     if (!vpnService.protect(s)) {
-                        LogRepository.w("[TunBridge] protect failed for $targetIpStr:$serverPort")
+                        LogRepository.w("[TunBridge] protect failed for upstream TCP socket")
                         sendRstOnce()
                         return
                     }
@@ -1212,7 +1212,7 @@ class SocksTunBridge(
                         s.connect(InetSocketAddress(socksHost, socksPort), connectTimeoutMs())
                     } catch (e: Exception) {
                         val gate = SocksGate.readiness.value
-                        LogRepository.w("[TunBridge] upstream connect failed target=$targetIpStr:$serverPort gate=$gate err=${e.message}")
+                        LogRepository.w("[TunBridge] upstream TCP connect failed gate=$gate reason=${e.javaClass.simpleName}")
                         sendRstOnce()
                         return
                     }
@@ -1220,14 +1220,14 @@ class SocksTunBridge(
                     ins = s.getInputStream()
                     out = BufferedOutputStream(s.getOutputStream(), 131072)
                     if (!socksHandshake(ins, out)) {
-                        LogRepository.w("[TunBridge] SOCKS5 handshake failed for target=$targetIpStr:$serverPort mtu=$mtu gate=${SocksGate.readiness.value}")
+                        LogRepository.w("[TunBridge] SOCKS5 TCP handshake failed mtu=$mtu gate=${SocksGate.readiness.value}")
                         sendRstOnce()
                         return
                     }
                     out.write(socksRequest(1, sniffedDomain ?: cachedDomain, serverIp, serverPort))
                     out.flush()
                     if (readSocksReply(ins) == null) {
-                        LogRepository.w("[TunBridge] SOCKS5 CONNECT reply failed for target=$targetIpStr:$serverPort mtu=$mtu gate=${SocksGate.readiness.value}")
+                        LogRepository.w("[TunBridge] SOCKS5 CONNECT reply failed mtu=$mtu gate=${SocksGate.readiness.value}")
                         sendRstOnce()
                         return
                     }
@@ -1425,15 +1425,15 @@ class SocksTunBridge(
                 )
 
                 if (serverPort == 443 && targetDomain == null && routingEngine.hasDomainRules()) {
-                    LogRepository.d("[Routing] QUIC cold DnsMap miss ip=$targetIpStr protocol=UDP; fallback TUNNEL")
+                    LogRepository.d("[Routing] QUIC cold DnsMap miss; fallback TUNNEL")
                 }
 
                 if (decision.matchedRule != null) {
-                    LogRepository.i("[Routing] ${decision.mode.name} domain=${decision.resolvedDomain ?: "unknown"} ip=$targetIpStr protocol=UDP")
+                    LogRepository.i("[Routing] ${decision.mode.name} matchedBy=${decision.matchedBy} protocol=UDP")
                 }
 
                 if (requestedDirect && !isDirect) {
-                    LogRepository.i("[Routing] DIRECT_FALLBACK domain=${decision.resolvedDomain ?: "unknown"} ip=$targetIpStr protocol=UDP reason=no_underlying_route")
+                    LogRepository.i("[Routing] DIRECT_FALLBACK matchedBy=${decision.matchedBy} protocol=UDP reason=no_underlying_route")
                     isDirect = false
                 }
 
@@ -1471,13 +1471,13 @@ class SocksTunBridge(
                             return
                         }
                         if (!vpnService.protect(ctrl)) {
-                            LogRepository.w("[TunBridge] UDP protect ctrl failed for $targetIpStr:$serverPort")
+                            LogRepository.w("[TunBridge] UDP protect failed for upstream control socket")
                         }
                         ctrl.tcpNoDelay = true
                         try {
                             ctrl.connect(InetSocketAddress(socksHost, socksPort), connectTimeoutMs())
                         } catch (e: Exception) {
-                            LogRepository.w("[TunBridge] UDP upstream connect failed target=$targetIpStr:$serverPort gate=${SocksGate.readiness.value} err=${e.message}")
+                            LogRepository.w("[TunBridge] UDP upstream connect failed gate=${SocksGate.readiness.value} reason=${e.javaClass.simpleName}")
                             close()
                             return
                         }
@@ -1485,7 +1485,7 @@ class SocksTunBridge(
                     val ins = ctrl.getInputStream()
                     val out = ctrl.getOutputStream()
                     if (!socksHandshake(ins, out)) {
-                        LogRepository.w("[TunBridge] UDP: SOCKS5 handshake failed for target=$targetIpStr:$serverPort mtu=$mtu gate=${SocksGate.readiness.value}")
+                        LogRepository.w("[TunBridge] UDP: SOCKS5 handshake failed mtu=$mtu gate=${SocksGate.readiness.value}")
                         close()
                         return
                     }
@@ -1493,7 +1493,7 @@ class SocksTunBridge(
                     out.write(socksRequest(3, null, associateAddress, 0))
                     out.flush()
                     val relay = readSocksReply(ins) ?: run {
-                        LogRepository.w("[TunBridge] UDP: SOCKS5 ASSOCIATE reply failed for target=$targetIpStr:$serverPort mtu=$mtu gate=${SocksGate.readiness.value}")
+                        LogRepository.w("[TunBridge] UDP: SOCKS5 ASSOCIATE reply failed mtu=$mtu gate=${SocksGate.readiness.value}")
                         close()
                         return
                     }
@@ -1514,11 +1514,11 @@ class SocksTunBridge(
                     val network = directNetwork
                     network.bindSocket(relaySocket)
                     val directNetworkType = networkLabel(network)
-                    LogRepository.i("[Routing] DIRECT_UDP_BOUND domain=${decision.resolvedDomain ?: "unknown"} ip=$targetIpStr via=$directNetworkType")
-                    DirectRouteVerifier.verify(decision.resolvedDomain ?: targetIpStr, network, directNetworkType)
+                    LogRepository.i("[Routing] DIRECT_UDP_BOUND matchedBy=${decision.matchedBy} via=$directNetworkType protocol=UDP")
+                    DirectRouteVerifier.verify(network, directNetworkType)
                 } else {
                     if (!vpnService.protect(relaySocket)) {
-                        LogRepository.w("[TunBridge] UDP protect relay failed for $targetIpStr:$serverPort")
+                        LogRepository.w("[TunBridge] UDP protect failed for relay socket")
                     }
                 }
                 relaySocket.soTimeout = 10000

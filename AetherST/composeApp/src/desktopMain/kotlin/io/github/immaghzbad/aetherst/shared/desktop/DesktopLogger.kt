@@ -1,5 +1,6 @@
 package io.github.immaghzbad.aetherst.shared.desktop
 
+import io.github.immaghzbad.aetherst.shared.data.LogRepository
 import java.io.BufferedWriter
 import java.io.File
 import java.io.FileOutputStream
@@ -43,8 +44,7 @@ object DesktopLogger {
                 }
                 logFile = primary
             } catch (e: Throwable) {
-                System.err.println("[DesktopLogger] primary init failed: ${e.message}")
-                e.printStackTrace()
+                System.err.println("[DesktopLogger] primary init failed (${e.javaClass.simpleName})")
             }
             try {
                 val tmp = File(System.getProperty("java.io.tmpdir"), "AetherST")
@@ -57,13 +57,13 @@ object DesktopLogger {
             val target = logFile ?: fallbackFile
             if (target != null) {
                 try {
-                    rawWriteLocked("INFO", "DesktopLogger", "Logger initialized primary=${primary?.absolutePath} fallback=${fallback?.absolutePath} | OS=${System.getProperty("os.name")} ${System.getProperty("os.version")} | Arch=${System.getProperty("os.arch")} | Java=${System.getProperty("java.version")}", target)
+                    rawWriteLocked("INFO", "DesktopLogger", "Logger initialized | OS=${System.getProperty("os.name")} ${System.getProperty("os.version")} | Arch=${System.getProperty("os.arch")} | Java=${System.getProperty("java.version")}", target)
                     if (logFile != null && fallbackFile != null && logFile != fallbackFile) {
-                        rawWriteLocked("INFO", "DesktopLogger", "Logger initialized fallback=${fallback?.absolutePath}", fallbackFile!!)
+                        rawWriteLocked("INFO", "DesktopLogger", "Fallback log sink initialized", fallbackFile!!)
                     }
                 } catch (_: Exception) {}
             }
-            try { System.err.println("[DesktopLogger] initialized primary=${primary?.absolutePath} fallback=${fallback?.absolutePath}") } catch (_: Exception) {}
+            try { System.err.println("[DesktopLogger] initialized") } catch (_: Exception) {}
         }
     }
 
@@ -76,7 +76,7 @@ object DesktopLogger {
 
     fun log(level: String, tag: String, message: String) {
         if (!initialized) init()
-        rawWrite(level, tag, message)
+        rawWrite(level, tag, LogRepository.sanitizeForLog(message))
     }
 
     fun i(tag: String, message: String) = log("INFO", tag, message)
@@ -109,7 +109,7 @@ object DesktopLogger {
                 w.flush()
             }
         } catch (e: Throwable) {
-            try { System.err.println("[$level] [$tag] $message | writeFailed=${e.message}") } catch (_: Exception) {}
+            try { System.err.println("[$level] [$tag] log write failed (${e.javaClass.simpleName})") } catch (_: Exception) {}
         }
     }
 

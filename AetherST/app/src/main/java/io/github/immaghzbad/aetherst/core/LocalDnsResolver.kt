@@ -75,7 +75,7 @@ class LocalDnsResolver(
             if (!readSocksReply(ins)) return null
             exchange(socket, ins, out, query)
         } catch (e: Exception) {
-            LogRepository.w("[DnsResolver] SOCKS resolve failed server=$serverIp: ${e.localizedMessage}")
+            LogRepository.w("[DnsResolver] SOCKS resolve failed")
             null
         } finally {
             closeSocket(socket)
@@ -92,7 +92,7 @@ class LocalDnsResolver(
             socket.connect(InetSocketAddress(address, 53), 3000)
             exchange(socket, socket.getInputStream(), socket.getOutputStream(), query)
         } catch (e: Exception) {
-            LogRepository.w("[DnsResolver] Direct resolve failed server=$serverIp: ${e.localizedMessage}")
+            LogRepository.w("[DnsResolver] Direct resolve failed")
             null
         } finally {
             closeSocket(socket)
@@ -140,7 +140,7 @@ class LocalDnsResolver(
             if (!readExact(ins, response)) return null
             response
         } catch (e: Exception) {
-            LogRepository.w("[DnsResolver] DNS exchange failed: ${e.localizedMessage}")
+            LogRepository.w("[DnsResolver] DNS exchange failed")
             null
         }
     }

@@ -374,11 +374,11 @@ class SocksMux(private val listenHost: String, private val requestedListenPort: 
                     dest.takeIf { it.isNotBlank() }?.let { d -> onFirstRoadRefused?.invoke(d) }
                     val streak = roadMemory.consecutiveFails(dest, target)
                     if (streak >= RoadMemory.FAIL_STREAK_FOR_MEMORY) {
-                        LogRepository.i("[Mux] $dest refused on the first road $streak times in a row -> opened over the side road (remembered for ${RoadMemory.FAIL_MEMORY_MS / 60_000} min)")
+                        LogRepository.i("[Mux] a flow was refused on the first road $streak times in a row -> opened over the side road (remembered for ${RoadMemory.FAIL_MEMORY_MS / 60_000} min)")
                     } else {
                         // One refusal: this flow only. The next flow tries the first road again, so a site keeps
                         // one exit IP instead of being seen from a second country after a single blip.
-                        LogRepository.d("[Mux] $dest refused on the first road once -> opened over the side road for this flow only")
+                        LogRepository.d("[Mux] a flow was refused on the first road once -> opened over the side road for this flow only")
                     }
                 }
             }

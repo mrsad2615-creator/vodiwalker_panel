@@ -100,7 +100,7 @@ object CloakController {
             val regex = Regex("""\d+\.\d+\.\d+\.\d+:\d+""")
             for (file in files) {
                 val text = try { file.readText() } catch (e: Exception) {
-                    LogRepository.w("read lastconn ${file.name} failed: ${e.message}", "Cloak")
+                    LogRepository.w("read lastconn cache failed (${e.javaClass.simpleName})", "Cloak")
                     continue
                 }
                 val match = regex.find(text)
@@ -110,7 +110,7 @@ object CloakController {
             for (file in fallbackFiles) {
                 if (!file.exists()) continue
                 val text = try { file.readText() } catch (e: Exception) {
-                    LogRepository.w("read fallback ${file.name} failed: ${e.message}", "Cloak")
+                    LogRepository.w("read fallback gateway cache failed (${e.javaClass.simpleName})", "Cloak")
                     continue
                 }
                 val match = regex.find(text)
@@ -118,7 +118,7 @@ object CloakController {
             }
             null
         } catch (e: Exception) {
-            LogRepository.w("getCachedGateway failed: ${e.message}", "Cloak")
+            LogRepository.w("getCachedGateway failed (${e.javaClass.simpleName})", "Cloak")
             null
         }
     }
@@ -127,7 +127,7 @@ object CloakController {
         return try {
             ServerSocket(0).use { it.localPort }
         } catch (e: Exception) {
-            LogRepository.w("findFreePort failed: ${e.message}, using 40443", "Cloak")
+            LogRepository.w("findFreePort failed (${e.javaClass.simpleName}), using fallback port", "Cloak")
             40443
         }
     }
@@ -163,7 +163,7 @@ object CloakController {
             } catch (failure: Exception) {
                 lifecycle.completeStart(token, started = false)
                 runCatching { CloakNative.stop() }
-                LogRepository.e("Cloak start exception: ${failure.message}", "Cloak")
+                LogRepository.e("Cloak start failed (${failure.javaClass.simpleName})", "Cloak")
                 return false
             } catch (failure: LinkageError) {
                 lifecycle.completeStart(token, started = false)
@@ -180,7 +180,7 @@ object CloakController {
                         startupStatus = { CloakNative.startupStatus() },
                     )
                 } catch (failure: Exception) {
-                    LogRepository.e("Cloak startup readiness check failed: ${failure.message}", "Cloak")
+                    LogRepository.e("Cloak startup readiness check failed (${failure.javaClass.simpleName})", "Cloak")
                     false
                 } catch (failure: LinkageError) {
                     LogRepository.e("Cloak startup readiness JNI failed: ${failure.javaClass.simpleName}", "Cloak")
@@ -236,7 +236,7 @@ object CloakController {
                 }
             }
         } catch (failure: Exception) {
-            LogRepository.w("Cloak stop failed: ${failure.message}", "Cloak")
+            LogRepository.w("Cloak stop failed (${failure.javaClass.simpleName})", "Cloak")
         } catch (failure: LinkageError) {
             LogRepository.w("Cloak native stop failed: ${failure.javaClass.simpleName}", "Cloak")
         } finally {
@@ -249,7 +249,7 @@ object CloakController {
         val nativeRunning = try {
             CloakNative.isRunning() != 0
         } catch (failure: Exception) {
-            LogRepository.w("Cloak isRunning check failed; native readiness is unverified: ${failure.message}", "Cloak")
+            LogRepository.w("Cloak isRunning check failed; native readiness is unverified (${failure.javaClass.simpleName})", "Cloak")
             cancelLogTail(token)
             return false
         } catch (failure: LinkageError) {
@@ -334,14 +334,14 @@ object CloakController {
                                 }
                             }
                         } catch (failure: Exception) {
-                            LogRepository.w("Cloak log tail read failed: ${failure.message}", "Cloak")
+                            LogRepository.w("Cloak log tail read failed (${failure.javaClass.simpleName})", "Cloak")
                         }
                         delay(1000)
                     }
                 }
             }
         } catch (failure: Exception) {
-            LogRepository.w("startLogTail failed: ${failure.message}", "Cloak")
+            LogRepository.w("startLogTail failed (${failure.javaClass.simpleName})", "Cloak")
         }
     }
 

@@ -180,7 +180,7 @@ class LocalSocksProxyServer(
                     t2.join(300000)
                     runCatching { directSocket.close() }
                 } catch (e: Exception) {
-                    LogRepository.w("[SockProxy] DIRECT relay failed target=${finalTargetDomain ?: finalTargetIp}:$port: ${e.localizedMessage}")
+                    LogRepository.w("[SockProxy] DIRECT relay failed on port $port: ${e.javaClass.simpleName}")
                 }
                 return
             }
@@ -191,10 +191,10 @@ class LocalSocksProxyServer(
             try {
                 targetSocket.connect(InetSocketAddress(targetHost, targetPort), 5000)
             } catch (e: Exception) {
-                LogRepository.e("[SockProxy] Failed to connect to upstream SOCKS5 $targetHost:$targetPort: ${e.message}")
+                LogRepository.e("[SockProxy] Failed to connect to upstream SOCKS5 on port $targetPort: ${e.javaClass.simpleName}")
                 throw e
             }
-            LogRepository.i("[SockProxy] Connected to upstream SOCKS5 $targetHost:$targetPort for target=${finalTargetDomain ?: finalTargetIp}:$port")
+            LogRepository.i("[SockProxy] Connected to upstream SOCKS5 proxy")
 
             val targetIn = targetSocket.getInputStream()
             val targetOut = targetSocket.getOutputStream()
@@ -258,7 +258,7 @@ class LocalSocksProxyServer(
             }
 
             if (targetReplyHeader[1] == 0x00.toByte()) {
-                LogRepository.i("[SockProxy] Upstream CONNECT granted target=${finalTargetDomain ?: finalTargetIp}:$port")
+                LogRepository.i("[SockProxy] Upstream CONNECT granted")
                 if (!fakeSuccessSent) {
                     clientOut.write(targetReplyHeader)
                     clientOut.write(bndAddr)
@@ -277,7 +277,7 @@ class LocalSocksProxyServer(
                 t1.join(300000)
                 t2.join(300000)
             } else {
-                LogRepository.w("[SockProxy] Upstream CONNECT rejected code=0x%02X target=${finalTargetDomain ?: finalTargetIp}:$port".format(targetReplyHeader[1].toInt() and 0xFF))
+                LogRepository.w("[SockProxy] Upstream CONNECT rejected code=0x%02X".format(targetReplyHeader[1].toInt() and 0xFF))
                 if (!fakeSuccessSent) {
                     clientOut.write(targetReplyHeader)
                     clientOut.write(bndAddr)
@@ -285,7 +285,7 @@ class LocalSocksProxyServer(
                 }
             }
         } catch (e: Exception) {
-            LogRepository.w("[SockProxy] Relay failed: ${e.localizedMessage}")
+            LogRepository.w("[SockProxy] Relay failed: ${e.javaClass.simpleName}")
         } finally {
             runCatching { targetSocket?.close() }
             runCatching { clientSocket.close() }

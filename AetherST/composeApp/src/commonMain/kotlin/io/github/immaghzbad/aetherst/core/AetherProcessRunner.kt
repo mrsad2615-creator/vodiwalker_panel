@@ -330,7 +330,7 @@ class AetherProcessRunner(private val context: PlatformContext) {
             val content = StringBuilder()
             if (block.isNotEmpty()) {
                 content.append("[block]\n")
-                block.forEach { content.append(formatRoutingPattern(it.pattern)).append("\n") }
+                block.forEach { content.append(formatCoreRoutingPattern(it.pattern)).append("\n") }
                 content.append("\n")
             }
             if (direct.isNotEmpty()) {
@@ -347,20 +347,6 @@ class AetherProcessRunner(private val context: PlatformContext) {
         }
     }
 
-    private fun formatRoutingPattern(pattern: String): String {
-        val trimmed = pattern.trim()
-        if (trimmed.startsWith("domain:") || trimmed.startsWith("ip:") ||
-            trimmed.startsWith("keyword:") || trimmed.startsWith("regexp:") ||
-            trimmed == "private") {
-            return trimmed
-        }
-
-        val isIp = trimmed.all { it.isDigit() || it == '.' || it == ':' || it == '/' || (it.lowercaseChar() in 'a'..'f') } &&
-                (trimmed.contains('.') || trimmed.contains(':'))
-
-        return if (isIp) "ip:$trimmed" else "domain:$trimmed"
-    }
-
     fun stop() {
         currentAttemptId.incrementAndGet()
         _connectionStatus.value = ConnectionStatus.STOPPED
@@ -374,4 +360,20 @@ class AetherProcessRunner(private val context: PlatformContext) {
         stop()
         scope.cancel()
     }
+}
+
+/** Normalize user block rules to the core's routing-file syntax without weakening explicit match types. */
+fun formatCoreRoutingPattern(pattern: String): String {
+    val trimmed = pattern.trim()
+    if (trimmed.startsWith("domain:") || trimmed.startsWith("ip:") ||
+        trimmed.startsWith("keyword:") || trimmed.startsWith("regexp:") ||
+        trimmed.startsWith("full:") || trimmed.startsWith("port:") ||
+        trimmed == "private") {
+        return trimmed
+    }
+
+    val isIp = trimmed.all { it.isDigit() || it == '.' || it == ':' || it == '/' || (it.lowercaseChar() in 'a'..'f') } &&
+        (trimmed.contains('.') || trimmed.contains(':'))
+
+    return if (isIp) "ip:$trimmed" else "domain:$trimmed"
 }

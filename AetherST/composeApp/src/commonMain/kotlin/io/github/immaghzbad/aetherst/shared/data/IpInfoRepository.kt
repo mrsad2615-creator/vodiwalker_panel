@@ -103,7 +103,7 @@ object IpInfoRepository {
         val ip = result.ip.trim()
         if (ip.isEmpty() || code.isEmpty()) return null
         val via = named.first.rawValue
-        LogRepository.i("Exit country via $via: $ip ($code)", "IpWhois")
+        LogRepository.i("Exit country lookup via $via completed ($code)", "IpWhois")
         val answer = ExitCountry(ip, code, via)
         if (useProxy) exitCache = Triple(socksPort, System.currentTimeMillis(), answer)
         return answer
@@ -119,7 +119,7 @@ object IpInfoRepository {
             // Every caller used to run its own fan-out of providers over the link (1.17.1: five to eight rounds
             // per connect, next to the throughput measurement). One that queued up behind a fresh answer takes it.
             if (useProxy && lastTunnelOkPort == socksPort && System.currentTimeMillis() - lastTunnelOkAt < TUNNEL_LOOKUP_FRESH_MS && _ipInfo.value.ip.isNotEmpty()) {
-                LogRepository.i("Tunnel IP: ${_ipInfo.value.ip} (${_ipInfo.value.country}) — looked up ${(System.currentTimeMillis() - lastTunnelOkAt) / 1000}s ago, not asking again", "IpWhois")
+                LogRepository.i("Tunnel IP lookup answered ${(System.currentTimeMillis() - lastTunnelOkAt) / 1000}s ago; not asking again", "IpWhois")
                 return
             }
             _ipInfo.value = _ipInfo.value.copy(isLoading = true, error = null)
@@ -129,19 +129,19 @@ object IpInfoRepository {
                     val result = fetchParallelDirect(provider)
                     if (result != null) {
                         _ipInfo.value = result
-                        LogRepository.i("Direct IP: ${result.ip} (${result.country})", "IpWhois")
+                        LogRepository.i("Direct IP lookup completed (${result.country})", "IpWhois")
                         return@withContext
                     }
                 } else {
                     delay(300.milliseconds)
                     for (attempt in 1..3) {
-                        LogRepository.i("Querying public IP via tunnel ($socksHost:$socksPort) attempt $attempt...", "IpWhois")
+                        LogRepository.i("Querying public IP via tunnel attempt $attempt...", "IpWhois")
                         val result = fetchParallelViaProxy(socksHost, socksPort, provider)
                         if (result != null) {
                             _ipInfo.value = result
                             lastTunnelOkAt = System.currentTimeMillis()
                             lastTunnelOkPort = socksPort
-                            LogRepository.i("Tunnel IP: ${result.ip} (${result.country})", "IpWhois")
+                            LogRepository.i("Tunnel IP lookup completed (${result.country})", "IpWhois")
                             return@withContext
                         }
                         if (attempt < 3) {
@@ -231,13 +231,13 @@ object IpInfoRepository {
                     val countryCode = root["country_code"]?.jsonPrimitive?.content ?: ""
 
                     if (ip.isNotEmpty()) {
-                        LogRepository.i("Geo-data (ip.sb): $ip ($country)", "IpWhois")
+                        LogRepository.i("Geo-data lookup via ip.sb completed ($country)", "IpWhois")
                         IpInfo(ip, country, countryCode, getFlagEmoji(countryCode), false)
                     } else null
                 } else null
             }
         } catch (e: Throwable) {
-            LogRepository.w("ip.sb via SOCKS error: ${e.message}", "IpWhois")
+            LogRepository.w("ip.sb via SOCKS lookup failed", "IpWhois")
             null
         }
     }
@@ -263,13 +263,13 @@ object IpInfoRepository {
                     val ip = root["ip"]?.jsonPrimitive?.content ?: ""
 
                     if (ip.isNotEmpty()) {
-                        LogRepository.i("IP via ipify: $ip", "IpWhois")
+                        LogRepository.i("IP lookup via ipify completed", "IpWhois")
                         IpInfo(ip, "Unknown", "", getFlagEmoji(""), false)
                     } else null
                 } else null
             }
         } catch (e: Throwable) {
-            LogRepository.w("ipify via SOCKS error: ${e.message}", "IpWhois")
+            LogRepository.w("ipify via SOCKS lookup failed", "IpWhois")
             null
         }
     }
@@ -296,13 +296,13 @@ object IpInfoRepository {
                     val countryCode = root["country_code"]?.jsonPrimitive?.content ?: ""
 
                     if (ip.isNotEmpty()) {
-                        LogRepository.i("IP via ifconfig: $ip", "IpWhois")
+                        LogRepository.i("IP lookup via ifconfig completed", "IpWhois")
                         IpInfo(ip, "Unknown", countryCode, getFlagEmoji(countryCode), false)
                     } else null
                 } else null
             }
         } catch (e: Throwable) {
-            LogRepository.w("ifconfig.me via SOCKS error: ${e.message}", "IpWhois")
+            LogRepository.w("ifconfig.me via SOCKS lookup failed", "IpWhois")
             null
         }
     }
@@ -325,13 +325,13 @@ object IpInfoRepository {
                 if (response.isSuccessful) {
                     val ip = response.body?.string()?.trim() ?: ""
                     if (ip.isNotEmpty()) {
-                        LogRepository.i("IP via Amazon: $ip", "IpWhois")
+                        LogRepository.i("IP lookup via Amazon completed", "IpWhois")
                         IpInfo(ip, "Unknown", "", getFlagEmoji(""), false)
                     } else null
                 } else null
             }
         } catch (e: Throwable) {
-            LogRepository.w("Amazon IP check failed: ${e.message}", "IpWhois")
+            LogRepository.w("Amazon IP lookup failed", "IpWhois")
             null
         }
     }
@@ -359,13 +359,13 @@ object IpInfoRepository {
                     val countryCode = root["country"]?.jsonPrimitive?.content ?: ""
 
                     if (ip.isNotEmpty()) {
-                        LogRepository.i("IP via ipinfo.io: $ip ($country)", "IpWhois")
+                        LogRepository.i("IP lookup via ipinfo.io completed ($country)", "IpWhois")
                         IpInfo(ip, country, countryCode, getFlagEmoji(countryCode), false)
                     } else null
                 } else null
             }
         } catch (e: Throwable) {
-            LogRepository.w("ipinfo.io via SOCKS error: ${e.message}", "IpWhois")
+            LogRepository.w("ipinfo.io via SOCKS lookup failed", "IpWhois")
             null
         }
     }
@@ -462,13 +462,13 @@ object IpInfoRepository {
                     val country = root["country"]?.jsonPrimitive?.content ?: "Unknown"
                     val countryCode = root["country_code"]?.jsonPrimitive?.content ?: ""
                     if (ip.isNotEmpty()) {
-                        LogRepository.i("Geo-data (ipwho.is): $ip ($country)", "IpWhois")
+                        LogRepository.i("Geo-data lookup via ipwho.is completed ($country)", "IpWhois")
                         IpInfo(ip, country, countryCode, getFlagEmoji(countryCode), false)
                     } else null
                 } else null
             }
         } catch (e: Throwable) {
-            LogRepository.w("ipwho.is via SOCKS error: ${e.message}", "IpWhois")
+            LogRepository.w("ipwho.is via SOCKS lookup failed", "IpWhois")
             null
         }
     }
@@ -486,13 +486,13 @@ object IpInfoRepository {
                     val countryCode = root["countryCode"]?.jsonPrimitive?.content ?: ""
                     val country = root["countryName"]?.jsonPrimitive?.content ?: "Unknown"
                     if (ip.isNotEmpty()) {
-                        LogRepository.i("Geo-data (freeipapi): $ip ($country)", "IpWhois")
+                        LogRepository.i("Geo-data lookup via freeipapi completed ($country)", "IpWhois")
                         IpInfo(ip, country, countryCode, getFlagEmoji(countryCode), false)
                     } else null
                 } else null
             }
         } catch (e: Throwable) {
-            LogRepository.w("freeipapi via SOCKS error: ${e.message}", "IpWhois")
+            LogRepository.w("freeipapi via SOCKS lookup failed", "IpWhois")
             null
         }
     }
@@ -544,13 +544,13 @@ object IpInfoRepository {
                     val country = root["country"]?.jsonPrimitive?.content ?: "Unknown"
                     val countryCode = root["country_code"]?.jsonPrimitive?.content ?: ""
                     if (ip.isNotEmpty()) {
-                        LogRepository.i("Geo-data (geojs.io): $ip ($country)", "IpWhois")
+                        LogRepository.i("Geo-data lookup via geojs.io completed ($country)", "IpWhois")
                         IpInfo(ip, country, countryCode, getFlagEmoji(countryCode), false)
                     } else null
                 } else null
             }
         } catch (e: Throwable) {
-            LogRepository.w("geojs.io via SOCKS error: ${e.message}", "IpWhois")
+            LogRepository.w("geojs.io via SOCKS lookup failed", "IpWhois")
             null
         }
     }
@@ -568,13 +568,13 @@ object IpInfoRepository {
                     val country = root["country_name"]?.jsonPrimitive?.content ?: "Unknown"
                     val countryCode = root["country_code"]?.jsonPrimitive?.content ?: ""
                     if (ip.isNotEmpty()) {
-                        LogRepository.i("Geo-data (reallyfreegeoip): $ip ($country)", "IpWhois")
+                        LogRepository.i("Geo-data lookup via reallyfreegeoip completed ($country)", "IpWhois")
                         IpInfo(ip, country, countryCode, getFlagEmoji(countryCode), false)
                     } else null
                 } else null
             }
         } catch (e: Throwable) {
-            LogRepository.w("reallyfreegeoip via SOCKS error: ${e.message}", "IpWhois")
+            LogRepository.w("reallyfreegeoip via SOCKS lookup failed", "IpWhois")
             null
         }
     }
@@ -592,13 +592,13 @@ object IpInfoRepository {
                     val country = root["country_name"]?.jsonPrimitive?.content ?: "Unknown"
                     val countryCode = root["country_code"]?.jsonPrimitive?.content ?: ""
                     if (ip.isNotEmpty()) {
-                        LogRepository.i("Geo-data (geoiplookup.io): $ip ($country)", "IpWhois")
+                        LogRepository.i("Geo-data lookup via geoiplookup.io completed ($country)", "IpWhois")
                         IpInfo(ip, country, countryCode, getFlagEmoji(countryCode), false)
                     } else null
                 } else null
             }
         } catch (e: Throwable) {
-            LogRepository.w("geoiplookup.io via SOCKS error: ${e.message}", "IpWhois")
+            LogRepository.w("geoiplookup.io via SOCKS lookup failed", "IpWhois")
             null
         }
     }
@@ -616,13 +616,13 @@ object IpInfoRepository {
                     val countryCode = root["countryCode"]?.jsonPrimitive?.content ?: ""
                     val country = root["countryName"]?.jsonPrimitive?.content ?: "Unknown"
                     if (ip.isNotEmpty()) {
-                        LogRepository.i("Geo-data (free.freeipapi): $ip ($country)", "IpWhois")
+                        LogRepository.i("Geo-data lookup via free.freeipapi completed ($country)", "IpWhois")
                         IpInfo(ip, country, countryCode, getFlagEmoji(countryCode), false)
                     } else null
                 } else null
             }
         } catch (e: Throwable) {
-            LogRepository.w("free.freeipapi via SOCKS error: ${e.message}", "IpWhois")
+            LogRepository.w("free.freeipapi via SOCKS lookup failed", "IpWhois")
             null
         }
     }

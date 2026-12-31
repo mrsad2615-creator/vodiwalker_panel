@@ -85,7 +85,7 @@ object SpeedTestRepository {
                     throw IllegalStateException("Custom server URL is empty")
                 }
 
-                LogRepository.i("Speed test started: Server=${server.displayName}, URL=$serverUrl, Proxy=${if (useProxy) "SOCKS($socksHost:$socksPort)" else "Direct"}", TAG)
+                LogRepository.i("Speed test started: Server=${server.displayName}, route=${if (useProxy) "SOCKS" else "Direct"}", TAG)
                 _state.update { it.copy(
                     config = preservedConfig,
                     phase = SpeedTestPhase.PING,
@@ -171,7 +171,7 @@ object SpeedTestRepository {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                LogRepository.e("Speed test failed: ${e.message}", TAG)
+                LogRepository.e("Speed test failed", TAG)
                 _state.update { it.copy(
                     phase = SpeedTestPhase.ERROR,
                     currentStep = "Test failed",
@@ -361,7 +361,7 @@ object SpeedTestRepository {
 
                                 delay(20)
                             } catch (e: Exception) {
-                                LogRepository.w("Download chunk error: ${e.message}", TAG)
+                                LogRepository.w("Download chunk failed", TAG)
                             }
                         }
                     }
@@ -435,7 +435,7 @@ object SpeedTestRepository {
                     delay(50)
                 }
             } catch (e: Exception) {
-                LogRepository.w("Upload chunk error: ${e.message}", TAG)
+                LogRepository.w("Upload chunk failed", TAG)
             }
 
             val totalElapsed = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startNanos) / 1000.0

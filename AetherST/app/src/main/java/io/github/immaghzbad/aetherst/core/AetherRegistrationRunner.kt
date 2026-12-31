@@ -1,6 +1,7 @@
 package io.github.immaghzbad.aetherst.core
 
 import android.content.Context
+import io.github.immaghzbad.aetherst.shared.core.ZeroTrustLogRedactor
 import io.github.immaghzbad.aetherst.shared.data.LogRepository
 import io.github.immaghzbad.aetherst.shared.model.*
 import kotlinx.coroutines.CancellationException
@@ -44,9 +45,10 @@ class AetherRegistrationRunner(private val context: Context) {
                     }
                     throw e
                 } catch (e: Exception) {
-                    LogRepository.e("Registration error: ${e.localizedMessage}")
+                    val safeMessage = ZeroTrustLogRedactor.redact(e.localizedMessage.orEmpty(), config)
+                    LogRepository.e("Registration error (${e.javaClass.simpleName}): $safeMessage")
                     if (currentAttemptId.get() == attemptId) {
-                        onComplete(RegistrationResult.Failed(e.localizedMessage ?: "Unknown error"))
+                        onComplete(RegistrationResult.Failed(safeMessage.ifBlank { "Unknown error" }))
                     }
                 } finally {
                     stopInternal(attemptId)
@@ -129,7 +131,7 @@ class AetherRegistrationRunner(private val context: Context) {
                         if (currentAttemptId.get() != attemptId) null else throw e
                     } ?: break
 
-                    LogRepository.i(line, "AetherRegistration")
+                    LogRepository.i(ZeroTrustLogRedactor.redact(line, config), "AetherRegistration")
                     val lower = line.lowercase()
 
                     if (lower.contains("provisioned and saved") || lower.contains("identity ready")) {
@@ -161,7 +163,8 @@ class AetherRegistrationRunner(private val context: Context) {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            RegistrationResult.Failed(e.localizedMessage ?: "Process failed")
+            val safeMessage = ZeroTrustLogRedactor.redact(e.localizedMessage.orEmpty(), config)
+            RegistrationResult.Failed(safeMessage.ifBlank { "Process failed" })
         } finally {
             synchronized(lock) {
                 if (process === proc) process = null

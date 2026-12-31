@@ -1,5 +1,6 @@
 package io.github.immaghzbad.aetherst.shared.data
 
+import io.github.immaghzbad.aetherst.shared.core.ZeroTrustLogRedactor
 import io.github.immaghzbad.aetherst.shared.model.LogEntry
 import io.github.immaghzbad.aetherst.shared.model.LogLevel
 import io.github.immaghzbad.aetherst.platform.Settings
@@ -39,12 +40,22 @@ object LogRepository {
     var fileLogWriter: ((LogLevel, String, String) -> Unit)? = null
 
     private val sensitivePatterns = listOf(
-        "access_token", "access_secret", "access_id", "upstream_proxy", "AETHER_UPSTREAM",
-        "cert_pem", "key_pem", "private_key", "wg_private_key", "wg_peer_public_key",
-        "client_id", "Authorization", "Bearer",
+        "access_token", "access_secret", "access_id", "access_client_id", "access_client_secret", "access_email",
+        "refresh_token", "id_token", "token", "secret", "password", "passwd", "api_key", "api-key",
+        "upstream_proxy", "AETHER_UPSTREAM", "cert_pem", "key_pem", "private_key", "wg_private_key",
+        "wg_peer_public_key", "client_id",
     )
     /** One compiled pattern per secret name: the list is fixed, and a regex was built on every redaction. */
     private val sensitiveRegexes: List<Pair<String, Regex>> = sensitivePatterns.map { it to Regex("$it[:\\s=]+[^\\s,;]+", RegexOption.IGNORE_CASE) }
+    /** Redact an auth scheme and its credential together; treating only `Authorization` as a value leaks the token. */
+    private val authorizationHeaderRegex = Regex(
+        """(?i)\b((?:proxy-)?authorization)[:\s=]+(?:"(?:bearer|basic)\s+[^\"]*"|'(?:bearer|basic)\s+[^']*'|(?:bearer|basic)\s+[^\s,;]+|"[^\"]*"|'[^']*'|[^\s,;]+)""",
+    )
+    private val bearerCredentialRegex = Regex("""(?i)\bBearer\s+("[^\"]*"|'[^']*'|[^\s,;]+)""")
+    /** Proxy URLs are sometimes logged without a credential label; never persist their URI userinfo. */
+    private val uriUserInfoRegex = Regex("""(?i)\b([a-z][a-z0-9+.-]*://)[^/\s@]+@""")
+    /** Catch embedded credentials in URLs without requiring a scheme. */
+    private val authorityUserInfoRegex = Regex("""(?i)\b([a-z][a-z0-9+.-]*://)?[^/\s:@]+:[^/\s@]+@(?=[^/\s]+)""")
 
     fun initialize(settings: Settings) {
         if (this.settings != null) return
@@ -53,10 +64,12 @@ object LogRepository {
         val savedLogsJson = settings.getString("saved_logs", "")
         if (savedLogsJson.isNotEmpty()) {
             try {
-                val loadedLogs = Json.decodeFromString<List<LogEntry>>(savedLogsJson)
+                val decodedLogs = Json.decodeFromString<List<LogEntry>>(savedLogsJson)
+                val loadedLogs = decodedLogs.map { entry -> entry.copy(message = sanitize(entry.message)) }
                 _logs.value = loadedLogs
                 logIdCounter = (loadedLogs.maxOfOrNull { it.id } ?: 0) + 1
                 _lastProblem.value = loadedLogs.lastOrNull { it.level == LogLevel.WARN || it.level == LogLevel.ERROR }
+                if (loadedLogs != decodedLogs) saveLogs(loadedLogs)
             } catch (_: Exception) {}
         }
     }
@@ -103,14 +116,26 @@ object LogRepository {
     private const val MAX_ENTRIES = 1000
 
     private fun sanitize(input: String): String {
-        var output = input
+        var output = authorizationHeaderRegex.replace(input) { match ->
+            "${match.groupValues[1]}: [REDACTED]"
+        }
+        output = bearerCredentialRegex.replace(output, "Bearer [REDACTED]")
         for ((pattern, regex) in sensitiveRegexes) {
             if (output.contains(pattern, ignoreCase = true)) {
                 output = regex.replace(output, "$pattern: [REDACTED]")
             }
         }
-        return output
+        output = uriUserInfoRegex.replace(output) { match ->
+            "${match.groupValues[1]}[REDACTED]@"
+        }
+        output = authorityUserInfoRegex.replace(output) { match ->
+            "${match.groupValues[1]}[REDACTED]@"
+        }
+        return ZeroTrustLogRedactor.redact(output)
     }
+
+    /** Apply the same credential and endpoint rules to diagnostic files outside the persisted log stream. */
+    fun sanitizeForLog(input: String): String = sanitize(input)
 
     /**
      * Persistence is debounced: a connect produces dozens of lines a second, and writing a thousand entries as

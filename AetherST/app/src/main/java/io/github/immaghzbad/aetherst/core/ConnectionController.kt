@@ -441,7 +441,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    LogRepository.w("[Scout] app-open scan ended without a result: ${e.localizedMessage}")
+                    LogRepository.w("[Scout] app-open scan ended without a result: connection details redacted")
                     if (!startupScanSuppressed && isDisconnectedForAppOpenScan(_status.value)) {
                         val retryMin = retryIntervalMin
                         if (retryMin != null) markAppOpenRetryScheduled(retryMin)
@@ -581,7 +581,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                     }
                 }
             })
-        }.onFailure { LogRepository.w("[Controller] Network callback not registered: ${it.localizedMessage}") }
+        }.onFailure { LogRepository.w("[Controller] Network callback not registered") }
     }
 
     override fun submitLoginCode(code: String) {
@@ -746,16 +746,21 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 LogRepository.i("[Controller] HTTP entry point: port $muxHttpPort (mux) -> the cores' HTTP proxies follow them (+100 above their SOCKS port)")
             }
             if (CloakController.isSupported(config)) {
-                val cloakStarted = runNativeBounded(30000L, "Cloak.start") { CloakController.start(appContext, config) } == true
+                // Keep the already selected session route and its HTTP-mux entry point when they are still MASQUE.
+                // If route selection produced an incompatible protocol, fall back to the user's configured MASQUE
+                // route while preserving the mux port; never start a non-MASQUE core through the Cloak listener.
+                val cloakConfig = effectiveConfig.takeIf(CloakController::isSupported)
+                    ?: config.copy(httpPort = effectiveConfig.httpPort)
+                val cloakStarted = runNativeBounded(30000L, "Cloak.start") { CloakController.start(appContext, cloakConfig) } == true
                 if (!cloakStarted || !CloakController.isRunning()) {
                     throw IllegalStateException("Cloak is selected but its local listener is not ready; refusing unwrapped MASQUE startup")
                 }
-                val localPeer = CloakController.getEffectivePeer(config)
+                val localPeer = CloakController.getEffectivePeer(cloakConfig)
                 val expectedLocalPeer = "127.0.0.1:${CloakController.getCloakPort()}"
                 if (localPeer != expectedLocalPeer) {
                     throw IllegalStateException("Cloak is selected but the effective MASQUE peer is not its verified loopback listener")
                 }
-                effectiveConfig = config.copy(peer = localPeer)
+                effectiveConfig = cloakConfig.copy(peer = localPeer)
                 LogRepository.i("[Controller] Cloak listener ready; MASQUE core startup will validate the remote data path")
             }
             // Strong/Turbo may select another compatible core route for this session, but they never turn a chain
@@ -815,7 +820,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                     }
                     ensureCurrentStart(attemptId)
                     mux = m
-                    LogRepository.i("[Controller] Link switching armed: core on $bindHost:$corePort, engine dials 127.0.0.1:${m.listenPort} via mux")
+                    LogRepository.i("[Controller] Link switching armed: core on configured local interface:$corePort, engine dials 127.0.0.1:${m.listenPort} via mux")
                 } catch (e: Exception) {
                     // Dispose even if the mux bound before a later setup step failed; never leak its listening socket.
                     if (mux === m) mux = null
@@ -830,7 +835,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                     }
                     // The configured engine port is occupied too, so falling back to it would guarantee a failed
                     // core start. Pick a bindable session slot and retarget the private TUN engine after validation.
-                    LogRepository.w("[Controller] Mux could not bind $bindHost:$userPort (${e.localizedMessage}) -> looking for a free direct core port")
+                    LogRepository.w("[Controller] Mux could not bind configured local interface:$userPort (connection details redacted) -> looking for a free direct core port")
                     val canRetargetEngine = ConnectionStartPolicy.canAdoptMeasuredCoreWithoutMux(config.connectionMode)
                     val reusableWarmPort = corePort.takeIf { canRetargetEngine && connectAdopted && warmCoreAlive() && runner.port() == it }
                     if (connectAdopted && reusableWarmPort == null) {
@@ -843,8 +848,8 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                         userPort
                     }
                     when {
-                        reusableWarmPort != null -> LogRepository.i("[Controller] keeping the live warm core on $bindHost:$activeCorePort as the direct fallback")
-                        activeCorePort != userPort -> LogRepository.i("[Controller] direct fallback core selected on $bindHost:$activeCorePort; the VPN engine will be switched after validation")
+                        reusableWarmPort != null -> LogRepository.i("[Controller] keeping the live warm core on configured local interface:$activeCorePort as the direct fallback")
+                        activeCorePort != userPort -> LogRepository.i("[Controller] direct fallback core selected on configured local interface:$activeCorePort; the VPN engine will be switched after validation")
                         else -> LogRepository.w("[Controller] no alternative direct core port is currently bindable")
                     }
                 }
@@ -861,7 +866,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             Bridge.lastResortActive.value = false
             if (turboPin != null) {
                 scoutStartOverride = turboPin
-                LogRepository.i("[Turbo] the core dials the last proven compatible route ${turboPin.label} ${turboPin.endpoint} (the pre-warmed core was raised on it: no scan, no search before the connect)")
+                LogRepository.i("[Turbo] the core dials the last proven compatible route [selected route] (the pre-warmed core was raised on it: no scan, no search before the connect)")
             }
             // Best-connection mode: the scout compares compatible route families BEFORE the core comes up, so the
             // tunnel is raised on a measured winner. Remembered routes seed their own families and are re-measured.
@@ -876,12 +881,12 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             }
             scoutSessionConfig = effectiveConfig
             publishSessionSocksEndpoint(effectiveConfig)
-            val bindAddress = "$bindHost:$activeCorePort"
+            val bindAddress = "configured local interface:$activeCorePort"
             if (bindHost != "127.0.0.1") {
-                LogRepository.w("[Controller] SOCKS5 listener bound to $bindAddress - not loopback, anyone who can reach this address can use the tunnel")
+                LogRepository.w("[Controller] SOCKS5 listener bound to configured local address - not loopback, anyone who can reach this address can use the tunnel")
             }
             if (effectiveConfig.httpProxyEnabled && bindHost != "127.0.0.1") {
-                LogRepository.w("[Controller] HTTP listener bound to $bindHost:${effectiveConfig.httpPort} - not loopback, anyone who can reach this address can use the tunnel")
+                LogRepository.w("[Controller] HTTP listener bound to configured local interface:${effectiveConfig.httpPort} - not loopback, anyone who can reach this address can use the tunnel")
             }
             hasManualTraffic = false
             accumulatedTx = 0L
@@ -927,7 +932,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                                 LogRepository.i("[Controller] Psiphon settled (stable), proceeding to chain core")
                                 effectiveConfig = effectiveConfig.copy(upstreamProxyEnabled = true, upstreamProxy = PsiphonController.getUpstreamProxy())
                                 ActiveProxyProvider.psiphonProxyUrl = PsiphonController.getUpstreamProxy()
-                                LogRepository.i("[Controller] Psiphon active, chaining via ${effectiveConfig.upstreamProxy} outer=${effectiveConfig.protocol}")
+                                LogRepository.i("[Controller] Psiphon active, chaining via configured Psiphon upstream outer=${effectiveConfig.protocol}")
                                 if (status.value == ConnectionStatus.RUNNING) {
                                     notifyStatusChanged(appContext, ConnectionStatus.VALIDATING)
                                 }
@@ -1017,7 +1022,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                             if (PsiphonController.isRunning()) {
                                 if (awaitPsiphonStable()) {
                                     ActiveProxyProvider.psiphonProxyUrl = PsiphonController.getUpstreamProxy()
-                                    LogRepository.i("[Controller] Psiphon over MASQUE ready via ${ActiveProxyProvider.psiphonProxyUrl}")
+                                    LogRepository.i("[Controller] Psiphon over MASQUE ready via local Psiphon listener")
                                     chainUp(effectiveConfig, attemptId)
                                     notifyStatusChanged(appContext, ConnectionStatus.RUNNING)
                                 } else {
@@ -1043,7 +1048,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                             delay(500.milliseconds)
                             effectiveConfig = effectiveConfig.copy(upstreamProxyEnabled = true, upstreamProxy = PsiphonController.getUpstreamProxy())
                             ActiveProxyProvider.psiphonProxyUrl = PsiphonController.getUpstreamProxy()
-                            LogRepository.i("[Controller] Psiphon active, chaining via ${effectiveConfig.upstreamProxy} outer=${effectiveConfig.protocol}")
+                            LogRepository.i("[Controller] Psiphon active, chaining via configured Psiphon upstream outer=${effectiveConfig.protocol}")
                             if (status.value == ConnectionStatus.RUNNING) {
                                 notifyStatusChanged(appContext, ConnectionStatus.VALIDATING)
                             }
@@ -1072,7 +1077,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                     if (PsiphonController.isRunning()) {
                         if (awaitPsiphonStable()) {
                             ActiveProxyProvider.psiphonProxyUrl = PsiphonController.getUpstreamProxy()
-                            LogRepository.i("[Controller] Psiphon over MASQUE ready via ${ActiveProxyProvider.psiphonProxyUrl}")
+                            LogRepository.i("[Controller] Psiphon over MASQUE ready via local Psiphon listener")
                             chainUp(effectiveConfig, attemptId)
                             notifyStatusChanged(appContext, ConnectionStatus.RUNNING)
                         } else {
@@ -1126,7 +1131,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                             if (PsiphonController.isRunning()) {
                                 if (awaitPsiphonStable()) {
                                     ActiveProxyProvider.psiphonProxyUrl = PsiphonController.getUpstreamProxy()
-                                    LogRepository.i("[Controller] Psiphon over ${effectiveConfig.protocol} ready via ${ActiveProxyProvider.psiphonProxyUrl}")
+                                    LogRepository.i("[Controller] Psiphon over ${effectiveConfig.protocol} ready via local Psiphon listener")
                                     chainUp(effectiveConfig, attemptId)
                                     notifyStatusChanged(appContext, ConnectionStatus.RUNNING)
                                 } else {
@@ -1175,7 +1180,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                                     LogRepository.i("[Controller] Psiphon settled (stable), proceeding to chain core")
                                     effectiveConfig = effectiveConfig.copy(upstreamProxyEnabled = true, upstreamProxy = PsiphonController.getUpstreamProxy())
                                     ActiveProxyProvider.psiphonProxyUrl = PsiphonController.getUpstreamProxy()
-                                    LogRepository.i("[Controller] Psiphon active, chaining via ${effectiveConfig.upstreamProxy} outer=${effectiveConfig.protocol}")
+                                    LogRepository.i("[Controller] Psiphon active, chaining via configured Psiphon upstream outer=${effectiveConfig.protocol}")
                                 } else {
                                     LogRepository.e("[Controller] Psiphon not connected/stable - chain requires Psiphon, aborting")
                                     ActiveProxyProvider.psiphonProxyUrl = null
@@ -1205,7 +1210,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                             directSuccess = if (chainAdopted) finishCoreStart(effectiveConfig, attemptId) else startAetherBounded(effectiveConfig, bindAddress, attemptId)
                         } catch (e: Exception) {
                             if (e is CancellationException) throw e
-                            LogRepository.w("[Controller] Direct aether failed: ${e.localizedMessage}")
+                            LogRepository.w("[Controller] Direct aether failed: connection details redacted")
                             runCatching { cleanup(attemptId) }
                             delay(500.milliseconds)
                             if (activeAttemptId.get() != attemptId) return
@@ -1228,7 +1233,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                             } catch (_: Exception) {}
                             if (psiphonReady) {
                                 ActiveProxyProvider.psiphonProxyUrl = PsiphonController.getUpstreamProxy()
-                                LogRepository.i("[Controller] Psiphon over direct ready via ${ActiveProxyProvider.psiphonProxyUrl}")
+                                LogRepository.i("[Controller] Psiphon over direct ready via local Psiphon listener")
                                 chainUp(effectiveConfig, attemptId)
                                 psiphonChaining = false
                                 notifyStatusChanged(appContext, ConnectionStatus.RUNNING)
@@ -1261,7 +1266,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                                 LogRepository.i("[Controller] Psiphon settled (stable), proceeding to chain core")
                                 effectiveConfig = effectiveConfig.copy(upstreamProxyEnabled = true, upstreamProxy = PsiphonController.getUpstreamProxy())
                                 ActiveProxyProvider.psiphonProxyUrl = PsiphonController.getUpstreamProxy()
-                                LogRepository.i("[Controller] Psiphon active, chaining via ${effectiveConfig.upstreamProxy} outer=${effectiveConfig.protocol}")
+                                LogRepository.i("[Controller] Psiphon active, chaining via configured Psiphon upstream outer=${effectiveConfig.protocol}")
                             } else {
                                 LogRepository.e("[Controller] Psiphon not connected/stable - chain requires Psiphon, aborting")
                                 ActiveProxyProvider.psiphonProxyUrl = null
@@ -1297,7 +1302,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                                     scoutStartOverride = turboLink
                                     effectiveConfig = turboPinned
                                     scoutSessionConfig = turboPinned
-                                    LogRepository.i("[Turbo] chain connect on the last proven compatible route: ${turboLink!!.label} ${turboLink.endpoint} (no search before the connect)")
+                                    LogRepository.i("[Turbo] chain connect on the last proven compatible route: [selected route] (no search before the connect)")
                                 } else if (turboMode) {
                                     LogRepository.i("[Turbo] ${if (connectAdopted) "adopting the pre-warmed core" else "no compatible route remembered -> default route"} (no search before the connect)")
                                 }
@@ -1307,7 +1312,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                                 } catch (e: IllegalStateException) {
                                     if (e is CancellationException) throw e
                                     if (turboPinned == null || activeAttemptId.get() != attemptId) throw e
-                                    LogRepository.w("[Turbo] the remembered link did not come up (${e.localizedMessage}) -> default edge")
+                                    LogRepository.w("[Turbo] the remembered link did not come up (connection details redacted) -> default edge")
                                     false
                                 }
                                 if (!directSuccess && turboPinned != null && activeAttemptId.get() == attemptId) {
@@ -1322,7 +1327,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                                 }
                             } catch (e: Exception) {
                                 if (e is CancellationException) throw e
-                                LogRepository.w("[Controller] Direct aether failed: ${e.localizedMessage}")
+                                LogRepository.w("[Controller] Direct aether failed: connection details redacted")
                                 runCatching { cleanup(attemptId) }
                                 delay(500.milliseconds)
                                 if (activeAttemptId.get() != attemptId) return
@@ -1355,7 +1360,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                                     LogRepository.i("[Controller] Psiphon settled (stable), proceeding to chain core")
                                     effectiveConfig = effectiveConfig.copy(upstreamProxyEnabled = true, upstreamProxy = PsiphonController.getUpstreamProxy())
                                     ActiveProxyProvider.psiphonProxyUrl = PsiphonController.getUpstreamProxy()
-                                    LogRepository.i("[Controller] Psiphon active, chaining via ${effectiveConfig.upstreamProxy} outer=${effectiveConfig.protocol}")
+                                    LogRepository.i("[Controller] Psiphon active, chaining via configured Psiphon upstream outer=${effectiveConfig.protocol}")
                                     notifyStatusChanged(appContext, ConnectionStatus.VALIDATING)
                                     psiphonChaining = false
                                     if (!startAetherInternal(effectiveConfig, bindAddress, attemptId)) {
@@ -1381,7 +1386,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                             directSuccess = startAetherInternal(effectiveConfig, bindAddress, attemptId)
                         } catch (e: Exception) {
                             if (e is CancellationException) throw e
-                            LogRepository.w("[Controller] Direct aether failed: ${e.localizedMessage}")
+                            LogRepository.w("[Controller] Direct aether failed: connection details redacted")
                             runCatching { cleanup(attemptId) }
                             delay(500.milliseconds)
                             if (activeAttemptId.get() != attemptId) return
@@ -1409,7 +1414,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                                 notifyStatusChanged(appContext, ConnectionStatus.STARTING)
                                 effectiveConfig = effectiveConfig.copy(upstreamProxyEnabled = true, upstreamProxy = PsiphonController.getUpstreamProxy())
                                 ActiveProxyProvider.psiphonProxyUrl = PsiphonController.getUpstreamProxy()
-                                LogRepository.i("[Controller] Restarting aether via Psiphon ${effectiveConfig.upstreamProxy}")
+                                LogRepository.i("[Controller] Restarting aether via Psiphon configured Psiphon upstream")
                                 psiphonChaining = false
                                 if (!startAetherInternal(effectiveConfig, bindAddress, attemptId)) {
                                     throw IllegalStateException("Core failed via psiphon chain after direct")
@@ -1438,7 +1443,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                                 LogRepository.i("[Controller] Psiphon settled (stable), proceeding to chain core")
                                 effectiveConfig = effectiveConfig.copy(upstreamProxyEnabled = true, upstreamProxy = PsiphonController.getUpstreamProxy())
                                 ActiveProxyProvider.psiphonProxyUrl = PsiphonController.getUpstreamProxy()
-                                LogRepository.i("[Controller] Psiphon active, chaining via ${effectiveConfig.upstreamProxy} outer=${effectiveConfig.protocol}")
+                                LogRepository.i("[Controller] Psiphon active, chaining via configured Psiphon upstream outer=${effectiveConfig.protocol}")
                             } else {
                                 LogRepository.e("[Controller] Psiphon not connected/stable in fallback - chain requires Psiphon, aborting")
                                 ActiveProxyProvider.psiphonProxyUrl = null
@@ -1480,7 +1485,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                             if (pinned != null) {
                                 scoutStartOverride = remembered
                                 scoutAlternates = null
-                                LogRepository.i("[Turbo] connecting at once on the last proven compatible route: ${remembered!!.label} ${remembered.endpoint} (no search before the connect)")
+                                LogRepository.i("[Turbo] connecting at once on the last proven compatible route: [selected route] (no search before the connect)")
                             } else {
                                 LogRepository.i("[Turbo] ${if (connectAdopted) "adopting the pre-warmed core" else "no compatible route remembered -> default route"} (no search before the connect)")
                             }
@@ -1492,7 +1497,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                             } catch (e: CancellationException) {
                                 throw e
                             } catch (e: Exception) {
-                                LogRepository.w("[Turbo] the remembered link did not come up (${e.localizedMessage}) -> default edge")
+                                LogRepository.w("[Turbo] the remembered link did not come up (connection details redacted) -> default edge")
                                 false
                             }
                             if (ok && pinned != null) {
@@ -1528,7 +1533,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                     } catch (e: Exception) {
                         if (e is CancellationException) throw e
                         if (scoutStartOverride == null) throw e
-                        LogRepository.w("[Controller] chosen link did not come up (${e.localizedMessage}) -> normal connect")
+                        LogRepository.w("[Controller] chosen link did not come up (connection details redacted) -> normal connect")
                         ok = false
                     }
                     if (!ok && scoutStartOverride != null && activeAttemptId.get() == attemptId) {
@@ -1575,7 +1580,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 runner.invalidateControllerAttempt { activeAttemptId.compareAndSet(attemptId, 0L) }
             }
             ConnectionQualityDiagnostics.connectCancelled(attemptId, connectStartedAt, _status.value)
-            LogRepository.i("[Controller] connect $attemptId cancelled: ${e.localizedMessage}")
+            LogRepository.i("[Controller] connect $attemptId cancelled: connection details redacted")
             throw e
         } catch (e: Exception) {
             val st = _status.value
@@ -1590,23 +1595,23 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             }
             if (runner.connectionStatus.value != ConnectionStatus.RUNNING) {
                 ConnectionQualityDiagnostics.connectFailed(attemptId, connectStartedAt, e, st)
-                LogRepository.e("[Controller] Startup failed: ${e.localizedMessage}")
+                LogRepository.e("[Controller] Startup failed: connection details redacted")
                 if (earlyPsiphon && !psiphonChaining) {
                     earlyPsiphon = false
                     runCatching { runNativeBounded<Unit>(3000L, "Psiphon.stop") { PsiphonController.stop() } }
                     LogRepository.i("[Turbo] Psiphon (started early) stopped again: the connect failed")
                 }
                 if (Bridge.dualLayerActive.value) {
-                    LogRepository.w("[Controller] Psiphon chain failed (${e.localizedMessage}) -> releasing it")
+                    LogRepository.w("[Controller] Psiphon chain failed (connection details redacted) -> releasing it")
                     Bridge.dualLayerActive.value = false
                     runCatching { PsiphonController.stop() }
                 }
                 // The failed state must reach the UI whatever the teardown does: an exception escaping cleanup
                 // left the app on "connecting" for good (1.17.2, Psiphon-only: taps that never ended).
-                runCatching { cleanup(attemptId) }.onFailure { LogRepository.w("[Controller] teardown after a failed connect threw: ${it.localizedMessage}") }
+                runCatching { cleanup(attemptId) }.onFailure { LogRepository.w("[Controller] teardown after a failed connect threw") }
                 notifyStatusChanged(appContext, ConnectionStatus.ERROR)
             } else {
-                LogRepository.w("[Controller] Startup check failed but core is running: ${e.localizedMessage}")
+                LogRepository.w("[Controller] Startup check failed but core is running: connection details redacted")
             }
         }
     }
@@ -1720,7 +1725,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             val exit = IpInfoRepository.fetchExitCountry("127.0.0.1", port, useProxy = true)
             if (activeAttemptId.get() != attemptId || _status.value != ConnectionStatus.RUNNING) return@launch
             val chainCountry = exit?.countryCode?.uppercase() ?: ""
-            LogRepository.i("[ChainEgress] the chain leaves through ${exit?.ip ?: "?"} $chainCountry (speed not measured: the scheduled re-search is off)")
+            LogRepository.i("[ChainEgress] chain exit country=${chainCountry.ifBlank { "unknown" }} (speed not measured: the scheduled re-search is off)")
             if (chainCountry.isBlank() || chainCountry == "IR") return@launch
             if (mux?.isChainPrimary() == true) return@launch
             val direct = coreExitCountry().ifBlank { lastDirectExitCountry }
@@ -1835,7 +1840,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         }
         val onlyPort = PsiphonController.getSocksPort() ?: abortPsiphonOnly("Psiphon SOCKS listener disappeared after stability check")
         ActiveProxyProvider.psiphonProxyUrl = PsiphonController.getUpstreamProxy()
-        LogRepository.i("[Controller] Psiphon-only settled (stable), switching engine to ${ActiveProxyProvider.psiphonProxyUrl}")
+        LogRepository.i("[Controller] Psiphon-only settled (stable), switching engine to local Psiphon listener")
         try {
             val intent = Intent().setClassName(appContext.packageName, "io.github.immaghzbad.aetherst.service.AetherVpnService").apply {
                 action = "io.github.immaghzbad.aetherst.SWITCH_HEV"
@@ -1902,7 +1907,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         ActiveProxyProvider.torProxyUrl = TorController.getUpstreamProxy()
         LogRepository.i("[Controller] Tor proxy ready on 127.0.0.1:$torPort")
         if (config.torMode == TorMode.TOR) {
-            LogRepository.i("[Controller] Tor settled (stable), switching engine to ${ActiveProxyProvider.torProxyUrl}")
+            LogRepository.i("[Controller] Tor settled (stable), switching engine to local Tor listener")
             // Through the mux when it is armed (Iran-bypass and explicit core-policy destinations go to the core first), else the engine itself moves.
             pointEngineAt("127.0.0.1", torPort, chain = true)
             delay(800.milliseconds)
@@ -1914,7 +1919,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 abortTorChain("Tor engine switch verify failed")
             }
         } else {
-            LogRepository.i("[Controller] Tor settled (stable) in ${config.torMode.rawValue} mode via ${ActiveProxyProvider.torProxyUrl}")
+            LogRepository.i("[Controller] Tor settled (stable) in ${config.torMode.rawValue} mode via local Tor listener")
             if (!verifyPortListening("127.0.0.1", torPort) || !probeSocksReady("127.0.0.1", torPort)) {
                 LogRepository.e("[Controller] Tor proxy verify failed on 127.0.0.1:$torPort - chain requires Tor, aborting")
                 abortTorChain("Tor proxy verify failed")
@@ -1941,7 +1946,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         if (status.value == ConnectionStatus.RUNNING) {
             notifyStatusChanged(appContext, ConnectionStatus.VALIDATING)
         }
-        LogRepository.i("[Controller] Tor-only mode, bringing up plain Tor without tunnel at $bindAddress")
+        LogRepository.i("[Controller] Tor-only mode, bringing up plain Tor without tunnel at configured local address")
         ensureCurrentStart(attemptId)
         runner.start(
             config,
@@ -2091,7 +2096,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                         val saved = ConnectionScout.SavedBest(alt.protocol, alt.endpoint, alt.transport, alt.label, alt.path)
                         scoutStartOverride = saved
                         effective = applySavedBest(effective, saved)
-                        LogRepository.w("[Controller] $msg -> next measured link ${alt.label} ${alt.endpoint}")
+                        LogRepository.w("[Controller] $msg -> next measured link [alternative route]")
                     } else {
                         scoutStartOverride = null
                         LogRepository.w("[Controller] $msg -> no measured link left, fresh scan")
@@ -2165,7 +2170,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             if (!switchEngineRouteAndAwait(host, enginePort, attemptId)) {
                 throw IllegalStateException("VPN engine could not switch to the active SOCKS entry point on port $enginePort")
             }
-            LogRepository.i("[Controller] TUN engine confirmed on the active SOCKS entry point $host:$enginePort")
+            LogRepository.i("[Controller] TUN engine confirmed on the active SOCKS entry point configured local host:$enginePort")
         }
         publishCoreActive(activeCorePort, attemptId)
         // Remember the exact live route (including a GOOL outer hop, transport, and proxy path) for Turbo's next warm core.
@@ -2341,7 +2346,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         } else {
             config
         }
-        LogRepository.i("[Controller] Starting core at $bindAddress (event-driven, awaiting core verdict)")
+        LogRepository.i("[Controller] Starting core at configured local address (event-driven, awaiting core verdict)")
         // Whatever is pooled for this port belongs to a core that is gone or about to be replaced on it.
         ensureCurrentStart(attemptId)
         LinkProbe.forgetPort(activeCorePort)
@@ -2497,7 +2502,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 runCatching { cleanup(attemptId) }
             } ?: LogRepository.w("[Controller] Stop teardown exceeded 10s safety bound")
         } catch (e: Exception) {
-            LogRepository.e("[Controller] Stop teardown error: ${e.localizedMessage}")
+            LogRepository.e("[Controller] Stop teardown error: connection details redacted")
         } finally {
             ActiveProxyProvider.psiphonProxyUrl = null
             ActiveProxyProvider.torProxyUrl = null
@@ -2711,7 +2716,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         val warmRoute = preWarmConfig?.let { ScoutRoutePlanner.currentCandidate(it) }
         if (warmRoute != null && ScoutRoutePlanner.routeKey(warmRoute) == key) cancelPreWarm()
         val cooldown = if (cooldownMs >= 60_000L) "${cooldownMs / 60_000L} min" else "${cooldownMs / 1_000L}s"
-        LogRepository.i("[Controller] exact route ${candidate.label} ${candidate.endpoint} set aside ($why): no pin, pre-warm, or probe for $cooldown")
+        LogRepository.i("[Controller] exact route [candidate route] set aside ($why): no pin, pre-warm, or probe for $cooldown")
     }
 
     private fun isRouteQuarantined(candidate: ScoutCandidate): Boolean {
@@ -2812,7 +2817,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         scoutStartOverride = ConnectionScout.SavedBest(best.protocol, best.endpoint, best.transport, best.label, best.path)
         scoutAlternates = ok.drop(1).toMutableList()
         ConnectionScout.rememberTop(appContext, result.results)
-        LogRepository.w("[Controller] measured search: ${best.label} ${best.endpoint} (latency=${best.latencyMs}ms kbps=${best.kbps}) is the next link, ${ok.size - 1} measured alternate(s) behind it")
+        LogRepository.w("[Controller] measured search: [best route] (latency=${best.latencyMs}ms kbps=${best.kbps}) is the next link, ${ok.size - 1} measured alternate(s) behind it")
         return true
     }
 
@@ -2953,12 +2958,12 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             newMux.start(initialHttpUpstream)
             ensureCurrentStart(attemptId)
             httpMux = newMux
-            LogRepository.i("[Controller] HTTP mux armed: http://$bindHost:${newMux.listenPort} -> core http $initialHttpUpstream")
+            LogRepository.i("[Controller] HTTP mux armed: http://configured local interface:${newMux.listenPort} -> core http core HTTP listener")
         } catch (e: Exception) {
             runCatching { candidateMux?.stop() }
             if (httpMux === candidateMux) httpMux = null
             if (e is CancellationException) throw e
-            LogRepository.w("[Controller] HTTP mux could not bind $bindHost:$selectedPort (${e.localizedMessage}) -> the cores expose their HTTP proxies directly")
+            LogRepository.w("[Controller] HTTP mux could not bind configured local interface:$selectedPort (connection details redacted) -> the cores expose their HTTP proxies directly")
             effectiveConfig = effectiveConfig.copy(httpPort = (activeCorePort + ConnectionScout.PROBE_HTTP_PORT_OFFSET).toString())
         }
         return effectiveConfig
@@ -3099,7 +3104,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
 
     private suspend fun waitForPortFree(host: String, port: Int, maxMs: Long): Boolean {
         val available = LocalPortAvailability.awaitBindable(host, listOf(port), maxMs)
-        if (!available) LogRepository.w("[Controller] port $port on $host is still not bindable after ${maxMs}ms")
+        if (!available) LogRepository.w("[Controller] port $port on configured local host is still not bindable after ${maxMs}ms")
         return available
     }
 
@@ -3223,7 +3228,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             !ConnectionStartPolicy.maySwitchScheduledRoute(_status.value)
         ) {
             live?.let { runCatching { it.runner.release() }; LinkProbe.forgetPort(it.port) }
-            LogRepository.i("[Scout] switch ${candidate.endpoint} ignored: the session is no longer in an established live state")
+            LogRepository.i("[Scout] switch [route] ignored: the session is no longer in an established live state")
             return false
         }
         if (chainWasUp && hm == null) {
@@ -3240,7 +3245,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         // the session bookkeeping points at another. The second switch is rejected and its measured core is released.
         if (coreSwitching.get()) {
             live?.let { runCatching { it.runner.release() }; LinkProbe.forgetPort(it.port) }
-            LogRepository.i("[Scout] another switch is already in progress -> ${candidate.endpoint} not switched to now")
+            LogRepository.i("[Scout] another switch is already in progress -> [route] not switched to now")
             return false
         }
         val makeBeforeBreakAvailable = m != null || hm != null || directTunnelSwitchAllowed
@@ -3251,7 +3256,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         }
         if (!coreSwitching.compareAndSet(false, true)) {
             live?.let { runCatching { it.runner.release() }; LinkProbe.forgetPort(it.port) }
-            LogRepository.i("[Scout] another switch won the handoff race -> ${candidate.endpoint} not switched to now")
+            LogRepository.i("[Scout] another switch won the handoff race -> [route] not switched to now")
             return false
         }
         val engineHost = sessionCfg.socksHost.takeIf { it.isNotBlank() } ?: "127.0.0.1"
@@ -3291,11 +3296,11 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                         }
                     }
                     if (rtt >= 0) {
-                        LogRepository.i("[Scout] adopting the measured core on ${candidate.label} ${candidate.endpoint} (port ${l.port}, answered in ${rtt}ms)")
+                        LogRepository.i("[Scout] adopting the measured core on [candidate route] (port ${l.port}, answered in ${rtt}ms)")
                         l
                     } else {
                         runCatching { l.runner.release() }
-                        LogRepository.w("[Scout] the measured core for ${candidate.endpoint} no longer answers (rtt=$rtt) -> a fresh core on the measured edge instead")
+                        LogRepository.w("[Scout] the measured core for [route] no longer answers (rtt=$rtt) -> a fresh core on the measured edge instead")
                         null
                     }
                 }
@@ -3313,14 +3318,14 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                     // retained flows, probe cores, muxes and sockets that are bound but not listening yet.
                     val cfg = if (target.httpProxyEnabled) target.copy(httpPort = (newPort + ConnectionScout.PROBE_HTTP_PORT_OFFSET).toString()) else target
                     val broughtUp = try {
-                        bringUp(started, cfg, "$bindHost:$newPort")
+                        bringUp(started, cfg, "configured local interface:$newPort")
                     } catch (e: CancellationException) {
                         runCatching { started.release() }
                         throw e
                     }
                     if (!broughtUp) {
                         runCatching { started.release() }
-                        LogRepository.w("[Scout] ${candidate.label} ${candidate.endpoint} did not validate on port $newPort -> no switch")
+                        LogRepository.w("[Scout] [candidate route] did not validate on port $newPort -> no switch")
                         return false
                     }
                     newRunner = started
@@ -3339,7 +3344,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                         runCatching { newRunner.release() }
                         LinkProbe.forgetPort(newPort)
                     }
-                    LogRepository.i("[Scout] candidate ${candidate.endpoint} measured, but the session stopped being live before handoff -> keeping the current route")
+                    LogRepository.i("[Scout] candidate [route] measured, but the session stopped being live before handoff -> keeping the current route")
                     return false
                 }
                 if (needsEngineSwitch) {
@@ -3390,7 +3395,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                         runCatching { newRunner.release() }
                         LinkProbe.forgetPort(newPort)
                     }
-                    LogRepository.i("[Scout] switch to ${candidate.endpoint} discarded: the session ended or a mux changed while the core was starting")
+                    LogRepository.i("[Scout] switch to [route] discarded: the session ended or a mux changed while the core was starting")
                     return false
                 }
                 engineSwitchRequested = false
@@ -3476,7 +3481,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                     "new_family" to ConnectionQualityDiagnostics.routeFamily(candidate),
                     "chain_up" to chainWasUp,
                 )
-                LogRepository.i("[Scout] tunnel moved to ${candidate.label} ${candidate.endpoint} on port $newPort via $handoff; the old core drains before release")
+                LogRepository.i("[Scout] tunnel moved to [candidate route] on port $newPort via $handoff; the old core drains before release")
                 return true
             }
             // All supported no-mux paths must use a staged core and an acknowledged engine handoff above.
@@ -3798,7 +3803,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            LogRepository.w("[Controller] selected Psiphon retry failed; the VPN/TUN remains up: ${e.localizedMessage}")
+            LogRepository.w("[Controller] selected Psiphon retry failed; the VPN/TUN remains up: connection details redacted")
             if (activeAttemptId.get() == attemptId) stopPsiphonForSelectedChainRetry(attemptId)
         } finally {
             if (activeAttemptId.get() == attemptId) psiphonChaining = false
@@ -3821,7 +3826,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
      */
     private fun raiseChainInBackground(cfg: AetherConfig, attemptId: Long) {
         val httpUpstream = "http://127.0.0.1:${httpEntryPoint(cfg)}"
-        LogRepository.i("[Controller] Direct ${cfg.protocol} ready -> the session runs on it now; Psiphon is raised over it in the background via $httpUpstream")
+        LogRepository.i("[Controller] Direct ${cfg.protocol} ready -> the session runs on it now; Psiphon is raised over it in the background via configured HTTP upstream")
         psiphonChaining = true
         chainRaiseJob?.cancel()
         chainRaiseJob = scope.launch {
@@ -3884,7 +3889,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                LogRepository.w("[Controller] the chain's bring-up failed: ${e.localizedMessage}")
+                LogRepository.w("[Controller] the chain's bring-up failed: connection details redacted")
             } finally {
                 rttCheck.cancel()
             }
@@ -3894,13 +3899,13 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             try {
                 if (ready) {
                     ActiveProxyProvider.psiphonProxyUrl = PsiphonController.getUpstreamProxy()
-                    LogRepository.i("[Controller] Psiphon over ${cfg.protocol} ready via ${ActiveProxyProvider.psiphonProxyUrl} (raised in the background)")
+                    LogRepository.i("[Controller] Psiphon over ${cfg.protocol} ready via local Psiphon listener (raised in the background)")
                     chainUp(cfg, attemptId)
                 } else {
                     chainNotReady(cfg, attemptId, "Psiphon not ready over ${cfg.protocol} after direct")
                 }
             } catch (e: Exception) {
-                LogRepository.w("[Controller] the chain's bring-up ended with an error: ${e.localizedMessage}")
+                LogRepository.w("[Controller] the chain's bring-up ended with an error: connection details redacted")
             }
         }
     }
@@ -4030,7 +4035,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            LogRepository.w("[Controller] VPN engine switch to $host:$port could not be confirmed (${e.localizedMessage})")
+            LogRepository.w("[Controller] VPN engine switch to configured local host:$port could not be confirmed (connection details redacted)")
             false
         } finally {
             engineSwitchAcks.remove(requestId)
@@ -4113,7 +4118,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         } catch (e: IllegalStateException) {
             // A cancelled attempt (CancellationException is an IllegalStateException) is not a verdict on the link.
             if (e is CancellationException || activeAttemptId.get() != attemptId) throw e
-            LogRepository.w("[Controller] no data plane ${bound / 1000}s after the core was started -> the direct ${config.protocol} link counts as down (${e.localizedMessage})")
+            LogRepository.w("[Controller] no data plane ${bound / 1000}s after the core was started -> the direct ${config.protocol} link counts as down (connection details redacted)")
             false
         }
     }
@@ -4167,7 +4172,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             liveScout.releaseCore()
             runCatching { live.runner.release() }
             LinkProbe.forgetPort(live.port)
-            LogRepository.w("[Controller] the search's winner ${winner.endpoint} has no live core -> connecting fresh on the edge")
+            LogRepository.w("[Controller] the search's winner [route] has no live core -> connecting fresh on the edge")
             return PreSearch(pinned, false, result)
         }
         val canAdoptWithoutMux = ConnectionStartPolicy.canAdoptMeasuredCoreWithoutMux(cfg.connectionMode)
@@ -4175,7 +4180,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             if (mux?.isActive != true) {
                 LogRepository.w("[Controller] user-port mux unavailable -> adopting the measured core on 127.0.0.1:${live.port} and routing the TUN directly to it")
             }
-            LogRepository.i("[Controller] session runs on the measured core itself: ${winner.label} ${winner.endpoint} (latency=${winner.latencyMs}ms kbps=${winner.kbps}) on 127.0.0.1:${live.port}, http ${live.httpPort}")
+            LogRepository.i("[Controller] session runs on the measured core itself: [winning route] (latency=${winner.latencyMs}ms kbps=${winner.kbps}) on 127.0.0.1:${live.port}, http ${live.httpPort}")
             return PreSearch(pinned.copy(httpPort = live.httpPort.toString()), true, result)
         }
         // The best core is gone or could not be adopted: its measured stand-in is the session instead of a fresh
@@ -4187,7 +4192,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             val altCfg = applySavedBest(cfg, alt)
             scoutStartOverride = alt
             if (adoptCore(standIn, attemptId)) {
-                LogRepository.w("[Controller] the best core did not hold -> session on the runner-up ${standIn.candidate.label} ${standIn.candidate.endpoint} (latency=${standIn.candidate.latencyMs}ms kbps=${standIn.candidate.kbps}) on 127.0.0.1:${standIn.port}, no second handshake")
+                LogRepository.w("[Controller] the best core did not hold -> session on the runner-up [runner-up route] (latency=${standIn.candidate.latencyMs}ms kbps=${standIn.candidate.kbps}) on 127.0.0.1:${standIn.port}, no second handshake")
                 // The edge that just lost its core is not a stand-in for the stand-in.
                 val standInKey = ScoutRoutePlanner.routeKey(standIn.candidate)
                 scoutAlternates = result.results.filter {
@@ -4201,7 +4206,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             scoutStartOverride = chosen
         }
         liveScout.releaseCore()
-        LogRepository.i("[Controller] connecting on the strongest measured link: ${winner.label} ${winner.endpoint} (latency=${winner.latencyMs}ms kbps=${winner.kbps})")
+        LogRepository.i("[Controller] connecting on the strongest measured link: [winning route] (latency=${winner.latencyMs}ms kbps=${winner.kbps})")
         return PreSearch(pinned, false, result)
     }
 
@@ -4216,7 +4221,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         // The search just measured this core; one bounded confirmation is enough before falling back to a fresh core.
         val rtt = if (up) LinkProbe.ping(live.port, "adopt", ConnectionScout.VERIFY_TIMEOUT_SEC, retryOnFailure = false) else -1
         if (rtt < 0) {
-            LogRepository.w("[Controller] measured core on ${live.candidate.endpoint} no longer answers (status $st) -> connecting fresh on the edge")
+            LogRepository.w("[Controller] measured core on [route] no longer answers (status $st) -> connecting fresh on the edge")
             return false
         }
         if (!verifyPortListening("127.0.0.1", live.port)) {
@@ -4232,7 +4237,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         httpMux?.takeIf { it.isActive }?.setUpstream(live.httpPort)
         attachRunner(runner)
         publishSessionSocksEndpoint(scoutSessionConfig)
-        LogRepository.i("[Controller] Adopting the measured core: ${live.candidate.endpoint} answered in ${rtt}ms -> session on 127.0.0.1:${live.port} (http ${live.httpPort}), no second handshake")
+        LogRepository.i("[Controller] Adopting the measured core: [route] answered in ${rtt}ms -> session on 127.0.0.1:${live.port} (http ${live.httpPort}), no second handshake")
         notifyStatusChanged(appContext, ConnectionStatus.DATAPLANE_VALIDATED)
         notifyStatusChanged(appContext, ConnectionStatus.SOCKS_READY)
         return true
@@ -4309,12 +4314,12 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                     result.copy(source = "edge", countryCode = directExit2?.countryCode?.uppercase() ?: result.countryCode, ip = directExit2?.ip ?: result.ip,
                         pingMs = directLatency, kbps = directKbps, directPingMs = -1, directKbps = -1)
                 } else result
-                LogRepository.i("[Fastest] $source link measured through 127.0.0.1:$port: exit=${result.ip} ${result.countryCode} latency=${latency}ms kbps=$kbps" +
+                LogRepository.i("[Fastest] $source link measured through 127.0.0.1:$port: exitCountry=${result.countryCode} latency=${latency}ms kbps=$kbps" +
                     (if (directLatency >= 0) " | direct core: latency=${directLatency}ms kbps=$directKbps" else ""))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                LogRepository.w("[Fastest] measurement failed: ${e.localizedMessage}")
+                LogRepository.w("[Fastest] measurement failed: connection details redacted")
             } finally {
                 Bridge.fastestMeasuring.value = false
             }
@@ -4328,7 +4333,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 try {
                     done.complete(block())
                 } catch (e: Throwable) {
-                    LogRepository.w("[Controller] $label failed: ${e.message}")
+                    LogRepository.w("[Controller] $label failed: connection details redacted")
                     done.complete(null)
                 }
             }

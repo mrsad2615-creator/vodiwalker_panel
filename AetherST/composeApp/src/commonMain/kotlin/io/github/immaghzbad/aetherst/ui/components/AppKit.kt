@@ -155,15 +155,17 @@ fun IosPickerRow(icon: ImageVector,
      onOptionSelected: (Int) -> Unit,
      scaleFactor: Float = 1f,
      onClickOverride: (() -> Unit)? = null,
-    enabled: Boolean = true) {
+    enabled: Boolean = true,
+    valueContent: (@Composable () -> Unit)? = null,
+    optionContent: (@Composable (Int) -> Unit)? = null) {
     var expanded by remember { mutableStateOf(false) }
     Box { Row(modifier = Modifier.fillMaxWidth().clickable(enabled = enabled) { if (onClickOverride != null) onClickOverride() else expanded = true }.padding(horizontal = 16.dp, vertical = 14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) { IosIconBadge(icon = icon, backgroundColor = iconBg, scaleFactor = scaleFactor)
          Spacer(modifier = Modifier.width(12.dp))
          Text(title, fontWeight = FontWeight.Medium, color = if (enabled) Color.White else Color.White.copy(alpha = 0.35f), fontSize = 15.sp) }
-         Row(verticalAlignment = Alignment.CenterVertically) { Text(value, color = if (enabled) IosSecondaryLabel else IosSecondaryLabel.copy(alpha = 0.35f), maxLines = 1, fontSize = 13.sp)
+         Row(verticalAlignment = Alignment.CenterVertically) { if (valueContent != null) valueContent() else Text(value, color = if (enabled) IosSecondaryLabel else IosSecondaryLabel.copy(alpha = 0.35f), maxLines = 1, fontSize = 13.sp)
          Spacer(modifier = Modifier.width(4.dp))
          Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = if (enabled) IosSecondaryLabel else IosSecondaryLabel.copy(alpha = 0.35f), modifier = Modifier.size(18.dp)) } }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }, modifier = Modifier.background(IosGroupBg)) { options.forEachIndexed { index, option -> DropdownMenuItem(text = { Text(option, color = Color.White, fontSize = 14.sp) }, onClick = { onOptionSelected(index)
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }, modifier = Modifier.background(IosGroupBg)) { options.forEachIndexed { index, option -> DropdownMenuItem(text = { if (optionContent != null) optionContent(index) else Text(option, color = Color.White, fontSize = 14.sp) }, onClick = { onOptionSelected(index)
             expanded = false }) } } }
 }
 

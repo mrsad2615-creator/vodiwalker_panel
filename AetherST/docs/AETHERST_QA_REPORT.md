@@ -61,10 +61,10 @@
 5. verify signature/manifest/alignment و clean install روی emulator دارای KVM.
 6. نصب و آزمون عملی روی POCO X3 Pro / Android 12؛ جداگانه ثبت شود و با emulator جایگزین نشود.
 
-## به‌روزرسانی افزایشی QA — Cloak (2026-12-02)
+## به‌روزرسانی افزایشی QA — Cloak و IPv6 TUN (2026-12-31)
 
-- روی worktree مبتنی بر `729f3ed`، تست native `app/src/test/native/cloak_listener_test.c` با GCC محلی build و اجرا شد: loopback bind/connect، حفظ wildcard برای CLI و رد پورت منفی همگی pass شدند.
-- تست‌های pure Kotlin `CloakStartupReadinessTest` افزوده شدند؛ در sandbox JDK/Kotlin/Gradle وجود ندارد، پس هنوز اجرا نشده‌اند.
-- workflow `.github/workflows/aetherst-android-debug.yml` برای اجرای GCC regression test و Android build/JNI compilation به‌روزرسانی شده است؛ checkهای این patch تا اجرای workflow **pending** هستند.
-- listener readiness فقط تأیید bind/listen محلی است؛ تأیید MASQUE remote path، Android firewall/LAN isolation، foreground lifecycle یا عملکرد روی POCO X3 Pro نیست.
-- `TunStackPolicyTest` افزوده شد: دو تلاش dual-stack پیش از IPv4-only، رد IPv4-only با leak protection روشن، و حفظ fallback با گزینهٔ خاموش. تغییر `establishVpnTun()` خطای نصب `::/0` را دیگر پنهان نمی‌کند و null از `establish()` را به‌عنوان علت امتحان candidate بعدی می‌شمارد. این JUnit روی sandbox اجرا نشده و Android route/kernel یا عدم‌نشت فیزیکی را تأیید نمی‌کند.
+- Patch بر پایهٔ `729f3ed` در commit `11bd5bd9b2e0d6c4f5e643159878abe5c4df28db` ثبت و روی branch PR #6 push شد. تست native `app/src/test/native/cloak_listener_test.c` با GCC محلی build و اجرا شد: loopback bind/connect، حفظ wildcard برای CLI و رد پورت منفی pass شدند.
+- CI run `52962741686` برای همین commit در پایان **موفق** بود: تست native GCC، Desktop JVM compile، Android debug APK build، همهٔ app unit/Robolectric tests از جمله `CloakStartupReadinessTest` و `TunStackPolicyTest`، Roborazzi screenshots، lint/detekt و quality gate اجرا شدند. تست‌های unit/Robolectric در اجرای نخست به‌علت HTTP 429 از Maven Central در دانلود dependency ناموفق شدند؛ retry job موفق شد. quality score برابر 93.0/100 (pass) بود؛ lint صفر error و warning گزارش کرد و detekt هفت finding فهرست کرد.
+- workflow `.github/workflows/aetherst-android-debug.yml` تست native را با GCC اجرا می‌کند. به‌سبب `[verify-only]`، انتشار APK و clean-emulator install/verification اجرا نشدند.
+- Cloak JNI اکنون به loopback bind می‌کند و readiness فقط پس از bind/listen موفق گزارش می‌شود. اگر Cloak پشتیبانی‌شده انتخاب شود ولی listener یا peer loopback تأیید نشود، startup به MASQUE بدون Cloak ادامه نمی‌دهد. این readiness تأیید MASQUE remote path، Android firewall/LAN isolation، foreground lifecycle یا عملکرد روی POCO X3 Pro نیست.
+- `TunStackPolicyTest` ترتیب دو candidate dual-stack، رد IPv4-only هنگام حفاظت روشن و حفظ fallback هنگام خاموش‌بودن را پوشش می‌دهد. خطای نصب `::/0` دیگر پنهان نمی‌شود و null از `establish()` باعث امتحان candidate بعدی می‌شود. قبولی CI منطق policy و build را تأیید می‌کند، نه نصب route/kernel یا عدم‌نشت واقعی packet؛ آزمون Android 12/MIUI و POCO X3 Pro همچنان لازم است.

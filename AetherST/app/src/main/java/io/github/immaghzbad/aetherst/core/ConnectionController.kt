@@ -3149,6 +3149,9 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         if (waitForRunnerAndListenerBindingsFree(runners, bindings, initialWaitMs, description)) return true
         val signalled = CoreOrphans.killOrphanCores(appContext)
         if (signalled > 0) LogRepository.w("[Controller] requested termination of $signalled remaining app-owned core process(es) before retrying the listener drain")
+        // A helper child that inherited a listener is not an exe-name match; reap whoever still holds these ports.
+        val reapedOwners = CoreOrphans.reapListenerOwners(bindings.map { it.port }.toSet())
+        if (reapedOwners > 0) LogRepository.w("[Controller] terminated $reapedOwners same-app process(es) still holding a required listener port")
         val remainingWaitMs = totalWaitMs - initialWaitMs
         return remainingWaitMs > 0L &&
             waitForRunnerAndListenerBindingsFree(runners, bindings, remainingWaitMs, "$description after core reap")

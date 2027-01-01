@@ -598,7 +598,14 @@ class AetherProcessRunner(private val context: Context, private var probeMode: B
                 httpProxyEnabled = config.httpProxyEnabled,
                 httpProxyPort = coreHttpPortTag.toIntOrNull() ?: 0,
             )
-            if (!LocalPortAvailability.awaitBindable(bindHost, portsToCheck, PORT_BIND_WAIT_MS)) {
+            var portsFree = LocalPortAvailability.awaitBindable(bindHost, portsToCheck, 1_000L)
+            if (!portsFree) {
+                // A same-app helper that inherited the listener outlives its parent core. Name it and reap it before
+                // deciding the port is really taken, instead of refusing every start until the old listener leaves.
+                CoreOrphans.reapListenerOwners(portsToCheck.toSet())
+                portsFree = LocalPortAvailability.awaitBindable(bindHost, portsToCheck, PORT_BIND_WAIT_MS)
+            }
+            if (!portsFree) {
                 val blocked = LocalPortAvailability.unavailablePorts(bindHost, portsToCheck).ifEmpty { portsToCheck }
                 val blockedDescription = blocked.joinToString { port ->
                     if (port == socksPort) "SOCKS port $port" else "HTTP proxy port $port"
@@ -1050,6 +1057,82 @@ object CoreOrphans {
                 signalled++
                 LogRepository.w("[Core] orphan core process $pid termination requested (owned binary still held its ports)")
             }
+        }
+        return signalled
+    }
+
+    /** One same-UID process holding a LISTEN socket on a port this app needs. */
+    internal data class ListenerOwner(val pid: Int, val port: Int, val description: String)
+
+    /** Result of [listenerOwners]: the owners we may terminate, and the ports whose holder /proc hid from us. */
+    internal data class ListenerScan(val owners: List<ListenerOwner>, val unreadablePorts: Set<Int>)
+
+    /**
+     * Maps LISTEN sockets on [wanted] ports to their inode, from the lines of /proc/net/tcp or /proc/net/tcp6.
+     * State 0A is TCP_LISTEN; field 1 is local "HEX_ADDR:HEX_PORT" and field 9 is the inode.
+     */
+    internal fun parseListenInodes(procNetLines: List<String>, wanted: Set<Int>): Map<Long, Int> {
+        val inodes = LinkedHashMap<Long, Int>()
+        for (line in procNetLines.drop(1)) {
+            val fields = line.trim().split(Regex("\\s+"))
+            if (fields.size < 10 || fields[3] != "0A") continue
+            val port = fields[1].substringAfterLast(':').toIntOrNull(16) ?: continue
+            if (port !in wanted) continue
+            val inode = fields[9].toLongOrNull() ?: continue
+            if (inode != 0L) inodes[inode] = port
+        }
+        return inodes
+    }
+
+    /**
+     * Finds same-UID processes that hold a LISTEN socket on [ports]. A core's helper child inherits the listening
+     * socket, so killing the core's own pid leaves the port held, and the exe-name match in [killOrphanCores] never
+     * sees that child. Only this app's UID is considered, so another app's listener is never a target.
+     */
+    internal fun listenerOwners(ports: Set<Int>): ListenerScan {
+        val wanted = ports.filter { it in 1..65_535 }.toSet()
+        if (wanted.isEmpty()) return ListenerScan(emptyList(), emptySet())
+        val inodes = LinkedHashMap<Long, Int>()
+        for (name in listOf("/proc/net/tcp", "/proc/net/tcp6")) {
+            val lines = runCatching { File(name).readLines() }.getOrNull() ?: continue
+            inodes.putAll(parseListenInodes(lines, wanted))
+        }
+        if (inodes.isEmpty()) return ListenerScan(emptyList(), emptySet())
+
+        val ownUid = android.os.Process.myUid()
+        val ownPid = android.os.Process.myPid()
+        val matched = mutableSetOf<Long>()
+        val owners = mutableListOf<ListenerOwner>()
+        val entries = runCatching { File("/proc").listFiles() }.getOrNull().orEmpty()
+        for (entry in entries) {
+            val pid = entry.name.toIntOrNull() ?: continue
+            if (pid == ownPid) continue
+            if (processUid(entry) != ownUid) continue
+            val fds = runCatching { File(entry, "fd").listFiles() }.getOrNull() ?: continue
+            for (fd in fds) {
+                val target = runCatching { android.system.Os.readlink(fd.path) }.getOrNull() ?: continue
+                if (!target.startsWith("socket:[")) continue
+                val inode = target.removePrefix("socket:[").removeSuffix("]").toLongOrNull() ?: continue
+                val port = inodes[inode] ?: continue
+                matched += inode
+                val description = processExecutables(entry).firstOrNull() ?: "unknown executable"
+                owners += ListenerOwner(pid, port, description)
+            }
+        }
+        val unreadable = inodes.filterKeys { it !in matched }.values.toSet()
+        return ListenerScan(owners.distinctBy { it.pid to it.port }, unreadable)
+    }
+
+    /** Terminates the same-UID listener owners found by [listenerOwners]. Returns how many were signalled. */
+    fun reapListenerOwners(ports: Set<Int>): Int {
+        val scan = listenerOwners(ports)
+        var signalled = 0
+        for (owner in scan.owners.distinctBy { it.pid }) {
+            LogRepository.w("[Core] port ${owner.port} is held by same-app process ${owner.pid} (${owner.description}); terminating it")
+            if (runCatching { android.os.Process.killProcess(owner.pid); true }.getOrDefault(false)) signalled++
+        }
+        if (scan.unreadablePorts.isNotEmpty()) {
+            LogRepository.w("[Core] port(s) ${scan.unreadablePorts.sorted().joinToString()} are held by a process /proc does not let this app inspect; cannot reap it")
         }
         return signalled
     }

@@ -14,21 +14,20 @@ import kotlin.math.min
  * - [utility]: one number per link from the probe score, discounted by how sure the measurement is (one sample
  *   is a hint, three are a fact) and by the edge's track record.
  * - [decide]: the explicit switch decision with its margin and cost, able to say why in one line.
- * - [Tuning]: how each signal (silent / slow / throughput / rising RTT) has been doing; nudged by outcomes so an agent that
+ * - [Tuning]: how each signal (silent / slow / throughput) has been doing; nudged by outcomes so an agent that
  *   cries wolf calms down and one that misses deaths wakes up.
  */
 object LinkIntelligence {
+    /** A candidate that came up and answered is promotable. The stricter throughput gate was removed: it rejected every route on a weak link. */
+    fun isPromotionEligible(candidate: ScoutCandidate): Boolean = candidate.ok
+
+    fun utility(candidate: ScoutCandidate, reliability: Float = 0.5f): Float =
+        utility(candidate.score, candidate.samples, reliability)
+
     const val SIGNAL_SILENT = 0
     const val SIGNAL_SLOW = 1
     const val SIGNAL_THROUGHPUT = 2
     const val SIGNAL_TREND = 3
-
-    /** Normal live handoffs and hot standbys need two successful HTTP downloads, independent of RTT samples. */
-    const val SAFE_HANDOFF_MIN_THROUGHPUT_SAMPLES = 2
-
-    /** A single download is enough only for a silent or independently measured unusable current route. */
-    fun handoffMinimumThroughputSamples(currentPathUnsuitable: Boolean): Int =
-        if (currentPathUnsuitable) 1 else SAFE_HANDOFF_MIN_THROUGHPUT_SAMPLES
 
     private const val KEY_MEMORY = "scout_edge_memory"
     private const val KEY_TUNING = "scout_agent_tuning"
@@ -197,22 +196,6 @@ object LinkIntelligence {
      */
     fun utility(score: Float, samples: Int, reliability: Float): Float = score * confidence(samples) * (0.7f + 0.3f * reliability)
 
-    fun utility(candidate: ScoutCandidate, reliability: Float = 0.5f): Float =
-        utility(candidate.score, candidate.samples, reliability)
-
-    /**
-     * Whether this candidate can be promoted at startup. A successful latency request alone is only evidence that
-     * some traffic answered; promotion also requires a usable download through the same route. Live handoffs apply
-     * the stricter [isSafeHandoffEligible] rule and require independently repeated throughput evidence.
-     */
-    fun isPromotionEligible(candidate: ScoutCandidate): Boolean =
-        candidate.ok && candidate.samples > 0 &&
-            LinkJudgement.hasUsableDataPlane(candidate.latencyMs, candidate.kbps)
-
-    /** A hot standby (or an ordinary live handoff) needs repeatable speed evidence; emergency recovery is decided separately. */
-    fun isSafeHandoffEligible(candidate: ScoutCandidate): Boolean =
-        isPromotionEligible(candidate) && candidate.throughputSamples >= SAFE_HANDOFF_MIN_THROUGHPUT_SAMPLES
-
     /** The switch decision, with everything it was based on so the log can say it in one line. */
     class Decision(
         val switch: Boolean,
@@ -235,60 +218,25 @@ object LinkIntelligence {
      * a faded link is replaced by anything stronger (margin 1.05, no cost); a healthy one only by a clearly
      * better link (margin 1.2), and while the user is downloading the switch itself costs a short dip, so the bar
      * is higher still — and with the chain up, by [CHAIN_SWITCH_COST] more. The throughput guard stays: the number
-     * on the dashboard has to go up, not just the score. Ordinary live handoffs still need two independent downloads;
-     * one is sufficient only when there is no current route, or the current route is positively known to be silent or
-     * below its quality floor. An unanswered current measurement alone does not qualify. The candidate still needs a
-     * usable measured data plane.
+     * on the dashboard has to go up, not just the score.
      */
-    fun decide(
-        current: ScoutCandidate?,
-        currentSamples: Int,
-        best: ScoutCandidate,
-        bestSamples: Int,
-        bestReliability: Float,
-        faded: Boolean,
-        busy: Boolean,
-        chainUp: Boolean = false,
-        allowSingleSampleRecovery: Boolean = false,
-    ): Decision {
+    fun decide(current: ScoutCandidate?, currentSamples: Int, best: ScoutCandidate, bestSamples: Int, bestReliability: Float, faded: Boolean, busy: Boolean, chainUp: Boolean = false): Decision {
         val margin = if (faded) 1.05f else 1.2f
         val cost = if (faded) 0f else 0.03f + (if (busy) 0.03f else 0f) + (if (chainUp) CHAIN_SWITCH_COST else 0f)
         val cur = current
-        val noLiveRoute = cur == null || !cur.ok
+        if (cur == null || !cur.ok) {
+            return Decision(true, 0f, utility(best.score, bestSamples, bestReliability), margin, cost, "no live link to keep")
+        }
+        val curU = utility(cur.score, currentSamples, 1f)
         val bestU = utility(best.score, bestSamples, bestReliability)
-        val curU = cur?.takeIf { it.ok }?.let { utility(it.score, currentSamples, 1f) } ?: 0f
-        if (!isPromotionEligible(best) || bestSamples <= 0) {
-            return Decision(false, curU, bestU, margin, cost, "candidate has no usable data-plane measurement")
-        }
-        val singleSampleRecovery = cur == null || allowSingleSampleRecovery
-        val requiredThroughputSamples = handoffMinimumThroughputSamples(singleSampleRecovery)
-        if (best.throughputSamples < requiredThroughputSamples) {
-            return Decision(false, curU, bestU, margin, cost, "candidate throughput lacks independent confirmation")
-        }
-        if (noLiveRoute) {
-            val reason = when {
-                (cur == null || cur.ok == false) &&
-                    best.throughputSamples < SAFE_HANDOFF_MIN_THROUGHPUT_SAMPLES ->
-                    "no live link to keep; one usable recovery sample"
-                cur?.ok == false && !allowSingleSampleRecovery ->
-                    "current measurement inconclusive; two-sample recovery"
-                else -> "no live link to keep"
-            }
-            return Decision(true, 0f, bestU, margin, cost, reason)
-        }
-        val live = cur ?: return Decision(false, curU, bestU, margin, cost, "no live link to keep")
         val need = curU * margin + cost
         val kbpsMargin = if (faded) 1.0f else 1.25f
-        val throughputGuardFailed = live.kbps > 0 && best.kbps > 0 && best.kbps < live.kbps * kbpsMargin
-        val clearsSwitchBar = bestU >= need && !throughputGuardFailed
         val reason = when {
             bestU < need -> "not enough gain"
-            throughputGuardFailed -> "throughput ${best.kbps} < ${live.kbps} × $kbpsMargin"
-            allowSingleSampleRecovery && best.throughputSamples < SAFE_HANDOFF_MIN_THROUGHPUT_SAMPLES ->
-                "current path confirmed unsuitable; one usable recovery sample"
+            cur.kbps > 0 && best.kbps > 0 && best.kbps < cur.kbps * kbpsMargin -> "throughput ${best.kbps} < ${cur.kbps} × $kbpsMargin"
             else -> "clearly stronger"
         }
-        return Decision(clearsSwitchBar, curU, bestU, margin, cost, reason)
+        return Decision(bestU >= need && reason == "clearly stronger", curU, bestU, margin, cost, reason)
     }
 
     /**

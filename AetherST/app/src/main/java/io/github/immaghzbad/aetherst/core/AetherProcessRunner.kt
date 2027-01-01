@@ -951,7 +951,8 @@ class AetherProcessRunner(private val context: Context, private var probeMode: B
                     }
                     // Logged for every core, the session core included (it is the one with a port tag): this line is the
                     // only evidence that the automatic list reached the core the user is actually connected through.
-                    LogRepository.i("[AdBlock] core routing${if (corePortTag.isEmpty()) \"\" else \" (port $corePortTag)\"}: $adWritten ad/tracker domains blocked (list of $adCount)")
+                    val coreLabel = if (corePortTag.isEmpty()) "" else " (port $corePortTag)"
+                    LogRepository.i("[AdBlock] core routing$coreLabel: $adWritten ad/tracker domains blocked (list of $adCount)")
                 }
                 content.append("\n")
             }

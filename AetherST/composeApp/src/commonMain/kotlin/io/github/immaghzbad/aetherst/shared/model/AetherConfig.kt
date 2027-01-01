@@ -191,6 +191,8 @@ data class AetherConfig(
     val iranBypassApps: Boolean = true,
     /** Every installed app whose package name starts with `ir.` (the Iranian reverse-domain prefix: ir.snapp, ir.tapsi, ir.digikala, ...) bypasses the tunnel too, without waiting for a curated list. */
     val iranBypassAutoApps: Boolean = true,
+    /** Block ad and tracker domains (HaGeZi Multi PRO, downloaded at run time). Enforced by the bridge engine. */
+    val adBlockEnabled: Boolean = false,
     val iranCustomDomains: Set<String> = emptySet(),
     val iranCustomApps: Set<String> = emptySet(),
     val teamName: String = "",
@@ -408,6 +410,13 @@ data class AetherConfig(
     fun isPsiphonChainSelected(): Boolean = isPsiphonActive() && !psiphonOnly
 
     fun isTorActive(): Boolean = chainProvider == ChainProvider.TOR && torEnabled
+
+    /**
+     * True when the whole device goes through the tunnel. A list of selected apps always wins: when any app is
+     * selected, only those apps are tunneled, even if "tunnel all apps" is on. Computed from saved fields, so it is
+     * not stored.
+     */
+    val wholeDeviceRouting: Boolean get() = tunnelAllApps && tunneledPackages.isEmpty()
 }
 
 /** How the next connect picks its route. NORMAL: configured route. TURBO: connect immediately on remembered/configured route.

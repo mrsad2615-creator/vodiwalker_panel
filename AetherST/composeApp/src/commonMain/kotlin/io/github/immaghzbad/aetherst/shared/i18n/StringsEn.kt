@@ -267,6 +267,8 @@ object StringsEn : AppStrings {
     override val IPV6_LEAK = "IPv6 Leak Protection"
     override val IPV6_LEAK_SUB = "Force all IPv6 traffic through tunnel"
     override val IRAN_BYPASS = "Iranian Sites Direct"
+    override val AD_BLOCK = "Block ads and trackers"
+    override val AD_BLOCK_SUB = "Blocks ad and tracker domains (HaGeZi Pro list, downloaded and refreshed weekly). Works through the SOCKS/TUN engine; some ads on the same server may still load."
     override val IRAN_BYPASS_SUB = "Iranian domains and IP ranges skip the tunnel: full speed, banking and government sites work"
     override val IRAN_BYPASS_APPS = "Iranian Apps Direct"
     override val IRAN_BYPASS_APPS_SUB = "Iranian banking, taxi, shop and operator apps use the real internet connection"

@@ -12,7 +12,11 @@ internal object LocalPortAvailability {
         if (port !in 1..65_535) return false
         return runCatching {
             ServerSocket().use { server ->
-                server.reuseAddress = false
+                // SO_REUSEADDR must match the cores and SocksMux, which bind with it. Without it, a port whose
+                // previous connections are still in TIME_WAIT (no listener left) looks occupied for ~60 s, so every
+                // scout probe slot and the core's own preflight report "still occupied" even though the core could
+                // bind. On Linux/Android a live listener still blocks a reuse-enabled bind, so this check stays strict.
+                server.reuseAddress = true
                 val normalizedHost = host.removeSurrounding("[", "]")
                 val address = if (normalizedHost.isBlank() || normalizedHost == "0.0.0.0") {
                     InetSocketAddress(port)

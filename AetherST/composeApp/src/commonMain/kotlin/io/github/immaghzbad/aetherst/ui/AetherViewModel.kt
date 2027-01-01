@@ -221,6 +221,7 @@ class AetherViewModel(platformContext: PlatformContext) : ViewModel() {
                 oldConfig.ipMode != effectiveNewConfig.ipMode ||
                 oldConfig.mtu != effectiveNewConfig.mtu ||
                 oldConfig.tunnelEngine != effectiveNewConfig.tunnelEngine ||
+                oldConfig.adBlockEnabled != effectiveNewConfig.adBlockEnabled ||
                 oldConfig.ipv6Leak != effectiveNewConfig.ipv6Leak ||
                 oldConfig.socksPort != effectiveNewConfig.socksPort ||
                 oldConfig.socksHost != effectiveNewConfig.socksHost ||

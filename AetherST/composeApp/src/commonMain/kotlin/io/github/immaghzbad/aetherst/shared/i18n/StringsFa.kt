@@ -267,6 +267,8 @@ object StringsFa : AppStrings {
     override val IPV6_LEAK = "جلوگیری از نشت IPv6"
     override val IPV6_LEAK_SUB = "همه IPv6 رو از تونل رد می‌کنه"
     override val IRAN_BYPASS = "سایت‌های ایرانی مستقیم"
+    override val AD_BLOCK = "مسدودسازی تبلیغات و ردیاب‌ها"
+    override val AD_BLOCK_SUB = "دامنه‌های تبلیغاتی و ردیاب را مسدود می‌کند (فهرست HaGeZi Pro که به‌صورت هفتگی دانلود و به‌روز می‌شود). از موتور SOCKS/TUN استفاده می‌کند؛ ممکن است برخی تبلیغات روی همان سرور همچنان بارگذاری شوند."
     override val IRAN_BYPASS_SUB = "دامنه‌ها و آی‌پی‌های ایرانی از تونل رد نمی‌شن: سرعت کامل، سایت بانک و دولت بدون مشکل"
     override val IRAN_BYPASS_APPS = "اپلیکیشن‌های ایرانی مستقیم"
     override val IRAN_BYPASS_APPS_SUB = "اپ بانک، اسنپ، دیجی‌کالا، بازار و سیم‌کارت‌ها از اینترنت خود گوشی استفاده می‌کنن"

@@ -40,11 +40,20 @@ object IpInfoRepository {
     private const val PROXY_SOURCES = 2
     private const val EXIT_SOURCES = 2
     private const val EXIT_TIMEOUT_MS: Long = 10_000L
-    /** The exit of a tunnel does not change within a session: one lookup per proxy port per [EXIT_CACHE_TTL_MS]. */
+    /** The exit of a tunnel does not change within a session: one lookup per proxy endpoint per [EXIT_CACHE_TTL_MS]. */
     private const val EXIT_CACHE_TTL_MS: Long = 2 * 60_000L
     /** A tunnel lookup younger than this answers every queued caller (see fetchIpInfo). */
     private const val TUNNEL_LOOKUP_FRESH_MS = 10_000L
-    private var exitCache: Triple<Int, Long, ExitCountry?>? = null
+    private data class ProxyEndpointKey(val host: String, val port: Int)
+    private data class LookupKey(val endpoint: ProxyEndpointKey?, val provider: IpInfoProvider)
+    private data class ExitCacheEntry(val key: ProxyEndpointKey, val atMs: Long, val result: ExitCountry)
+    private enum class LookupStart { STALE, REUSE, START }
+
+    @Volatile private var stateGeneration = 0L
+    @Volatile private var exitCacheGeneration = 0L
+    @Volatile private var exitCache: ExitCacheEntry? = null
+    @Volatile private var visibleLookupKey: LookupKey? = null
+    @Volatile private var lastTunnelOkKey: LookupKey? = null
 
     private val geoProviders = setOf(
         IpInfoProvider.IPSB,
@@ -88,10 +97,18 @@ object IpInfoRepository {
     suspend fun fetchExitCountry(socksHost: String = "127.0.0.1", socksPort: Int = 1819, useProxy: Boolean = true): ExitCountry? {
         // The dashboard, the connect flow and the measurement row all ask for the same exit within seconds of each
         // other: the first answer is reused instead of racing the services (and loading the fresh tunnel) again.
-        if (useProxy) {
-            exitCache?.let { (port, at, cached) ->
-                if (port == socksPort && cached != null && System.currentTimeMillis() - at < EXIT_CACHE_TTL_MS) return cached
-            }
+        val endpointKey = socksHost.toEndpointHost().let { ProxyEndpointKey(it, socksPort) }
+        val (cacheGeneration, cachedResult) = synchronized(this) {
+            val cached = if (useProxy) {
+                exitCache?.takeIf {
+                    it.key == endpointKey && System.currentTimeMillis() - it.atMs < EXIT_CACHE_TTL_MS
+                }?.result
+            } else null
+            exitCacheGeneration to cached
+        }
+        if (cachedResult != null) {
+            if (!useProxy || cacheGeneration == exitCacheGeneration) return cachedResult
+            return null
         }
         val base = if (useProxy) proxySources(socksHost, socksPort) else directSources()
         val ordered = base.filter { geoProviders.contains(it.first) }.shuffled().take(EXIT_SOURCES)
@@ -105,64 +122,123 @@ object IpInfoRepository {
         val via = named.first.rawValue
         LogRepository.i("Exit country lookup via $via completed ($code)", "IpWhois")
         val answer = ExitCountry(ip, code, via)
-        if (useProxy) exitCache = Triple(socksPort, System.currentTimeMillis(), answer)
+        if (useProxy) {
+            val stored = synchronized(this) {
+                if (cacheGeneration != exitCacheGeneration) false
+                else {
+                    exitCache = ExitCacheEntry(endpointKey, System.currentTimeMillis(), answer)
+                    true
+                }
+            }
+            if (!stored) return null
+        }
         return answer
     }
 
     /** The last tunnel lookup that answered, and when: callers queued behind it take its answer instead of asking again. */
     @Volatile private var lastTunnelOkAt = 0L
-    @Volatile private var lastTunnelOkPort = -1
 
     suspend fun fetchIpInfo(socksHost: String = "127.0.0.1", socksPort: Int = 1819, useProxy: Boolean = true, provider: IpInfoProvider = IpInfoProvider.AUTO) {
+        val endpointKey = if (useProxy) ProxyEndpointKey(socksHost.toEndpointHost(), socksPort) else null
+        val lookupKey = LookupKey(endpointKey, provider)
+        // Capture before waiting for the mutex: a reset while this request is queued must invalidate it too.
+        val requestGeneration = stateGeneration
         mutex.lock()
         try {
-            // Every caller used to run its own fan-out of providers over the link (1.17.1: five to eight rounds
-            // per connect, next to the throughput measurement). One that queued up behind a fresh answer takes it.
-            if (useProxy && lastTunnelOkPort == socksPort && System.currentTimeMillis() - lastTunnelOkAt < TUNNEL_LOOKUP_FRESH_MS && _ipInfo.value.ip.isNotEmpty()) {
-                LogRepository.i("Tunnel IP lookup answered ${(System.currentTimeMillis() - lastTunnelOkAt) / 1000}s ago; not asking again", "IpWhois")
-                return
+            when (beginLookup(requestGeneration, lookupKey, useProxy)) {
+                LookupStart.STALE -> return
+                LookupStart.REUSE -> {
+                    if (!isCurrentLookup(requestGeneration, lookupKey)) return
+                    LogRepository.i("Tunnel IP lookup was ${(System.currentTimeMillis() - lastTunnelOkAt) / 1000}s ago; reusing the current endpoint result", "IpWhois")
+                    return
+                }
+                LookupStart.START -> Unit
             }
-            _ipInfo.value = _ipInfo.value.copy(isLoading = true, error = null)
             withContext(Dispatchers.Default) {
+                if (!isCurrentLookup(requestGeneration, lookupKey)) return@withContext
                 if (!useProxy) {
                     LogRepository.i("Querying public IP (direct)...", "IpWhois")
                     val result = fetchParallelDirect(provider)
                     if (result != null) {
-                        _ipInfo.value = result
-                        LogRepository.i("Direct IP lookup completed (${result.country})", "IpWhois")
+                        if (publishLookupResult(requestGeneration, lookupKey, result, useProxy = false)) {
+                            LogRepository.i("Direct IP lookup completed (${result.country})", "IpWhois")
+                        }
                         return@withContext
                     }
                 } else {
                     delay(300.milliseconds)
                     for (attempt in 1..3) {
+                        if (!isCurrentLookup(requestGeneration, lookupKey)) return@withContext
                         LogRepository.i("Querying public IP via tunnel attempt $attempt...", "IpWhois")
                         val result = fetchParallelViaProxy(socksHost, socksPort, provider)
                         if (result != null) {
-                            _ipInfo.value = result
-                            lastTunnelOkAt = System.currentTimeMillis()
-                            lastTunnelOkPort = socksPort
-                            LogRepository.i("Tunnel IP lookup completed (${result.country})", "IpWhois")
+                            if (publishLookupResult(requestGeneration, lookupKey, result, useProxy = true)) {
+                                LogRepository.i("Tunnel IP lookup completed (${result.country})", "IpWhois")
+                            }
                             return@withContext
                         }
-                        if (attempt < 3) {
-                            delay((1000L * attempt).milliseconds)
-                        }
+                        if (attempt < 3) delay((1000L * attempt).milliseconds)
                     }
+                    if (!isCurrentLookup(requestGeneration, lookupKey)) return@withContext
                     LogRepository.w("SOCKS proxy lookup failed after all attempts.", "IpWhois")
                 }
+                if (!isCurrentLookup(requestGeneration, lookupKey)) return@withContext
                 LogRepository.w("${if (useProxy) "SOCKS proxy" else "Direct"} IP lookup failed after all attempts.", "IpWhois")
-                val prev = _ipInfo.value
-                _ipInfo.value = prev.copy(
-                    isLoading = false,
-                    error = if (prev.ip.isEmpty()) if (useProxy) "Proxy Lookup Failed" else "Direct Lookup Failed" else null
-                )
-                if (prev.ip.isNotEmpty()) {
-                    _ipInfo.value = prev.copy(isLoading = false, error = null)
-                }
+                publishLookupFailure(requestGeneration, lookupKey, useProxy)
             }
         } finally {
             mutex.unlock()
         }
+    }
+
+    private fun beginLookup(generation: Long, key: LookupKey, useProxy: Boolean): LookupStart = synchronized(this) {
+        if (generation != stateGeneration) return@synchronized LookupStart.STALE
+        if (!useProxy) {
+            lastTunnelOkKey = null
+            exitCacheGeneration++
+            exitCache = null
+        }
+        if (useProxy && visibleLookupKey == key && lastTunnelOkKey == key &&
+            System.currentTimeMillis() - lastTunnelOkAt < TUNNEL_LOOKUP_FRESH_MS && _ipInfo.value.ip.isNotEmpty()
+        ) {
+            return@synchronized LookupStart.REUSE
+        }
+        if (visibleLookupKey != key) {
+            // Never leave the previous route's address on screen while a new egress is being checked.
+            visibleLookupKey = key
+            _ipInfo.value = IpInfo(isLoading = true)
+        } else {
+            _ipInfo.value = _ipInfo.value.copy(isLoading = true, error = null)
+        }
+        LookupStart.START
+    }
+
+    private fun isCurrentLookup(generation: Long, key: LookupKey): Boolean = synchronized(this) {
+        generation == stateGeneration && visibleLookupKey == key
+    }
+
+    private fun publishLookupResult(generation: Long, key: LookupKey, result: IpInfo, useProxy: Boolean): Boolean = synchronized(this) {
+        if (generation != stateGeneration || visibleLookupKey != key) return@synchronized false
+        _ipInfo.value = result
+        if (useProxy) {
+            lastTunnelOkAt = System.currentTimeMillis()
+            lastTunnelOkKey = key
+        }
+        true
+    }
+
+    private fun publishLookupFailure(generation: Long, key: LookupKey, useProxy: Boolean): Boolean = synchronized(this) {
+        if (generation != stateGeneration || visibleLookupKey != key) return@synchronized false
+        val previous = _ipInfo.value
+        _ipInfo.value = if (previous.ip.isNotEmpty()) {
+            previous.copy(isLoading = false, error = null)
+        } else {
+            previous.copy(
+                isLoading = false,
+                error = if (useProxy) "Proxy Lookup Failed" else "Direct Lookup Failed",
+            )
+        }
+        true
     }
 
     private suspend fun fetchParallelDirect(provider: IpInfoProvider = IpInfoProvider.AUTO): IpInfo? {
@@ -695,7 +771,19 @@ object IpInfoRepository {
         } catch (_: Throwable) { null }
     }
 
-    fun reset() { _ipInfo.value = IpInfo() }
+    fun reset() {
+        synchronized(this) {
+            stateGeneration++
+            exitCacheGeneration++
+            visibleLookupKey = null
+            lastTunnelOkKey = null
+            lastTunnelOkAt = 0L
+            exitCache = null
+            _ipInfo.value = IpInfo()
+        }
+    }
+
+    private fun String.toEndpointHost(): String = trim().removeSurrounding("[", "]").lowercase()
 
     private fun getFlagEmoji(countryCode: String): String {
         if (countryCode.length != 2) return "\uD83C\uDF10"

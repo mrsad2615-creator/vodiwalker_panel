@@ -19,6 +19,7 @@ enum class MatchType {
     DNS_CACHE,
     SNI,
     HTTP_HOST,
+    AD_BLOCK,
     DEFAULT
 }
 
@@ -29,7 +30,11 @@ data class RoutingDecision(
     val resolvedDomain: String?
 )
 
-class RoutingEngine(rules: List<RoutingRule>) {
+class RoutingEngine(
+    rules: List<RoutingRule>,
+    /** Ad and tracker hostnames. Read on every lookup, so a list that finishes loading later is used without a restart. */
+    private val adBlock: () -> AdBlockMatcher = { AdBlockLists.current() },
+) {
     private data class CompiledRule(
         val source: RoutingRule,
         val normalizedPattern: String,
@@ -91,7 +96,20 @@ class RoutingEngine(rules: List<RoutingRule>) {
         resolvedDomain?.let { matchDomainRules(it, MatchType.DNS_CACHE)?.let { decision -> return decision } }
         tlsSni?.let { matchDomainRules(it, MatchType.SNI)?.let { decision -> return decision } }
         httpHost?.let { matchDomainRules(it, MatchType.HTTP_HOST)?.let { decision -> return decision } }
+        // After the user's own domain rules (an explicit TUNNEL/DIRECT rule still wins), before the default route.
+        adBlockDecision(resolvedDomain, tlsSni, httpHost)?.let { return it }
         return RoutingDecision(RoutingMode.TUNNEL, null, MatchType.DEFAULT, resolvedDomain ?: tlsSni ?: httpHost)
+    }
+
+    private fun adBlockDecision(vararg names: String?): RoutingDecision? {
+        val matcher = adBlock()
+        if (matcher.blockedCount == 0) return null
+        for (name in names) {
+            if (name != null && matcher.isBlocked(name)) {
+                return RoutingDecision(RoutingMode.BLOCK, null, MatchType.AD_BLOCK, name)
+            }
+        }
+        return null
     }
 
     private fun matchIpRules(ip: String): RoutingDecision? {

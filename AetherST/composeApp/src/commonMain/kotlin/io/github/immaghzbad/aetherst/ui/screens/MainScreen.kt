@@ -317,7 +317,7 @@ private fun DashboardContent(viewModel: AetherViewModel, scaleFactor: Float, pla
                     apps = installedApps,
                     excludedPackages = config.excludedPackages,
                     blockedPackages = config.blockedPackages,
-                    tunnelAllApps = config.tunnelAllApps,
+                    tunnelAllApps = config.wholeDeviceRouting,
                     tunneledPackages = config.tunneledPackages,
                     onUpdateMode = { pkg, mode -> viewModel.updateAppSplitTunnelingMode(pkg, mode) },
                     onBulkUpdateMode = { pkgs, mode -> viewModel.bulkUpdateAppSplitTunnelingMode(pkgs, mode) },

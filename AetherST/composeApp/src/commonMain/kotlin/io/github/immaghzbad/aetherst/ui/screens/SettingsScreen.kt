@@ -818,6 +818,17 @@ private fun SettingsSubPage(page: SettingsPage,
                       onCheckedChange = onToggleIranBypass,
                      testTag = "switch_iran_bypass_settings")
                 AppDivider()
+                // Android only: the desktop engine has no ad-block list yet.
+                if (!isDesktop) {
+                     IosSwitchRow(icon = Icons.Default.Shield,
+                          iconBg = IosActiveBlue,
+                          title = strings.AD_BLOCK,
+                          subtitle = strings.AD_BLOCK_SUB,
+                          checked = config.adBlockEnabled,
+                          onCheckedChange = { onUpdateConfig(config.copy(adBlockEnabled = it)) },
+                         testTag = "switch_ad_block")
+                    AppDivider()
+                }
             if (!isDesktop) {
                 AppDivider()
                      IosSwitchRow(icon = Icons.Default.AllInclusive,
@@ -831,11 +842,11 @@ private fun SettingsSubPage(page: SettingsPage,
                     IosPickerRow(icon = Icons.Default.Tune,
                          iconBg = AppPalette.accentVariant,
                          title = strings.SPLIT_TUNNELING,
-                         value = if (config.tunnelAllApps) strings.SPLIT_TUNNELING_ALL else "${config.tunneledPackages.size + config.blockedPackages.size} ${strings.SPLIT_TUNNELING_CUSTOM}",
+                         value = if (config.wholeDeviceRouting) strings.SPLIT_TUNNELING_ALL else "${config.tunneledPackages.size + config.blockedPackages.size} ${strings.SPLIT_TUNNELING_CUSTOM}",
                          options = emptyList(),
                          onOptionSelected = {},
                          onClickOverride = onOpenSplitTunneling,
-                        enabled = !config.tunnelAllApps)
+                        enabled = true)
             }
             AppDivider()
         }

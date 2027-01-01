@@ -19,6 +19,33 @@ class LocalPortAvailabilityTest {
     }
 
     @Test
+    fun aPortOnlyInTimeWaitIsAvailableToTheNextCore() {
+        // The listener side closes first, leaving TIME_WAIT on its port with no listener behind it. The cores bind
+        // with SO_REUSEADDR, so the preflight must not report that port as occupied (device log: 1820/1920).
+        val listener = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))
+        val port = listener.localPort
+        val client = java.net.Socket("127.0.0.1", port)
+        val accepted = listener.accept()
+        accepted.getOutputStream().write(1)
+        accepted.getOutputStream().flush()
+        client.getInputStream().read()
+        accepted.close()
+        client.getInputStream().read()
+        client.close()
+        listener.close()
+        Thread.sleep(200)
+
+        assertTrue(LocalPortAvailability.canBind("127.0.0.1", port))
+    }
+
+    @Test
+    fun aLiveListenerStillBlocksThePortEvenWithReuseEnabled() {
+        ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { server ->
+            assertFalse(LocalPortAvailability.canBind("127.0.0.1", server.localPort))
+        }
+    }
+
+    @Test
     fun detectsAnAvailablePortAfterThePreviousListenerCloses() {
         val server = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))
         val port = server.localPort

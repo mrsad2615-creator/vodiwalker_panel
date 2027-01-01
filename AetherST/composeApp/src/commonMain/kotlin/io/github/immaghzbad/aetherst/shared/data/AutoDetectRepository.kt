@@ -85,11 +85,11 @@ object AutoDetectRepository {
                 updateState(
                     _state.value.copy(
                         phase = AutoDetectPhase.PROTOCOL_SCAN,
-                        currentStep = "Live protocol verification unavailable",
+                        currentStep = "Checking the configured MASQUE endpoint...",
                         progressPercent = 20
                     )
                 )
-                val protocolResults = probeAllProtocols()
+                val protocolResults = probeAllProtocols(configured.peer)
                 updateState(_state.value.copy(progressPercent = 50))
                 updateState(
                     _state.value.copy(
@@ -103,7 +103,7 @@ object AutoDetectRepository {
                 updateState(
                     _state.value.copy(
                         phase = AutoDetectPhase.NOISE_PROBE,
-                        currentStep = "Live protocol verification unavailable",
+                        currentStep = "Noise modes need the core; recorded as unverified",
                         progressPercent = 70
                     )
                 )
@@ -112,7 +112,7 @@ object AutoDetectRepository {
                 updateState(
                     _state.value.copy(
                         phase = AutoDetectPhase.SCAN_MODE_PROBE,
-                        currentStep = "Live protocol verification unavailable",
+                        currentStep = "Scan modes need the core; recorded as unverified",
                         progressPercent = 85
                     )
                 )
@@ -241,21 +241,70 @@ object AutoDetectRepository {
         return out.toByteArray()
     }
 
-    private suspend fun probeAllProtocols(): List<ProtocolProbeResult> {
-        val protocols = listOf(AetherProtocol.MASQUE, AetherProtocol.WG, AetherProtocol.GOOL)
-        // This screen has no configured peer/core data-plane handshake. Public TCP, DNS, or HTTPS reachability
-        // cannot prove a tunnel protocol, so these candidates are explicitly unverified rather than ranked.
-        val results = protocols.map {
-            ProtocolProbeResult(it, ProbeStatus.SKIPPED, error = "Live protocol verification unavailable")
-        }
+    /**
+     * Real measurements where this screen can make them, without the core:
+     * - MASQUE (HTTP/2 over TCP, the default `h2Mode`): a real TCP connect to the configured endpoint, timed.
+     * - WireGuard and Gool are UDP-only. A probe packet is silently dropped by the server when it is not a valid
+     *   handshake, so silence proves nothing. They stay SKIPPED and are verified only by a real core connection.
+     */
+    private suspend fun probeAllProtocols(peerEndpoint: String): List<ProtocolProbeResult> {
+        val masque = probeMasqueEndpoint(peerEndpoint)
+        val results = listOf(
+            masque,
+            ProtocolProbeResult(AetherProtocol.WG, ProbeStatus.SKIPPED, error = "WireGuard uses UDP; its handshake is verified only by a real core connection"),
+            ProtocolProbeResult(AetherProtocol.GOOL, ProbeStatus.SKIPPED, error = "Gool uses UDP; its handshake is verified only by a real core connection"),
+        )
         updateState(
             _state.value.copy(
                 protocolResults = results,
-                currentStep = "Live protocol verification unavailable",
+                currentStep = "Protocol probe finished",
                 progressPercent = 50,
             )
         )
         return results
+    }
+
+    private suspend fun probeMasqueEndpoint(peerEndpoint: String): ProtocolProbeResult {
+        val endpoint = parseEndpoint(peerEndpoint)
+            ?: return ProtocolProbeResult(AetherProtocol.MASQUE, ProbeStatus.SKIPPED, error = "No MASQUE endpoint configured")
+        val started = System.nanoTime()
+        return try {
+            withContext(Dispatchers.IO) {
+                Socket().use { it.connect(InetSocketAddress(endpoint.first, endpoint.second), 3000) }
+            }
+            val latencyMs = (System.nanoTime() - started) / 1_000_000
+            ProtocolProbeResult(
+                AetherProtocol.MASQUE,
+                ProbeStatus.SUCCESS,
+                latencyMs = latencyMs,
+                error = "TCP endpoint reachable; the tunnel handshake is not verified",
+            )
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (e: Exception) {
+            ProtocolProbeResult(AetherProtocol.MASQUE, ProbeStatus.FAILED, error = "Endpoint not reachable (${e.javaClass.simpleName})")
+        }
+    }
+
+    /** Parses `host:port`, `[v6]:port`, or a bare host (port 443). Returns null for a blank or "auto" value. */
+    private fun parseEndpoint(raw: String): Pair<String, Int>? {
+        val text = raw.trim()
+        if (text.isBlank() || text.equals("auto", ignoreCase = true)) return null
+        if (text.startsWith("[")) {
+            val close = text.indexOf(']')
+            if (close <= 1) return null
+            val host = text.substring(1, close)
+            val rest = text.substring(close + 1)
+            val port = if (rest.isEmpty()) 443 else rest.removePrefix(":").toIntOrNull() ?: return null
+            return if (port in 1..65_535) host to port else null
+        }
+        // More than one colon without brackets is a bare IPv6 address with no port.
+        if (text.count { it == ':' } > 1) return text to 443
+        val colon = text.indexOf(':')
+        if (colon < 0) return text to 443
+        val host = text.substring(0, colon)
+        val port = text.substring(colon + 1).toIntOrNull() ?: return null
+        return if (host.isNotBlank() && port in 1..65_535) host to port else null
     }
 
     private suspend fun probeMtu(context: PlatformContext): MtuProbeResult {
@@ -299,7 +348,7 @@ object AutoDetectRepository {
     }
 
     private suspend fun probeNoiseModes(currentNoise: AetherNoise): List<NoiseProbeResult> {
-        // No route-specific obfuscation handshake is available here; record the current setting as unverified.
+        // Obfuscation is applied inside the core; without a real core connection the setting stays unverified.
         val results = listOf(NoiseProbeResult(currentNoise, ProbeStatus.SKIPPED, effective = false))
         updateState(
             _state.value.copy(
@@ -312,7 +361,7 @@ object AutoDetectRepository {
     }
 
     private suspend fun probeScanModes(currentScanMode: AetherScanMode): List<ScanModeProbeResult> {
-        // Scan modes require testing actual configured routes, not a public reachability endpoint.
+        // Scan modes rank real configured routes inside the core; they stay unverified here.
         val results = listOf(ScanModeProbeResult(currentScanMode, ProbeStatus.SKIPPED, gatewayFound = false))
         updateState(
             _state.value.copy(

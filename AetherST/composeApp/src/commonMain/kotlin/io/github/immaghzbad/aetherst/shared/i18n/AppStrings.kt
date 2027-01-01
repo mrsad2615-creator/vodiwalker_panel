@@ -284,6 +284,8 @@ interface AppStrings {
     // Iran bypass
     val IRAN_BYPASS: String
     val IRAN_BYPASS_SUB: String
+    val AD_BLOCK: String
+    val AD_BLOCK_SUB: String
     val IRAN_BYPASS_APPS: String
     val IRAN_BYPASS_APPS_SUB: String
     val IRAN_BYPASS_CUSTOM_DOMAINS: String

@@ -30,6 +30,7 @@ import io.github.immaghzbad.aetherst.core.HevTun2SocksEngine
 import io.github.immaghzbad.aetherst.core.HevTun2SocksNative
 import io.github.immaghzbad.aetherst.core.PsiphonController
 import io.github.immaghzbad.aetherst.core.TorController
+import io.github.immaghzbad.aetherst.core.AdBlockLists
 import io.github.immaghzbad.aetherst.core.RoutingEngine
 import io.github.immaghzbad.aetherst.shared.core.IranBypass
 import io.github.immaghzbad.aetherst.core.SocksTunBridge
@@ -773,15 +774,17 @@ class AetherVpnService : VpnService() {
                 val config = AetherConfigRepository.getInstance(getSettings(PlatformContext(this@AetherVpnService))).config.value
 
                 routingEngine = RoutingEngine(config.routingRules)
+                startAdBlockLists(config.adBlockEnabled)
 
-                val splitEnforcementNeeded = !config.tunnelAllApps && (config.blockedPackages.isNotEmpty() || config.routingRules.any { it.mode == RoutingMode.BLOCK || it.mode == RoutingMode.DIRECT })
+                val splitEnforcementNeeded = !config.wholeDeviceRouting && (config.blockedPackages.isNotEmpty() || config.routingRules.any { it.mode == RoutingMode.BLOCK || it.mode == RoutingMode.DIRECT })
+                // Ad blocking is a per-domain BLOCK, which only the SOCKS/TUN bridge enforces, so it also needs that engine.
                 val effectiveEngine = if (
-                    config.tunnelEngine == TunnelEngine.HEV_TUN2SOCKS && splitEnforcementNeeded
+                    config.tunnelEngine == TunnelEngine.HEV_TUN2SOCKS && (splitEnforcementNeeded || config.adBlockEnabled)
                 ) {
                     LogRepository.i("[VpnService] Effective engine=SOCKS_TUN_BRIDGE reason=split enforcement needs per-UID and per-domain BLOCK and DIRECT")
                     TunnelEngine.SOCKS_TUN_BRIDGE
                 } else {
-                    if (config.tunnelAllApps && config.tunnelEngine == TunnelEngine.HEV_TUN2SOCKS) {
+                    if (config.wholeDeviceRouting && config.tunnelEngine == TunnelEngine.HEV_TUN2SOCKS) {
                         LogRepository.i("[VpnService] Effective engine=HEV_TUN2SOCKS reason=whole-device stays on the fast native engine; BLOCK and DIRECT rules (incl. the Iran list) are enforced by the core's routing file")
                     } else {
                         LogRepository.i("[VpnService] Effective engine=${config.tunnelEngine} reason=configured engine kept")
@@ -834,7 +837,7 @@ class AetherVpnService : VpnService() {
                         socksPort = bridgePort,
                         mtu = tunMtuFor(config),
                         blockedPackagesProvider = { val cfg = AetherConfigRepository.getInstance(getSettings(PlatformContext(this@AetherVpnService))).config.value
-                            if (cfg.tunnelAllApps) emptySet() else cfg.blockedPackages },
+                            if (cfg.wholeDeviceRouting) emptySet() else cfg.blockedPackages },
                         routingEngine = routingEngine!!
                     )
                     socksBridge = newBridge
@@ -1064,6 +1067,29 @@ class AetherVpnService : VpnService() {
         return excluded
     }
 
+    /**
+     * Makes the ad-block list ready for this session. Loads the saved copy at once, and downloads a fresh one in the
+     * background when it is missing or older than a week. A failed download keeps the saved copy and is logged.
+     */
+    private fun startAdBlockLists(enabled: Boolean) {
+        AdBlockLists.setEnabled(enabled)
+        if (!enabled) return
+        val appContext = applicationContext
+        Thread({
+            try {
+                val loaded = AdBlockLists.loadFromDisk(appContext)
+                LogRepository.i("[AdBlock] saved list loaded: $loaded blocked domains", "AdBlock")
+                if (AdBlockLists.isStale(appContext)) {
+                    AdBlockLists.refresh(appContext).onFailure {
+                        LogRepository.w("[AdBlock] list download failed: ${it.javaClass.simpleName}", "AdBlock")
+                    }
+                }
+            } catch (t: Throwable) {
+                LogRepository.w("[AdBlock] list setup failed: ${t.javaClass.simpleName}", "AdBlock")
+            }
+        }, "aetherst-adblock-list").apply { isDaemon = true }.start()
+    }
+
     /** Per-app routing for the TUN: whole-device, bypass-default with a tunneled list, or all-bypass. Iranian
      * apps always stay on the real interface (curated list + custom list + auto-detected `ir.*`). */
     private fun applyAppRouting(builder: android.net.VpnService.Builder, config: AetherConfig) {
@@ -1106,7 +1132,7 @@ class AetherVpnService : VpnService() {
             return pkgs - dropped
         }
 
-        if (config.tunnelAllApps) {
+        if (config.wholeDeviceRouting) {
             try {
                 builder.addDisallowedApplication(packageName)
             } catch (e: Exception) {

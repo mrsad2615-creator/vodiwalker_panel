@@ -1136,6 +1136,10 @@ object CoreOrphans {
         }
         if (scan.unreadablePorts.isNotEmpty()) {
             LogRepository.w("[Core] port(s) ${scan.unreadablePorts.sorted().joinToString()} are held by a process /proc does not let this app inspect; cannot reap it")
+        } else if (scan.owners.isEmpty()) {
+            // No LISTEN socket on these ports is visible from /proc/net/tcp{,6}: either nothing holds them any more, or
+            // /proc/net does not expose the holder to this app. The log must say which, or the next device log proves nothing.
+            LogRepository.w("[Core] no LISTEN socket on port(s) ${ports.sorted().joinToString()} is visible in /proc/net/tcp{,6} (gone, or /proc/net hidden from this app)")
         }
         return signalled
     }

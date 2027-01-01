@@ -23,10 +23,7 @@ data class ProtocolProbeResult(
 data class MtuProbeResult(
     val discoveredMtu: Int = 0,
     val status: ProbeStatus = ProbeStatus.IDLE,
-    /** Largest ICMP packet size confirmed on the current route; this is only a lower bound, not an exact PMTU. */
-    val rawPathMtu: Int = 0,
-    /** True only when the configured tunnel itself carried a successful data-plane size probe. */
-    val tunnelVerified: Boolean = false
+    val rawPathMtu: Int = 0
 )
 
 @Serializable
@@ -44,22 +41,11 @@ data class ScanModeProbeResult(
 )
 
 @Serializable
-enum class NetworkCapability {
-    SUPPORTED,
-    UNSUPPORTED,
-    UNKNOWN,
-}
-
-@Serializable
 data class NetworkFingerprint(
-    val networkType: String = "unknown",
-    val supportsDPI: NetworkCapability = NetworkCapability.UNKNOWN,
-    /**
-     * SUPPORTED means the selected public DNS endpoint answered over UDP/53 on the current route;
-     * silence is UNKNOWN, not proof that all UDP is blocked.
-     */
-    val supportsUDP: NetworkCapability = NetworkCapability.UNKNOWN,
-    val supportsIPv6: NetworkCapability = NetworkCapability.UNKNOWN,
+    val networkType: String = "",
+    val supportsDPI: Boolean = false,
+    val supportsUDP: Boolean = true,
+    val supportsIPv6: Boolean = false,
     val dnsServers: List<String> = emptyList(),
     val carrierOrIsp: String = "",
     val ipAddress: String = ""
@@ -67,18 +53,16 @@ data class NetworkFingerprint(
 
 @Serializable
 data class AutoDetectResult(
-    /** Null means no route-specific evidence exists; consumers must retain the configured value. */
-    val recommendedProtocol: AetherProtocol? = null,
-    val recommendedNoise: AetherNoise? = null,
-    val recommendedScanMode: AetherScanMode? = null,
-    val recommendedMtu: Int? = null,
-    val recommendedIpMode: AetherIpMode? = null,
-    val recommendedH2Mode: Boolean? = null,
-    val recommendedEch: Boolean? = null,
-    val recommendedFragment: Boolean? = null,
-    val recommendedNoDataCheck: Boolean? = null,
-    /** Null when the available measurements do not justify a comparable confidence score. */
-    val confidence: Float? = null,
+    val recommendedProtocol: AetherProtocol = AetherProtocol.MASQUE,
+    val recommendedNoise: AetherNoise = AetherNoise.FIREWALL,
+    val recommendedScanMode: AetherScanMode = AetherScanMode.BALANCED,
+    val recommendedMtu: Int = 1100,
+    val recommendedIpMode: AetherIpMode = AetherIpMode.IPV4,
+    val recommendedH2Mode: Boolean = true,
+    val recommendedEch: Boolean = false,
+    val recommendedFragment: Boolean = false,
+    val recommendedNoDataCheck: Boolean = false,
+    val confidence: Float = 0f,
     val networkFingerprint: NetworkFingerprint = NetworkFingerprint()
 )
 

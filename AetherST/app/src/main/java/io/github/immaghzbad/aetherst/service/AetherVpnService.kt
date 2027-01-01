@@ -777,9 +777,8 @@ class AetherVpnService : VpnService() {
                 startAdBlockLists(config.adBlockEnabled)
 
                 val splitEnforcementNeeded = !config.wholeDeviceRouting && (config.blockedPackages.isNotEmpty() || config.routingRules.any { it.mode == RoutingMode.BLOCK || it.mode == RoutingMode.DIRECT })
-                // Ad blocking is a per-domain BLOCK, which only the SOCKS/TUN bridge enforces, so it also needs that engine.
                 val effectiveEngine = if (
-                    config.tunnelEngine == TunnelEngine.HEV_TUN2SOCKS && (splitEnforcementNeeded || config.adBlockEnabled)
+                    config.tunnelEngine == TunnelEngine.HEV_TUN2SOCKS && splitEnforcementNeeded
                 ) {
                     LogRepository.i("[VpnService] Effective engine=SOCKS_TUN_BRIDGE reason=split enforcement needs per-UID and per-domain BLOCK and DIRECT")
                     TunnelEngine.SOCKS_TUN_BRIDGE

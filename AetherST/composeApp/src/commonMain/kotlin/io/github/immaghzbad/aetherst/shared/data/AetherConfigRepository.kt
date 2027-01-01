@@ -270,7 +270,7 @@ class AetherConfigRepository private constructor(private val settings: Settings)
             iranBypass = settings.getBoolean("${prefix}iran_bypass", true),
             iranBypassApps = settings.getBoolean("${prefix}iran_bypass_apps", true),
             iranBypassAutoApps = settings.getBoolean("${prefix}iran_bypass_auto_apps", true),
-            adBlockEnabled = settings.getBoolean("${prefix}ad_block", false),
+            adBlockEnabled = settings.getBoolean("${prefix}ad_block", true),
             iranCustomDomains = settings.getStringSet("${prefix}iran_custom_domains", emptySet()),
             iranCustomApps = settings.getStringSet("${prefix}iran_custom_apps", emptySet()),
             excludedPackages = settings.getStringSet("${prefix}excluded_packages", emptySet()),

@@ -29,6 +29,22 @@ class AetherSTApp : Application() {
         }
         observeStatusForWidgets()
         logLastExitReason()
+        // Ad and tracker list: loaded from disk and refreshed when stale, at every app start, without user action.
+        Thread({
+            runCatching {
+                val cfg = io.github.immaghzbad.aetherst.shared.data.AetherConfigRepository
+                    .getInstance(io.github.immaghzbad.aetherst.platform.getSettings(io.github.immaghzbad.aetherst.platform.PlatformContext(this))).config.value
+                io.github.immaghzbad.aetherst.core.AdBlockLists.setEnabled(cfg.adBlockEnabled)
+                if (cfg.adBlockEnabled) {
+                    io.github.immaghzbad.aetherst.core.AdBlockLists.loadFromDisk(this)
+                    if (io.github.immaghzbad.aetherst.core.AdBlockLists.isStale(this)) {
+                        io.github.immaghzbad.aetherst.core.AdBlockLists.refresh(this).onFailure {
+                            io.github.immaghzbad.aetherst.shared.data.LogRepository.w("[AdBlock] list update failed: ${it.javaClass.simpleName}", "AdBlock")
+                        }
+                    }
+                }
+            }
+        }, "aetherst-adblock-warmup").apply { isDaemon = true }.start()
         io.github.immaghzbad.aetherst.shared.platform.Bridge.submitLoginCode = { code ->
             ConnectionController.getInstance(this).submitLoginCode(code)
         }

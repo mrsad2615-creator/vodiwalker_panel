@@ -34,6 +34,9 @@ class AdBlockMatcher private constructor(
     }
 
     val blockedCount: Int get() = blocked.size
+
+    /** Every blocked domain (no allow rules applied here). Used to write the core's [block] section. */
+    fun domains(): Sequence<String> = blocked.asSequence()
     val allowedCount: Int get() = allowed.size
 
     companion object {

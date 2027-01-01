@@ -36,6 +36,7 @@ object AdBlockLists {
 
     @Volatile private var active: AdBlockMatcher = AdBlockMatcher.EMPTY
     @Volatile private var enabled: Boolean = false
+    @Volatile private var loadedStamp: Long = -1L
 
     /** Set from the saved configuration when the tunnel starts. */
     fun setEnabled(value: Boolean) {
@@ -52,10 +53,29 @@ object AdBlockLists {
         return !f.isFile || now - f.lastModified() > MAX_AGE_MS
     }
 
+    /**
+     * The matcher the connection should use, for a config with [enabled] set. Loads the saved list the first time,
+     * and downloads it synchronously when nothing has been saved yet (first connection only). Blocking, so call it
+     * from a background thread.
+     */
+    fun matcherFor(context: Context, enabled: Boolean): AdBlockMatcher {
+        setEnabled(enabled)
+        if (!enabled) return AdBlockMatcher.EMPTY
+        val f = file(context)
+        if (f.isFile && f.lastModified() != loadedStamp) loadFromDisk(context)
+        if (!f.isFile) {
+            refresh(context).onFailure {
+                LogRepository.w("[AdBlock] first list download failed: ${it.javaClass.simpleName}", "AdBlock")
+            }
+        }
+        return active
+    }
+
     /** Loads the list already on disk, if any. Reads and parses the file, so call it off the main thread. */
     fun loadFromDisk(context: Context): Int {
         val f = file(context)
         if (!f.isFile) return 0
+        loadedStamp = f.lastModified()
         val matcher = runCatching { f.bufferedReader().use { AdBlockMatcher.build(it.lineSequence()) } }
             .onFailure { LogRepository.w("[AdBlock] could not read the saved list (${it.javaClass.simpleName})", "AdBlock") }
             .getOrDefault(AdBlockMatcher.EMPTY)

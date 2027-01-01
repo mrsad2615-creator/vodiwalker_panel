@@ -913,7 +913,16 @@ class AetherProcessRunner(private val context: Context, private var probeMode: B
             runCatching { context.assets.open(asset).bufferedReader().use { it.readText() } }.getOrNull()
         }
 
-        if (block.isEmpty() && direct.isEmpty()) return null
+        // Automatic ad and tracker blocking: the list is not user-maintained. A user TUNNEL or DIRECT rule for the same
+        // domain, or for one of its parent domains, removes it from the block list, so the user keeps control.
+        val adMatcher = AdBlockLists.matcherFor(context, config.adBlockEnabled)
+        val userAllow = config.routingRules.filter { it.mode != RoutingMode.BLOCK }
+            .map { it.pattern.trim().lowercase().removePrefix("domain:") }
+        fun allowedByUser(domain: String): Boolean =
+            userAllow.any { a -> a == domain || domain.endsWith(".$a") }
+        val adCount = adMatcher.blockedCount
+
+        if (block.isEmpty() && direct.isEmpty() && adCount == 0) return null
 
         return try {
             // One file per core (by its port), written atomically: the session core and up to three probe cores start
@@ -922,9 +931,19 @@ class AetherProcessRunner(private val context: Context, private var probeMode: B
             val file = java.io.File(context.filesDir, "routing${if (corePortTag.isEmpty()) "" else "-$corePortTag"}.ast")
             val content = StringBuilder()
 
-            if (block.isNotEmpty()) {
+            if (block.isNotEmpty() || adCount > 0) {
                 content.append("[block]\n")
                 block.forEach { content.append(formatCoreRoutingPattern(it.pattern)).append("\n") }
+                var adWritten = 0
+                if (adCount > 0) {
+                    adMatcher.domains().forEach { domain ->
+                        if (!allowedByUser(domain)) {
+                            content.append("domain:").append(domain).append("\n")
+                            adWritten++
+                        }
+                    }
+                    if (corePortTag.isEmpty()) LogRepository.i("[AdBlock] core routing: $adWritten ad/tracker domains blocked (list of $adCount)")
+                }
                 content.append("\n")
             }
             if (direct.isNotEmpty()) {

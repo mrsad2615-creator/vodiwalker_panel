@@ -192,7 +192,7 @@ data class AetherConfig(
     /** Every installed app whose package name starts with `ir.` (the Iranian reverse-domain prefix: ir.snapp, ir.tapsi, ir.digikala, ...) bypasses the tunnel too, without waiting for a curated list. */
     val iranBypassAutoApps: Boolean = true,
     /** Block ad and tracker domains (HaGeZi Multi PRO, downloaded at run time). Enforced by the bridge engine. */
-    val adBlockEnabled: Boolean = false,
+    val adBlockEnabled: Boolean = true,
     val iranCustomDomains: Set<String> = emptySet(),
     val iranCustomApps: Set<String> = emptySet(),
     val teamName: String = "",

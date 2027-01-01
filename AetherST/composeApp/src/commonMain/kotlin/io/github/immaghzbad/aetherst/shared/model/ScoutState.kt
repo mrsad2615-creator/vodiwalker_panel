@@ -81,6 +81,7 @@ data class ScoutState(
     /** Seconds until the next background check or disconnected app-open retry, 0 while searching or idle. */
     val nextCheckInSeconds: Int = 0,
     /** True when an unsuccessful disconnected app-open scan has an automatic retry scheduled. */
+    val agentLevel: Int = 0,
     val appOpenRetryScheduled: Boolean = false,
     /** Number of seamless switches made this session. */
     val switches: Int = 0,

@@ -5,6 +5,51 @@ package io.github.immaghzbad.aetherst.core
  * but they never authorize one: only the selected 30/60-minute schedule does that.
  */
 object LinkJudgement {
+
+    /** Search only after two consecutive slow replies; a single burst is not enough to move the tunnel. */
+    const val SLOW_RTT_STREAK_REQUIRED = 2
+    const val SLOW_RECHECK_COOLDOWN_MS = 60_000L
+    /** Passive app-throughput sampling: trigger only on sustained real user traffic, never on an idle session. */
+    const val LOW_TRAFFIC_ACTIVE_BPS = 20_000L
+    const val LOW_TRAFFIC_MAX_BPS = 62_500L // 500 kbit/s
+    const val LOW_TRAFFIC_STREAK_REQUIRED = 2
+    const val LOW_TRAFFIC_RECHECK_COOLDOWN_MS = 5 * 60_000L
+    /** Retry a failed degraded-link search soon, then back off gently without waiting more than a minute. */
+    const val FADED_RETRY_BASE_SEC = 20
+    const val FADED_RETRY_CAP_SEC = 60
+
+    /** The old rule: silence, or a search the user or schedule authorised while the measured path is weak. */
+    fun replaceable(silent: Boolean, searchAuthorized: Boolean, linkMeasuredWeak: Boolean): Boolean =
+        silent || (searchAuthorized && linkMeasuredWeak)
+
+    /** A Psiphon bridge is a last-resort route change; it needs the explicit Psiphon chain, dual-layer recovery and last-resort permission. */
+    fun shouldAttemptConfiguredPsiphonFallback(
+        silent: Boolean,
+        replaceable: Boolean,
+        selectedPsiphonChain: Boolean,
+        dualLayerEnabled: Boolean,
+        smartChainEgress: Boolean,
+        lastResortFallback: Boolean,
+    ): Boolean = selectedPsiphonChain && dualLayerEnabled && lastResortFallback && replaceable && (silent || smartChainEgress)
+
+    fun slowRttRequiresSearch(consecutiveSlowReplies: Int): Boolean =
+        consecutiveSlowReplies >= SLOW_RTT_STREAK_REQUIRED
+
+    fun userDownloadIsSlow(bps: Long): Boolean =
+        bps >= LOW_TRAFFIC_ACTIVE_BPS && bps < LOW_TRAFFIC_MAX_BPS
+
+    fun slowUserDownloadRequiresSearch(consecutiveSlowSamples: Int): Boolean =
+        consecutiveSlowSamples >= LOW_TRAFFIC_STREAK_REQUIRED
+
+    /** 20, 40, then at most 60 seconds: quicker recovery retries without an aggressive retry storm. */
+    fun fadedRetrySeconds(retries: Int): Int =
+        (FADED_RETRY_BASE_SEC shl (retries - 1).coerceIn(0, 4)).coerceAtMost(FADED_RETRY_CAP_SEC)
+
+    /** Degraded recovery takes a route only when it is clearly strong, so a passable first responder cannot win. */
+    fun decisiveRecoveryCandidate(latencyMs: Int, kbps: Int, score: Float): Boolean =
+        latencyMs in 0 until DECISIVE_RECOVERY_MAX_RTT_MS &&
+            kbps >= DECISIVE_RECOVERY_MIN_KBPS &&
+            score >= DECISIVE_RECOVERY_SCORE
     /** Heartbeat waits about three times the last RTT, bounded for high-jitter networks. */
     const val HEARTBEAT_BASE_RTT_MS = 1_500
     const val HEARTBEAT_MAX_RTT_MS = 4_000

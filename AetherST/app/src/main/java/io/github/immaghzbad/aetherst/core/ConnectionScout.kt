@@ -186,7 +186,14 @@ class ConnectionScout(private val context: Context, private val host: Host) {
      * spends more than about [budgetMs]; it ends after the first wave once a link is clearly strong.
      * The strongest core stays alive for [takeCore].
      */
-    suspend fun searchBeforeConnect(config: AetherConfig, seeds: List<ScoutCandidate> = emptyList(), budgetMs: Long = PRE_BUDGET_MS): SearchResult {
+    suspend fun searchBeforeConnect(
+        config: AetherConfig,
+        seeds: List<ScoutCandidate> = emptyList(),
+        budgetMs: Long = PRE_BUDGET_MS,
+        allowDisconnectedScan: Boolean = false,
+        reason: String = "",
+    ): SearchResult {
+        if (allowDisconnectedScan) LogRepository.i("[Scout] disconnected scan (${reason.ifEmpty { "requested" }}): compatible routes only")
         val started = System.currentTimeMillis()
         Bridge.scoutCountdown.value = 0
         val deadline = started + budgetMs
@@ -423,7 +430,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         publish(
             ScoutState(
                 // Nothing answered: there is no link to lock, so the card must not claim one (the plain connect follows).
-                phase = if (winner != null) ScoutPhase.LOCKED else ScoutPhase.IDLE,
+                phase = if (winner != null) ScoutPhase.LOCKED else if (allowDisconnectedScan) ScoutPhase.SCANNED else ScoutPhase.IDLE,
                 progress = 1f,
                 tested = tested,
                 total = total,

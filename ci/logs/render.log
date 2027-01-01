@@ -51,10 +51,10 @@ See https://kotl.in/gradle/agp-new-kmp for more details.
 
 
 > Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
-> Task :composeApp:preBuild UP-TO-DATE
 > Task :app:preBuild UP-TO-DATE
-> Task :composeApp:preDebugBuild UP-TO-DATE
 > Task :app:preDebugBuild UP-TO-DATE
+> Task :composeApp:preBuild UP-TO-DATE
+> Task :composeApp:preDebugBuild UP-TO-DATE
 > Task :composeApp:kmpPartiallyResolvedDependenciesChecker
 > Task :composeApp:checkKotlinGradlePluginConfigurationErrors SKIPPED
 > Task :composeApp:convertXmlValueResourcesForAndroidMain NO-SOURCE
@@ -65,55 +65,55 @@ See https://kotl.in/gradle/agp-new-kmp for more details.
 > Task :app:generateDebugResources
 > Task :composeApp:processDebugNavigationResources
 > Task :app:generateDebugBuildConfig
-> Task :composeApp:generateComposeResClass
+> Task :app:packageDebugResources
 > Task :composeApp:convertXmlValueResourcesForAndroidDebug NO-SOURCE
+> Task :composeApp:generateComposeResClass
 > Task :composeApp:copyNonXmlValueResourcesForAndroidDebug NO-SOURCE
-> Task :composeApp:copyNonXmlValueResourcesForCommonMain
 > Task :composeApp:prepareComposeResourcesTaskForAndroidDebug NO-SOURCE
 > Task :composeApp:generateDebugResources
-> Task :composeApp:prepareComposeResourcesTaskForCommonMain
-> Task :composeApp:generateExpectResourceCollectorsForCommonMain
-> Task :app:packageDebugResources
 > Task :composeApp:generateResourceAccessorsForAndroidDebug NO-SOURCE
+> Task :composeApp:generateExpectResourceCollectorsForCommonMain
+> Task :composeApp:copyNonXmlValueResourcesForCommonMain
 > Task :composeApp:javaPreCompileDebug
+> Task :composeApp:prepareComposeResourcesTaskForCommonMain
+> Task :composeApp:writeDebugAarMetadata
 > Task :composeApp:generateResourceAccessorsForCommonMain
 > Task :composeApp:generateActualResourceCollectorsForAndroidMain
-> Task :composeApp:writeDebugAarMetadata
 > Task :composeApp:copyDebugComposeResourcesToAndroidAssets
 > Task :composeApp:packageDebugResources
 > Task :composeApp:parseDebugLocalResources
-> Task :composeApp:generateDebugRFile
 > Task :app:javaPreCompileDebug
 > Task :app:mapDebugSourceSetPaths
+> Task :composeApp:generateDebugRFile
 > Task :app:processDebugNavigationResources
 > Task :app:parseDebugLocalResources
 > Task :app:checkDebugAarMetadata
-> Task :app:compileDebugNavigationResources
-> Task :app:createDebugCompatibleScreenManifests
-> Task :app:extractDeepLinksDebug
-> Task :composeApp:extractDeepLinksDebug
-> Task :composeApp:processDebugManifest
 > Task :app:generateDebugRFile
+> Task :app:compileDebugNavigationResources
+> Task :app:extractDeepLinksDebug
+> Task :app:createDebugCompatibleScreenManifests
+> Task :composeApp:extractDeepLinksDebug
 > Task :composeApp:mapDebugSourceSetPaths
-> Task :app:mergeDebugResources
+> Task :composeApp:compileDebugLibraryResources
 > Task :app:preDebugUnitTestBuild UP-TO-DATE
 > Task :app:javaPreCompileDebugUnitTest FROM-CACHE
 > Task :app:generateDebugAssets UP-TO-DATE
-> Task :composeApp:compileDebugLibraryResources
-> Task :composeApp:generateDebugAssets UP-TO-DATE
 > Task :composeApp:debugAssetsCopyForAGP NO-SOURCE
-> Task :app:processDebugMainManifest
+> Task :composeApp:generateDebugAssets UP-TO-DATE
+> Task :composeApp:processDebugManifest
 > Task :composeApp:mergeDebugAssets
+> Task :app:processDebugMainManifest
 > Task :app:processDebugManifest
 > Task :app:processDebugManifestForPackage
 > Task :app:mergeDebugAssets
+> Task :app:mergeDebugResources
 > Task :app:mergeDebugUnitTestManifest
 > Task :app:processDebugUnitTestManifest
 > Task :app:processDebugResources
 > Task :app:packageDebugUnitTestForUnitTest
 > Task :app:generateDebugUnitTestConfig
 > Task :composeApp:compileDebugKotlinAndroid
-w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/composeApp/src/commonMain/kotlin/io/github/immaghzbad/aetherst/ui/AetherViewModel.kt:831:40 Condition is always 'true'.
+w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/composeApp/src/commonMain/kotlin/io/github/immaghzbad/aetherst/ui/AetherViewModel.kt:822:40 Condition is always 'true'.
 w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/composeApp/src/commonMain/kotlin/io/github/immaghzbad/aetherst/ui/components/ScoutCard.kt:230:72 Unnecessary non-null assertion (!!) on a non-null receiver of type 'ScoutCandidate'.
 w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/composeApp/src/commonMain/kotlin/io/github/immaghzbad/aetherst/ui/screens/DashboardScreen.kt:1728:76 Redundant call of conversion method.
 w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/composeApp/src/commonMain/kotlin/io/github/immaghzbad/aetherst/ui/screens/DashboardScreen.kt:1729:72 Redundant call of conversion method.
@@ -141,8 +141,8 @@ w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/app/src/m
 
 > Task :app:processDebugJavaRes
 > Task :app:compileDebugJavaWithJavac
-> Task :app:bundleDebugClassesToCompileJar
 > Task :app:bundleDebugClassesToRuntimeJar
+> Task :app:bundleDebugClassesToCompileJar
 > Task :app:kspDebugUnitTestKotlin
 
 > Task :app:compileDebugUnitTestKotlin
@@ -154,7 +154,7 @@ w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/app/src/t
 > Task :app:processDebugUnitTestJavaRes
 > Task :app:testDebugUnitTest
 > Task :app:finalizeTestRoborazziDebug
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1798839075560.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1798845811252.json
 
 [Incubating] Problems report is available at: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/build/reports/problems/problems-report.html
 
@@ -164,6 +164,6 @@ You can use '--warning-mode all' to show the individual deprecation warnings and
 
 For more on this, please refer to https://docs.gradle.org/9.9.3/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
 
-BUILD SUCCESSFUL in 4m 45s
+BUILD SUCCESSFUL in 3m 37s
 58 actionable tasks: 57 executed, 1 from cache
 Configuration cache entry stored.

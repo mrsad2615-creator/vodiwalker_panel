@@ -1,82 +1,114 @@
 
 import asyncio
 import os
-import socket
 import uuid as uuid_lib
 from datetime import datetime
 
+from relay_socket import tune_stream_writer
+
 logger = None  # در start_tcp_relay() از main ست می‌شه
 
-TCP_LISTEN_PORT = int(os.environ.get("TCP_LISTEN_PORT", "6543"))
-RELAY_BUF = 256 * 1024
+
+def _int_env(name: str, default: int, minimum: int, maximum: int) -> int:
+    try:
+        value = int(os.environ.get(name, str(default)))
+    except (TypeError, ValueError):
+        value = default
+    return max(minimum, min(maximum, value))
+
+
+TCP_LISTEN_PORT = _int_env("TCP_LISTEN_PORT", 6543, 1, 65_535)
+TCP_RELAY_BACKLOG = _int_env("TCP_RELAY_BACKLOG", 512, 128, 4096)
+RELAY_BUF = 128 * 1024
 
 _server = None
+_active_writers: set[asyncio.StreamWriter] = set()
+_active_handlers: set[asyncio.Task] = set()
 
 
-async def _parse_vless_tcp_header(chunk: bytes):
-    """مثل parse_vless_header در relay_vless.py، با این تفاوت که UUID واقعی رو هم
-    از بایت‌های ۱ تا ۱۷ استخراج می‌کنه (چون اینجا خبری از مسیر URL نیست که UUID رو
-    مشخص کنه — باید از خود پروتکل VLESS دربیاد)."""
-    if len(chunk) < 24:
-        raise ValueError("chunk too small")
-    pos = 1
-    raw_uuid = chunk[pos:pos + 16]
-    uid = str(uuid_lib.UUID(bytes=raw_uuid))
-    pos += 16
-    addon_len = chunk[pos]
-    pos += 1 + addon_len
-    command = chunk[pos]
-    pos += 1
-    port = int.from_bytes(chunk[pos:pos + 2], "big")
-    pos += 2
-    addr_type = chunk[pos]
-    pos += 1
+async def _read_vless_tcp_header(reader):
+    """Read a VLESS TCP header field-by-field so ordinary TCP fragmentation is harmless."""
+    header = bytearray()
+
+    async def take(size: int) -> bytes:
+        part = await reader.readexactly(size)
+        header.extend(part)
+        return part
+
+    prefix = await take(18)  # version + UUID + addon length
+    if prefix[0] != 0:
+        raise ValueError(f"unsupported VLESS version: {prefix[0]}")
+    uid = str(uuid_lib.UUID(bytes=prefix[1:17]))
+    await take(prefix[17])  # addons
+    command = (await take(1))[0]
+    port = int.from_bytes(await take(2), "big")
+    addr_type = (await take(1))[0]
+
     if addr_type == 1:
-        address = ".".join(str(b) for b in chunk[pos:pos + 4])
-        pos += 4
+        address = ".".join(str(b) for b in await take(4))
     elif addr_type == 2:
-        dlen = chunk[pos]
-        pos += 1
-        address = chunk[pos:pos + dlen].decode("utf-8", errors="ignore")
-        pos += dlen
+        domain_length = (await take(1))[0]
+        if domain_length == 0:
+            raise ValueError("empty VLESS domain")
+        address = (await take(domain_length)).decode("utf-8", errors="strict")
     elif addr_type == 3:
-        ab = chunk[pos:pos + 16]
-        pos += 16
-        address = ":".join(f"{ab[i]:02x}{ab[i+1]:02x}" for i in range(0, 16, 2))
+        raw = await take(16)
+        address = ":".join(f"{raw[i]:02x}{raw[i + 1]:02x}" for i in range(0, 16, 2))
     else:
-        raise ValueError(f"unknown addr type: {addr_type}")
-    return uid, command, address, port, chunk[pos:]
+        raise ValueError(f"unknown VLESS address type: {addr_type}")
+
+    if port <= 0:
+        raise ValueError("invalid VLESS destination port")
+    return uid, command, address, port, bytes(header)
 
 
-async def _pipe_client_to_target(client_reader, target_writer, conn_id, uid, check_and_use, throttle):
+def _write_eof(writer) -> None:
+    """Half-close one TCP direction without tearing down the reverse stream."""
+    try:
+        if writer.can_write_eof():
+            writer.write_eof()
+    except Exception:
+        pass
+
+
+async def _pipe_client_to_target(client_reader, target_writer, conn_id, uid, check_and_use, throttle) -> bool:
+    reached_eof = False
+    allowed = True
     try:
         while True:
             data = await client_reader.read(RELAY_BUF)
             if not data:
+                reached_eof = True
                 break
             if not await check_and_use(uid, len(data)):
+                allowed = False
                 break
             await throttle(uid, len(data))
             target_writer.write(data)
             if target_writer.transport.get_write_buffer_size() > RELAY_BUF:
                 await target_writer.drain()
+    except asyncio.CancelledError:
+        raise
     except Exception:
-        pass
+        return False
     finally:
-        try:
-            target_writer.write_eof()
-        except Exception:
-            pass
+        if reached_eof and allowed:
+            _write_eof(target_writer)
+    return allowed
 
 
-async def _pipe_target_to_client(target_reader, client_writer, conn_id, uid, check_and_use, throttle):
+async def _pipe_target_to_client(target_reader, client_writer, conn_id, uid, check_and_use, throttle) -> bool:
     first = True
+    reached_eof = False
+    allowed = True
     try:
         while True:
             data = await target_reader.read(RELAY_BUF)
             if not data:
+                reached_eof = True
                 break
             if not await check_and_use(uid, len(data)):
+                allowed = False
                 break
             await throttle(uid, len(data))
             payload = (b"\x00\x00" + data) if first else data
@@ -84,8 +116,30 @@ async def _pipe_target_to_client(target_reader, client_writer, conn_id, uid, che
             client_writer.write(payload)
             if client_writer.transport.get_write_buffer_size() > RELAY_BUF:
                 await client_writer.drain()
+    except asyncio.CancelledError:
+        raise
     except Exception:
-        pass
+        return False
+    finally:
+        if reached_eof and allowed:
+            _write_eof(client_writer)
+    return allowed
+
+
+async def _relay_bidirectional(*pipes) -> bool:
+    """Wait for both TCP directions after EOF; abort the peer only on a denied/failed direction."""
+    pending = {asyncio.create_task(pipe) for pipe in pipes}
+    try:
+        while pending:
+            done, pending = await asyncio.wait(pending, return_when=asyncio.FIRST_COMPLETED)
+            if any(task.result() is False for task in done):
+                return False
+        return True
+    finally:
+        for task in pending:
+            task.cancel()
+        if pending:
+            await asyncio.gather(*pending, return_exceptions=True)
 
 
 def _client_ip(writer) -> str:
@@ -105,13 +159,17 @@ async def _handle_client(reader, writer):
     from speed_limit import throttle
 
     async def check_and_use(uid: str, n: int) -> bool:
+        if n < 0:
+            return False
         async with LINKS_LOCK:
             link = LINKS.get(uid)
-            if link is None:
+            if link is None or not is_link_allowed(link):
                 return False
-            if not is_link_allowed(link):
+            limit = int(link.get("limit_bytes", 0) or 0)
+            used = int(link.get("used_bytes", 0) or 0)
+            if limit > 0 and used + n > limit:
                 return False
-            link["used_bytes"] += n
+            link["used_bytes"] = used + n
             stats["total_bytes"] += n
             hourly_traffic[now_ir().strftime("%H:00")] += n
         return True
@@ -120,13 +178,19 @@ async def _handle_client(reader, writer):
     ip = _client_ip(writer)
     target_writer = None
     uid = None
+    handler = asyncio.current_task()
+    _active_writers.add(writer)
+    if handler is not None:
+        _active_handlers.add(handler)
+    tune_stream_writer(writer)
 
     try:
-        first_chunk = await asyncio.wait_for(reader.read(RELAY_BUF), timeout=15.0)
-        if not first_chunk:
+        uid, command, address, port, header_bytes = await asyncio.wait_for(
+            _read_vless_tcp_header(reader), timeout=15.0
+        )
+        if command != 1:  # this listener implements VLESS TCP CONNECT, not UDP ASSOCIATE
+            logger and logger.warning(f"🚫 TCP rejected unsupported VLESS command={command} uuid={uid[:8]}…")
             return
-
-        uid, command, address, port, payload = await _parse_vless_tcp_header(first_chunk)
 
         async with LINKS_LOCK:
             link = LINKS.get(uid)
@@ -146,36 +210,21 @@ async def _handle_client(reader, writer):
         logger and logger.info(f"✅ TCP [{conn_id}] uuid={uid[:8]}… ip={ip} total={len(connections)}")
         log_activity("connection", f"اتصال TCP جدید از {ip} (کانفیگ {link.get('label','?')})", "info")
 
-        if not await check_and_use(uid, len(first_chunk)):
+        if not await check_and_use(uid, len(header_bytes)):
             return
         stats["total_requests"] += 1
-        connections[conn_id]["bytes"] += len(first_chunk)
+        connections[conn_id]["bytes"] += len(header_bytes)
 
         target_reader, target_writer = await asyncio.wait_for(
             asyncio.open_connection(address, port), timeout=10.0
         )
-        sock = target_writer.transport.get_extra_info("socket")
-        if sock:
-            sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        _active_writers.add(target_writer)
+        tune_stream_writer(target_writer)
 
-        if payload:
-            target_writer.write(payload)
-            await target_writer.drain()
-
-        done, pending = await asyncio.wait(
-            {
-                asyncio.create_task(_pipe_client_to_target(reader, target_writer, conn_id, uid, check_and_use, throttle)),
-                asyncio.create_task(_pipe_target_to_client(target_reader, writer, conn_id, uid, check_and_use, throttle)),
-            },
-            return_when=asyncio.FIRST_COMPLETED,
+        await _relay_bidirectional(
+            _pipe_client_to_target(reader, target_writer, conn_id, uid, check_and_use, throttle),
+            _pipe_target_to_client(target_reader, writer, conn_id, uid, check_and_use, throttle),
         )
-        for t in pending:
-            t.cancel()
-            try:
-                await t
-            except asyncio.CancelledError:
-                pass
-
         asyncio.create_task(save_state())
 
     except asyncio.TimeoutError:
@@ -186,7 +235,11 @@ async def _handle_client(reader, writer):
         error_logs.append({"error": str(exc), "time": datetime.now().isoformat()})
         logger and logger.error(f"TCP relay error [{conn_id}]: {exc}")
     finally:
+        _active_writers.discard(writer)
+        if handler is not None:
+            _active_handlers.discard(handler)
         if target_writer:
+            _active_writers.discard(target_writer)
             try:
                 target_writer.close()
                 await target_writer.wait_closed()
@@ -206,19 +259,52 @@ async def start_tcp_relay(app_logger=None):
     اشغال شده)، فقط لاگ می‌کنه و کل برنامه رو کرش نمی‌ده."""
     global _server, logger
     logger = app_logger
+    if _server is not None:
+        return
     try:
-        _server = await asyncio.start_server(_handle_client, "0.0.0.0", TCP_LISTEN_PORT)
-        logger and logger.info(f"VLESS-TCP relay listening on 0.0.0.0:{TCP_LISTEN_PORT}")
+        _server = await asyncio.start_server(
+            _handle_client,
+            "0.0.0.0",
+            TCP_LISTEN_PORT,
+            backlog=TCP_RELAY_BACKLOG,
+            reuse_address=True,
+        )
+        logger and logger.info(
+            f"VLESS-TCP relay listening on 0.0.0.0:{TCP_LISTEN_PORT} "
+            f"(backlog={TCP_RELAY_BACKLOG}, buffer={RELAY_BUF // 1024} KiB)"
+        )
     except Exception as exc:
         logger and logger.warning(f"VLESS-TCP relay could not start on port {TCP_LISTEN_PORT}: {exc}")
 
 
 async def stop_tcp_relay():
     global _server
-    if _server:
-        _server.close()
+    server, _server = _server, None
+    if server is not None:
+        server.close()
         try:
-            await _server.wait_closed()
+            await server.wait_closed()
         except Exception:
             pass
-        _server = None
+
+    writers = list(_active_writers)
+    for stream in writers:
+        try:
+            stream.close()
+        except Exception:
+            pass
+
+    current = asyncio.current_task()
+    handlers = {task for task in _active_handlers if task is not current and not task.done()}
+    if handlers:
+        _, pending = await asyncio.wait(handlers, timeout=2.0)
+        for task in pending:
+            task.cancel()
+        if pending:
+            await asyncio.gather(*pending, return_exceptions=True)
+
+    if writers:
+        await asyncio.gather(
+            *(stream.wait_closed() for stream in writers),
+            return_exceptions=True,
+        )

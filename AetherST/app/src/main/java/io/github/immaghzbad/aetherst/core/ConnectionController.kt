@@ -116,6 +116,10 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
     @Volatile private var chainUpstream: String? = null
     // ---- Instant connect: the core is kept warm before the user swipes -----------------
     @Volatile private var preWarmConfig: AetherConfig? = null
+    // The USER's configuration the warm core was started for (before the Scout's remembered route is applied). Route
+    // memory moves on every scan; comparing it decided warm-core refreshes and adoption, so a validated core was
+    // killed 8 s after it came up (2027-01-02 03:33:26 validated, 03:34:01 "config changed" -> refresh).
+    @Volatile private var preWarmUserSig: List<Any?>? = null
     @Volatile private var preWarmBind: String = ""
     @Volatile private var preWarmBindPort: Int = 1819
     /** Serializes a warm-core spawn with connect/stop invalidation so a cancelled bind check cannot start late. */
@@ -344,17 +348,17 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             runCatching {
                 val repo = AetherConfigRepository.getInstance(getSettings(PlatformContext(appContext)))
                 repo.config.drop(1).collect { newCfg ->
-                    val warm = preWarmConfig ?: return@collect
-                    if (warm.coreSignature() == preWarmCoreCfg(newCfg.effectiveZeroTrustConfig()).coreSignature()) return@collect
+                    if (preWarmConfig == null) return@collect
+                    // Only a change the user made refreshes the warm core; a moved remembered route does not.
+                    if (preWarmUserSig == newCfg.effectiveZeroTrustConfig().coreSignature()) return@collect
                     // A burst of config writes used to kill and raise the warm core once per write (1.17.4 log,
                     // 18:09:43: three "refreshing warm core" inside one second, two of them left hunting 400
                     // candidates). The last write of a burst decides; the ones before it never touch the core.
                     warmRefreshJob?.cancel()
                     warmRefreshJob = scope.launch {
                         delay(1_200)
-                        val alive = preWarmConfig ?: return@launch
-                        val target = preWarmCoreCfg(repo.config.value.effectiveZeroTrustConfig())
-                        if (alive.coreSignature() == target.coreSignature()) return@launch
+                        if (preWarmConfig == null) return@launch
+                        if (preWarmUserSig == repo.config.value.effectiveZeroTrustConfig().coreSignature()) return@launch
                         LogRepository.i("[Controller] Config changed while core was pre-warmed -> refreshing warm core")
                         cancelPreWarm()
                         preWarm()
@@ -661,18 +665,22 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         }
     }
 
-    private suspend fun prepareWarmCoreForStart(sessionCoreCfg: AetherConfig, corePort: Int, turboMode: Boolean) {
+    private suspend fun prepareWarmCoreForStart(sessionCoreCfg: AetherConfig, sessionUserSig: List<Any?>, corePort: Int, turboMode: Boolean) {
+        val warmUserSig = preWarmUserSig
         val warmSnapshot = invalidatePreWarm()
         val warm = warmSnapshot.config
         val warmRunnerAlive = warmSnapshot.runnerAlive
         if (warm != null) {
-            if (warm.coreSignature() == sessionCoreCfg.coreSignature() && warmSnapshot.bindPort == corePort && warmRunnerAlive) {
+            if (warmUserSig == sessionUserSig && warmSnapshot.bindPort == corePort && warmRunnerAlive) {
+                // The warm core runs the route it validated before it exposed SOCKS; a remembered route that moved on
+                // since then does not cost a fresh registration and hunt.
+                if (warm.coreSignature() != sessionCoreCfg.coreSignature()) LogRepository.i("[Controller] warm core keeps its own validated route (remembered route moved on)")
                 LogRepository.i("[Controller] Adopting pre-warmed core -> instant connect${if (turboMode) " (turbo)" else ""}")
                 connectAdopted = true
             } else {
                 val staleReason = when {
                     !warmRunnerAlive -> "start was not alive"
-                    warm.coreSignature() != sessionCoreCfg.coreSignature() -> "config changed"
+                    warmUserSig != sessionUserSig -> "config changed"
                     else -> "port changed"
                 }
                 LogRepository.i("[Controller] Pre-warmed core is stale ($staleReason) -> restarting")
@@ -732,7 +740,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             // owns the configured port) — the configuration a pre-warmed core must match to be adopted.
             val sessionCoreCfg = if (useMux) sessionBase.copy(httpPort = (corePort + ConnectionScout.PROBE_HTTP_PORT_OFFSET).toString()) else sessionBase
             // Instant connect: a matching pre-warmed core is adopted; stale listeners are drained before startup.
-            prepareWarmCoreForStart(sessionCoreCfg, corePort, turboMode)
+            prepareWarmCoreForStart(sessionCoreCfg, config.coreSignature(), corePort, turboMode)
             var effectiveConfig = sessionBase
             // In link-switching mode the cores live on +1/+2 and their HTTP proxies follow them (+100 above their
             // SOCKS port). The configured HTTP port is served by an HTTP mux that forwards to whichever core is the
@@ -2532,7 +2540,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             // configured HTTP port): the warm core must be raised exactly like that, or it could never be adopted.
             val layout = usesScoutLayout(config)
             val coreCfg = preWarmCoreCfg(config)
-            val sameWarmConfig = preWarmConfig?.coreSignature() == coreCfg.coreSignature()
+            val sameWarmConfig = preWarmConfig != null && preWarmUserSig == config.coreSignature()
             val warmStartPending = preWarmStartJob?.isActive == true
             val psiphonFirst = selectedPsiphonChain(config) && config.protocol == AetherProtocol.MASQUE && config.psiphonMasqueOrder.lowercase().trim() == "psiphon_first"
             val skip = when {
@@ -2574,6 +2582,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                     preWarmStartJob?.cancel()
                     val generation = preWarmGeneration.incrementAndGet()
                     preWarmConfig = coreCfg
+                    preWarmUserSig = config.coreSignature()
                     lastPreWarmSkip = null
                     preWarmBind = warmBind
                     preWarmBindPort = warmPort
@@ -2680,6 +2689,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         preWarmStartJob?.cancel()
         preWarmStartJob = null
         preWarmConfig = null
+        preWarmUserSig = null
         if (stopRunnerIfIdle && warmConfig != null && _status.value == ConnectionStatus.STOPPED) {
             runCatching { runner.stop() }
         }

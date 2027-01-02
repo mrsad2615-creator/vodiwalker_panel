@@ -1263,7 +1263,10 @@ class AetherVpnService : VpnService() {
                 break
             } catch (e: Throwable) {
                 lastError = e
-                LogRepository.w("[Tun] [attempt=$attemptId] TUN stack ${stack.label} rejected by system (${e.javaClass.simpleName})")
+                // The exception text and VPN consent state were never logged, so a refusal could not be told apart.
+                val msg = e.message.orEmpty().take(160)
+                val consent = if (runCatching { VpnService.prepare(this@AetherVpnService) != null }.getOrDefault(false)) "missing" else "present"
+                LogRepository.w("[Tun] [attempt=$attemptId] TUN stack ${stack.label} rejected by system (${e.javaClass.simpleName}: $msg; VPN consent $consent)")
             }
         }
 

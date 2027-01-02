@@ -735,7 +735,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 (config.protocol == AetherProtocol.WG || config.protocol == AetherProtocol.GOOL)
             val useMux = usesScoutLayout(config)
             val userPort = config.socksPort.toIntOrNull() ?: 1819
-            val corePort = if (useMux) userPort + 1 else userPort
+            val corePort = if (useMux) scoutCorePortFor(config) else userPort
             // In the mux layout the session core's HTTP proxy follows the core (+100 above its SOCKS port; the HTTP mux
             // owns the configured port) — the configuration a pre-warmed core must match to be adopted.
             val sessionCoreCfg = if (useMux) sessionBase.copy(httpPort = (corePort + ConnectionScout.PROBE_HTTP_PORT_OFFSET).toString()) else sessionBase
@@ -2539,7 +2539,8 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             // In the scout layout the session core's HTTP proxy sits 100 above its SOCKS port (the HTTP mux owns the
             // configured HTTP port): the warm core must be raised exactly like that, or it could never be adopted.
             val layout = usesScoutLayout(config)
-            val coreCfg = preWarmCoreCfg(config)
+            val warmPort = scoutCorePortFor(config)
+            val coreCfg = preWarmCoreCfg(config, warmPort)
             val sameWarmConfig = preWarmConfig != null && preWarmUserSig == config.coreSignature()
             val warmStartPending = preWarmStartJob?.isActive == true
             val psiphonFirst = selectedPsiphonChain(config) && config.protocol == AetherProtocol.MASQUE && config.psiphonMasqueOrder.lowercase().trim() == "psiphon_first"
@@ -2573,7 +2574,6 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             }
             if (preWarmConfig != null) cancelPreWarm()
             val warmHost = if (config.shareHotspot) "0.0.0.0" else "127.0.0.1"
-            val warmPort = corePortFor(config)
             val warmBind = "$warmHost:$warmPort"
             val plan = preWarmLifecycle.withLock {
                 if (_status.value != ConnectionStatus.STOPPED || startGate.isOwned) {
@@ -2647,8 +2647,8 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
     }
 
     /** The core config the warm core must run with (scout layout moves the HTTP proxy 100 above the SOCKS port). */
-    private fun preWarmCoreCfg(config: AetherConfig): AetherConfig {
-        val layout = if (usesScoutLayout(config)) config.copy(httpPort = (corePortFor(config) + ConnectionScout.PROBE_HTTP_PORT_OFFSET).toString()) else config
+    private fun preWarmCoreCfg(config: AetherConfig, corePort: Int): AetherConfig {
+        val layout = if (usesScoutLayout(config)) config.copy(httpPort = (corePort + ConnectionScout.PROBE_HTTP_PORT_OFFSET).toString()) else config
         // Turbo: the warm core dials the last proven compatible route instead of scanning for one, so it
         // is up and idle long before the connect (a scanning warm core saturated the radio for 30 s at every connect,
         // and the connect then waited for it). The connect pins the same edge, so the two configurations match.
@@ -2917,6 +2917,41 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         (cfg.strongConnection && scoutSearchAllowed(cfg)) || selectedPsiphonChain(cfg)
 
     private fun selectedPsiphonChain(cfg: AetherConfig): Boolean = cfg.isPsiphonChainSelected()
+
+    /**
+     * Scout layout: the core's own SOCKS port for this start. A warm core running the same user configuration keeps
+     * its port (so it can be adopted). Otherwise the configured base (userPort+1) is used when it and its HTTP port
+     * are free; when something holds them, a free OS-assigned pair is used. The mux already runs on OS-assigned ports
+     * and the VPN was confirmed on them in the 2027-01-02 09:26 log, while the fixed 1819/1820 pair was held for
+     * more than ten minutes by a listener that /proc did not show, refusing every start.
+     */
+    private fun scoutCorePortFor(cfg: AetherConfig): Int {
+        if (!usesScoutLayout(cfg)) return corePortFor(cfg)
+        if (preWarmConfig != null && preWarmUserSig == cfg.coreSignature() && warmCoreAlive() && preWarmBindPort > 0) {
+            return preWarmBindPort
+        }
+        val base = (cfg.socksPort.toIntOrNull() ?: 1819) + 1
+        val host = if (cfg.shareHotspot) "0.0.0.0" else "127.0.0.1"
+        val offset = ConnectionScout.PROBE_HTTP_PORT_OFFSET
+        if (base in 1..65_000 && LocalPortAvailability.canBind(host, base) && LocalPortAvailability.canBind(host, base + offset)) {
+            return base
+        }
+        repeat(64) {
+            val port = runCatching {
+                java.net.ServerSocket().use { socket ->
+                    socket.reuseAddress = true
+                    socket.bind(java.net.InetSocketAddress(host, 0))
+                    socket.localPort
+                }
+            }.getOrDefault(0)
+            if (port in 1..65_000 && LocalPortAvailability.canBind(host, port + offset)) {
+                LogRepository.w("[Controller] core port $base is held -> this start uses OS-assigned core port $port (HTTP ${port + offset})")
+                return port
+            }
+        }
+        LogRepository.w("[Controller] no free core port pair found -> using $base; the start may be refused")
+        return base
+    }
 
     /** Port the core itself listens on: the configured one, or +1 when the mux owns the configured one. */
     private fun corePortFor(cfg: AetherConfig): Int {

@@ -27,8 +27,8 @@ android {
     applicationIdSuffix = ".preview"
     minSdk = 26
     targetSdk = 36
-    versionCode = 71
-    versionName = "1.18.34"
+    versionCode = 72
+    versionName = "1.18.35"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

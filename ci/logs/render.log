@@ -51,10 +51,10 @@ See https://kotl.in/gradle/agp-new-kmp for more details.
 
 
 > Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
-> Task :app:preBuild UP-TO-DATE
-> Task :app:preDebugBuild UP-TO-DATE
 > Task :composeApp:preBuild UP-TO-DATE
 > Task :composeApp:preDebugBuild UP-TO-DATE
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDebugBuild UP-TO-DATE
 > Task :composeApp:kmpPartiallyResolvedDependenciesChecker
 > Task :composeApp:checkKotlinGradlePluginConfigurationErrors SKIPPED
 > Task :composeApp:convertXmlValueResourcesForAndroidMain NO-SOURCE
@@ -62,36 +62,36 @@ See https://kotl.in/gradle/agp-new-kmp for more details.
 > Task :composeApp:prepareComposeResourcesTaskForAndroidMain NO-SOURCE
 > Task :composeApp:generateResourceAccessorsForAndroidMain NO-SOURCE
 > Task :composeApp:convertXmlValueResourcesForCommonMain NO-SOURCE
-> Task :app:generateDebugResources
 > Task :composeApp:processDebugNavigationResources
+> Task :app:generateDebugResources
 > Task :app:generateDebugBuildConfig
 > Task :app:packageDebugResources
 > Task :composeApp:convertXmlValueResourcesForAndroidDebug NO-SOURCE
-> Task :composeApp:generateComposeResClass
 > Task :composeApp:copyNonXmlValueResourcesForAndroidDebug NO-SOURCE
 > Task :composeApp:prepareComposeResourcesTaskForAndroidDebug NO-SOURCE
 > Task :composeApp:generateDebugResources
-> Task :composeApp:generateResourceAccessorsForAndroidDebug NO-SOURCE
-> Task :composeApp:generateExpectResourceCollectorsForCommonMain
 > Task :composeApp:copyNonXmlValueResourcesForCommonMain
-> Task :composeApp:javaPreCompileDebug
 > Task :composeApp:prepareComposeResourcesTaskForCommonMain
-> Task :composeApp:writeDebugAarMetadata
+> Task :composeApp:generateComposeResClass
+> Task :composeApp:generateExpectResourceCollectorsForCommonMain
+> Task :composeApp:generateResourceAccessorsForAndroidDebug NO-SOURCE
+> Task :composeApp:javaPreCompileDebug
 > Task :composeApp:generateResourceAccessorsForCommonMain
 > Task :composeApp:generateActualResourceCollectorsForAndroidMain
+> Task :composeApp:writeDebugAarMetadata
 > Task :composeApp:copyDebugComposeResourcesToAndroidAssets
 > Task :composeApp:packageDebugResources
-> Task :composeApp:parseDebugLocalResources
 > Task :app:javaPreCompileDebug
 > Task :app:mapDebugSourceSetPaths
+> Task :composeApp:parseDebugLocalResources
 > Task :composeApp:generateDebugRFile
 > Task :app:processDebugNavigationResources
-> Task :app:parseDebugLocalResources
 > Task :app:checkDebugAarMetadata
+> Task :app:parseDebugLocalResources
 > Task :app:generateDebugRFile
-> Task :app:compileDebugNavigationResources
-> Task :app:extractDeepLinksDebug
 > Task :app:createDebugCompatibleScreenManifests
+> Task :app:extractDeepLinksDebug
+> Task :app:compileDebugNavigationResources
 > Task :composeApp:extractDeepLinksDebug
 > Task :composeApp:mapDebugSourceSetPaths
 > Task :composeApp:compileDebugLibraryResources
@@ -120,8 +120,8 @@ w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/composeAp
 
 > Task :composeApp:compileDebugJavaWithJavac NO-SOURCE
 > Task :composeApp:processDebugJavaRes
-> Task :composeApp:bundleLibRuntimeToJarDebug
 > Task :composeApp:bundleLibCompileToJarDebug
+> Task :composeApp:bundleLibRuntimeToJarDebug
 > Task :app:kspDebugKotlin
 
 > Task :app:compileDebugKotlin
@@ -129,9 +129,9 @@ w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/app/src/m
 w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/app/src/main/java/io/github/immaghzbad/aetherst/core/AetherProcessRunner.kt:664:38 Unnecessary non-null assertion (!!) on a non-null receiver of type 'Process'.
 w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/app/src/main/java/io/github/immaghzbad/aetherst/core/AetherProcessRunner.kt:673:50 Unnecessary non-null assertion (!!) on a non-null receiver of type 'Process'.
 w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/app/src/main/java/io/github/immaghzbad/aetherst/core/AetherProcessRunner.kt:686:43 Unnecessary safe call on a non-null receiver of type 'Process'.
-w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/app/src/main/java/io/github/immaghzbad/aetherst/core/ConnectionController.kt:1319:67 Unnecessary non-null assertion (!!) on a non-null receiver of type 'ConnectionScout.SavedBest'.
-w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/app/src/main/java/io/github/immaghzbad/aetherst/core/ConnectionController.kt:1506:87 Unnecessary non-null assertion (!!) on a non-null receiver of type 'ConnectionScout.SavedBest'.
-w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/app/src/main/java/io/github/immaghzbad/aetherst/core/ConnectionController.kt:1515:64 Unnecessary non-null assertion (!!) on a non-null receiver of type 'ConnectionScout.SavedBest'.
+w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/app/src/main/java/io/github/immaghzbad/aetherst/core/ConnectionController.kt:1327:67 Unnecessary non-null assertion (!!) on a non-null receiver of type 'ConnectionScout.SavedBest'.
+w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/app/src/main/java/io/github/immaghzbad/aetherst/core/ConnectionController.kt:1514:87 Unnecessary non-null assertion (!!) on a non-null receiver of type 'ConnectionScout.SavedBest'.
+w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/app/src/main/java/io/github/immaghzbad/aetherst/core/ConnectionController.kt:1523:64 Unnecessary non-null assertion (!!) on a non-null receiver of type 'ConnectionScout.SavedBest'.
 w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/app/src/main/java/io/github/immaghzbad/aetherst/core/ConnectionScout.kt:794:60 Unnecessary safe call on a non-null receiver of type 'ScoutCandidate'.
 w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/app/src/main/java/io/github/immaghzbad/aetherst/core/ConnectionScout.kt:858:38 Unnecessary safe call on a non-null receiver of type 'ScoutCandidate'.
 w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/app/src/main/java/io/github/immaghzbad/aetherst/core/ConnectionScout.kt:1175:29 Unnecessary non-null assertion (!!) on a non-null receiver of type 'Pair<ScoutCandidate, ConnectionScout.Probe>'.
@@ -141,8 +141,8 @@ w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/app/src/m
 
 > Task :app:processDebugJavaRes
 > Task :app:compileDebugJavaWithJavac
-> Task :app:bundleDebugClassesToRuntimeJar
 > Task :app:bundleDebugClassesToCompileJar
+> Task :app:bundleDebugClassesToRuntimeJar
 > Task :app:kspDebugUnitTestKotlin
 
 > Task :app:compileDebugUnitTestKotlin
@@ -154,7 +154,7 @@ w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/app/src/t
 > Task :app:processDebugUnitTestJavaRes
 > Task :app:testDebugUnitTest
 > Task :app:finalizeTestRoborazziDebug
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1798845811252.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1798864721723.json
 
 [Incubating] Problems report is available at: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/build/reports/problems/problems-report.html
 
@@ -164,6 +164,6 @@ You can use '--warning-mode all' to show the individual deprecation warnings and
 
 For more on this, please refer to https://docs.gradle.org/9.9.3/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
 
-BUILD SUCCESSFUL in 3m 37s
+BUILD SUCCESSFUL in 4m 33s
 58 actionable tasks: 57 executed, 1 from cache
 Configuration cache entry stored.
